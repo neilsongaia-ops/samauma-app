@@ -334,7 +334,7 @@ tr:hover td { background-color: var(--ds-sidebar-item-hover); }
   --ds-z-sidebar:  90;
   --ds-z-header:   100;
   --ds-z-drawer:   500;
-  --ds-z-fab:      900;
+  --ds-z-fab:      80;   /* camada da página: acima do que gruda (40–43), abaixo da barra lateral, do topo e da barra de navegação (90–100) */
   --ds-z-dropdown: 1000;
   --ds-z-modal:    1100;
   --ds-z-toast:    1200;
@@ -852,8 +852,11 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   /* 1ª linha: o tipo/nível é texto neutro e leve, da cor da data (sem badge) */
   .ds-tabela tbody .ds-tabela__tipo { padding: 0; border: 0; border-radius: 0; background: none !important; color: var(--ds-color-text-muted) !important; font-size: var(--ds-text-xs); font-weight: var(--ds-weight-regular); }
   .ds-tabela__prog { margin-top: var(--ds-space-2); }
+  /* ação necessária na 4.ª linha (no lugar do progresso): os botões dividem a largura do item, com altura de toque */
+  .ds-tabela__prog > .ds-decisao { display: flex; width: 100%; gap: var(--ds-space-2); }
+  .ds-tabela__prog > .ds-decisao .ds-btn { flex: 1 1 0; justify-content: center; height: 36px; min-height: 36px; }
   /* o item tem a cor surface-2: as pílulas de dentro (nível, responsável) usam a surface para continuar visíveis */
-  .ds-tabela tbody .ds-resp, .ds-tabela tbody .ds-badge--mais, .ds-tabela tbody .ds-badge--neutral, .ds-tabela tbody .ds-badge[class*="ds-badge--ico"], .ds-tabela tbody .ds-badge:not([class*=" ds-badge--"]) { background: var(--ds-color-surface); }   /* badges neutros (sem tom de status) também saem da cor do item */
+  .ds-tabela tbody .ds-resp, .ds-tabela tbody .ds-badge:not(.ds-badge--success):not(.ds-badge--warning):not(.ds-badge--danger):not(.ds-badge--info):not(.ds-badge--pending) { background: var(--ds-color-surface); }   /* todo badge neutro (inclui o de situação, só com a bolinha colorida) sai da cor do item; só o colorido (success/warning/danger/info/pending) tem fundo próprio */
   .ds-tabela tbody .ds-progresso .ds-kpi-track { flex: 1 1 auto; width: auto; }   /* na linha da lista a barra ocupa a largura disponível */
   .ds-tabela tbody .ds-tabela__so-desktop { display: none; }
   .ds-tabela tbody .ds-tabela__so-mobile { display: revert; }
@@ -932,7 +935,7 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-faixa-revisao.hidden { display: none; }
 .ds-faixa-revisao__txt { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; font-size: var(--ds-text-sm); color: var(--ds-color-text); }
 .ds-faixa-revisao__txt > .material-symbols-outlined { color: var(--ds-status-revisao-fg); }
-.ds-faixa-revisao__motivo { color: var(--ds-color-text-muted); }
+.ds-faixa-revisao__motivo { font-size: var(--ds-text-sm); color: var(--ds-color-text-muted); }   /* fora do __txt (à direita): repete o tamanho dele, senão herda o da página */
 .ds-faixa-revisao__resumo { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .ds-faixa-revisao__resumo .ds-badge { font-weight: var(--ds-weight-semibold); }
 @media (max-width: 768px) {
@@ -1012,8 +1015,16 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   body:has(.ds-navbar) #main-content { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   body:has(.ds-navbar) .ds-fab { bottom: calc(72px + var(--ds-space-4)); }
   /* rolando a lista para baixo o botão sai de cena (não cobre os itens); o menor arrasto para cima o traz de volta (uiFabRolagem) */
-  .ds-fab { transition: transform var(--ds-duration-base) var(--ds-ease-standard), opacity var(--ds-duration-base) var(--ds-ease-standard); }
-  .ds-fab[data-recolhido]:not(.is-aberto) { transform: translateY(calc(100% + 96px)); opacity: 0; pointer-events: none; }
+  /* sai de cena esmaecendo e descendo, um de cada vez: primeiro o botão dos submenus, depois o principal; volta no sentido inverso (primeiro o principal). O contêiner só fica inerte (visibility) depois do último */
+  .ds-fab { transition: visibility 0s; }
+  .ds-fab > .ds-fab-stack, .ds-fab > .ds-fab__principal { transition: opacity var(--ds-duration-base) var(--ds-ease-standard), transform var(--ds-duration-base) var(--ds-ease-standard), background var(--ds-duration-fast) var(--ds-ease-standard); }
+  .ds-fab:not(.is-aberto) > .ds-fab-stack { transition-delay: var(--ds-duration-fast); }
+  .ds-fab[data-recolhido]:not(.is-aberto) { visibility: hidden; pointer-events: none; transition: visibility 0s linear calc(var(--ds-duration-base) + var(--ds-duration-fast)); }
+  .ds-fab[data-recolhido]:not(.is-aberto) > .ds-fab-stack,
+  .ds-fab[data-recolhido]:not(.is-aberto) > .ds-fab__principal { opacity: 0; transform: translateY(var(--ds-space-5)); }
+  .ds-fab[data-recolhido]:not(.is-aberto) > .ds-fab-stack { transition-delay: 0s; }
+  .ds-fab[data-recolhido]:not(.is-aberto) > .ds-fab__principal { transition-delay: var(--ds-duration-fast); }
+  .ds-fab.is-aberto { z-index: var(--ds-z-dropdown); }   /* aberto, o fundo escurecido cobre também o topo e a barra de navegação */
   /* o fim da lista rola até ficar acima do botão flutuante (56px + folga), senão ele cobre o ⋮ do último item */
   .ds-pagina:has(> .ds-fab) { padding-bottom: calc(56px + var(--ds-space-8)); }
 }
@@ -1038,14 +1049,16 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-badge--ico-pendente .material-symbols-outlined { color: var(--ds-color-pending); }
 .ds-badge--ico-perigo .material-symbols-outlined { color: var(--ds-color-danger-fg); }
 .ds-badge--ico-prazo .material-symbols-outlined { color: var(--ds-color-success); }
-.ds-badge--elaboracao { background: var(--ds-status-elaboracao-bg); color: var(--ds-status-elaboracao-fg); }
-.ds-badge--analise    { background: var(--ds-status-analise-bg);    color: var(--ds-status-analise-fg); }
-.ds-badge--execucao   { background: var(--ds-status-execucao-bg);   color: var(--ds-status-execucao-fg); }
-.ds-badge--avaliacao  { background: var(--ds-status-avaliacao-bg);  color: var(--ds-status-avaliacao-fg); }
-.ds-badge--prorrogado { background: var(--ds-status-prorrogado-bg); color: var(--ds-status-prorrogado-fg); }
-.ds-badge--revisao    { background: var(--ds-status-revisao-bg);    color: var(--ds-status-revisao-fg); }
-.ds-badge--finalizado { background: var(--ds-status-finalizado-bg); color: var(--ds-status-finalizado-fg); }
-.ds-badge--cancelado  { background: var(--ds-status-cancelado-bg);  color: var(--ds-status-cancelado-fg); }
+/* Badge de situação: neutro como os demais; só a bolinha leva a cor da situação (a mesma da barra do topo e das listas de seleção). Cor cheia fica para destaque (Sem metas, atraso…). */
+.ds-badge--elaboracao::before, .ds-badge--analise::before, .ds-badge--execucao::before, .ds-badge--avaliacao::before, .ds-badge--prorrogado::before, .ds-badge--revisao::before, .ds-badge--finalizado::before, .ds-badge--cancelado::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: var(--ds-r-pill); }
+.ds-badge--elaboracao::before { background: var(--ds-status-elaboracao-fg); }
+.ds-badge--analise::before { background: var(--ds-status-analise-fg); }
+.ds-badge--execucao::before { background: var(--ds-status-execucao-fg); }
+.ds-badge--avaliacao::before { background: var(--ds-status-avaliacao-fg); }
+.ds-badge--prorrogado::before { background: var(--ds-status-prorrogado-fg); }
+.ds-badge--revisao::before { background: var(--ds-status-revisao-fg); }
+.ds-badge--finalizado::before { background: var(--ds-status-finalizado-fg); }
+.ds-badge--cancelado::before { background: var(--ds-status-cancelado-fg); }
 .ds-badge--success { background: var(--ds-color-success-bg); color: var(--ds-color-success-fg); }
 .ds-badge--warning { background: var(--ds-color-warning-bg); color: var(--ds-color-warning-fg); }
 .ds-badge--danger  { background: var(--ds-color-danger-bg);  color: var(--ds-color-danger-fg); }
@@ -1578,7 +1591,8 @@ body.high-contrast .ds-info { color: var(--ds-color-text); }
   /* o título da barra é sempre o da página (as abas vivem na faixa logo abaixo, .ds-tabs-nav); os ícones ficam à direita */
   #topbar-crumbs { flex: 0 3 auto; }
   #topbar > :last-child { margin-left: auto; }
-  .ds-topbar-status__ponto { display: block; width: 14px; height: 14px; padding: 0; border-radius: var(--ds-r-pill); background: currentColor; }   /* a cor é a da fonte do .ds-badge--<tom> */
+  .ds-topbar-status__ponto { display: block; padding: 0; background: none; }
+  .ds-topbar-status__ponto::before { width: 14px; height: 14px; }   /* a cor é a da fonte do .ds-badge--<tom> */
   #tb-buscar[data-ativo] { color: var(--ds-color-action); }
   .ds-topbar-busca { flex: 1 1 auto; min-width: 0; gap: var(--ds-space-1); }
   .ds-topbar-busca .ds-busca__input { flex: 1 1 auto; width: auto; max-width: none; padding-left: var(--ds-space-4); }
@@ -9680,17 +9694,18 @@ function _mrvPintarBanner() {
   var b = document.getElementById('mrv-banner');
   if (!b) return;
   var txt = '<div class="ds-faixa-revisao__txt"><span class="material-symbols-outlined" aria-hidden="true">difference</span><strong>O que mudou na revisão</strong>';
-  var acao = '';
+  var acao = '';   // o que fica à direita da faixa: o botão "Ver mudanças" ou, sem mudança, o aviso (nunca junto do título)
   if (_mrv.carregando) {
     txt += '<span class="lista-spinner" style="width:16px;height:16px" aria-label="Carregando"></span>';
   } else if (_mrv.erro) {
-    txt += '<span class="ds-faixa-revisao__motivo">' + escapeHtml(_mrv.erro) + '</span>';
+    acao = '<span class="ds-faixa-revisao__motivo">' + escapeHtml(_mrv.erro) + '</span>';
   } else if (_mrv.dados && _mrv.dados.disponivel === false) {
-    txt += '<span class="ds-faixa-revisao__motivo">' + escapeHtml(_mrv.dados.motivo || 'Indisponível para esta revisão.') + '</span>';
+    acao = '<span class="ds-faixa-revisao__motivo">' + escapeHtml(_mrv.dados.motivo || 'Indisponível para esta revisão.') + '</span>';
   } else if (_mrv.dados) {
     var m = _mrv.dados.mudancas || {};
     var total = Number(m.total) || 0;
-    txt += total ? '<span class="ds-faixa-revisao__resumo">' + _mrvResumoHTML(m, true) + '</span>' : '<span class="ds-faixa-revisao__motivo">Nenhuma mudança até agora</span>';
+    if (total) txt += '<span class="ds-faixa-revisao__resumo">' + _mrvResumoHTML(m, true) + '</span>';
+    else acao = '<span class="ds-faixa-revisao__motivo">Nenhuma mudança até agora</span>';
     if (total) acao = '<button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="components_mudancas_revisao.3"><span class="material-symbols-outlined">visibility</span>Ver mudanças</button>';
   }
   b.innerHTML = txt + '</div>' + acao;
@@ -10995,16 +11010,24 @@ function uiFerramentasAlternar(gatilho) {
 
 // Seleção de itens da lista (comportamento único): a faixa de seleção ocupa o lugar dos filtros, mostra a contagem e as ações de lote; a tabela ganha
 // .ds-tabela--selecionando; cada linha marcada leva .is-selecionada; "Selecionar tudo" tem os estados marcado/parcial/vazio; no celular o toque longo liga a seleção.
-// cfg = { tabela, corpo, filtros, selecao, texto, acoes?, todos, rotuloTodos?, caixas (seletor das caixas das linhas, cada uma com data-id), aoMudar(qtd, ids)? }
-// Todos os elementos são DOM. A tela desenha as linhas (caixa com data-id) e chama sel.atualizar() depois de cada desenho. Devolve
-// { tem(id), alternar(id, marcado?), todosNaPagina(marcado), limpar(), ids(), quantidade(), atualizar(), cliqueMobile(id, aoAbrir) }.
+// A seleção pertence ao CONJUNTO de resultados da lista (aba + busca + filtros), nunca às linhas desenhadas: paginar (web) ou rolar (celular) só muda o que se vê do mesmo conjunto.
+// cfg = { tabela, corpo, filtros, selecao, texto, acoes?, todos, rotuloTodos?, caixas (seletor das caixas das linhas, cada uma com data-id), conjunto(): { chave, ids }, aoMudar(qtd, ids)? }
+// conjunto() devolve os ids de TODO o conjunto atual e uma chave que o identifica (ex.: aba|busca|filtros); mudou a chave, a seleção é limpa; id fora do conjunto nunca fica selecionado.
+// A tela desenha as linhas (caixa com data-id; linha cujo id está selecionado já nasce marcada: sel.tem(id)) e chama sel.atualizar() depois de cada desenho. Devolve
+// { tem(id), alternar(id, marcado?), todos(marcado), limpar(), ids(), quantidade(), atualizar(), cliqueMobile(id, aoAbrir) }.
 function uiSelecaoLista(cfg) {
-  var sel = new Set();
+  var sel = new Set(), chaveAtual = null;
   function caixas() { return Array.prototype.slice.call(cfg.corpo.querySelectorAll(cfg.caixas)); }
   function atualizar() {
-    var qtd = sel.size, lista = caixas(), marcadas = 0;
-    lista.forEach(function (c) {
-      var m = sel.has(String(c.dataset.id)); c.checked = m; if (m) marcadas++;
+    var conj = cfg.conjunto(), idsConj = conj.ids.map(String);
+    if (chaveAtual !== null && conj.chave !== chaveAtual) sel.clear();   // o conjunto mudou (outra aba, outra busca, outro filtro): a seleção não vale mais
+    chaveAtual = conj.chave;
+    var noConj = new Set(idsConj);
+    sel.forEach(function (id) { if (!noConj.has(id)) sel.delete(id); });   // nunca fica selecionado o que saiu do conjunto (item excluído, decidido, movido)
+    var qtd = sel.size, marcadasNoConj = 0;
+    idsConj.forEach(function (id) { if (sel.has(id)) marcadasNoConj++; });
+    caixas().forEach(function (c) {
+      var m = sel.has(String(c.dataset.id)); c.checked = m;
       var tr = c.closest('tr'); if (tr) tr.classList.toggle('is-selecionada', m);
     });
     cfg.filtros.classList.toggle('hidden', qtd > 0);
@@ -11012,8 +11035,9 @@ function uiSelecaoLista(cfg) {
     cfg.texto.textContent = String(qtd);
     cfg.texto.setAttribute('aria-label', qtd + (qtd === 1 ? ' item selecionado' : ' itens selecionados'));
     cfg.tabela.classList.toggle('ds-tabela--selecionando', qtd > 0);
-    if (cfg.todos) { cfg.todos.checked = lista.length > 0 && marcadas === lista.length; cfg.todos.indeterminate = marcadas > 0 && marcadas < lista.length; }
-    if (cfg.rotuloTodos) cfg.rotuloTodos.textContent = lista.length > 0 && marcadas === lista.length ? 'Desmarcar tudo' : 'Selecionar tudo';
+    var todas = idsConj.length > 0 && marcadasNoConj === idsConj.length;
+    if (cfg.todos) { cfg.todos.checked = todas; cfg.todos.indeterminate = marcadasNoConj > 0 && !todas; }
+    if (cfg.rotuloTodos) cfg.rotuloTodos.textContent = todas ? 'Desmarcar tudo' : 'Selecionar tudo';
     if (cfg.aoMudar) cfg.aoMudar(qtd, Array.from(sel));
   }
   var api = {
@@ -11023,7 +11047,8 @@ function uiSelecaoLista(cfg) {
       if (m) sel.add(id); else sel.delete(id);
       atualizar();
     },
-    todosNaPagina: function (marcado) { caixas().forEach(function (c) { if (marcado) sel.add(String(c.dataset.id)); else sel.delete(String(c.dataset.id)); }); atualizar(); },
+    // todo o conjunto atual, também o que ainda não foi desenhado (outra página, mais linhas por rolar)
+    todos: function (marcado) { cfg.conjunto().ids.forEach(function (id) { if (marcado) sel.add(String(id)); else sel.delete(String(id)); }); atualizar(); },
     limpar: function () { sel.clear(); atualizar(); },
     ids: function () { return Array.from(sel); },
     quantidade: function () { return sel.size; },
@@ -11044,7 +11069,7 @@ function uiSelecaoLista(cfg) {
 
 // Atalhos de teclado da lista (um só lugar, cada tela liga só o que usa). cfg = { pagina, corpo (tbody), busca? (.ds-busca), sel? (retorno de uiSelecaoLista),
 // aoAbrir?(id), aoExpandir?(id, abrir) }; as linhas (tr.ds-linha-clicavel) levam data-id, tabindex="0" e aria-expanded quando expansíveis.
-// Ctrl/Cmd+A seleciona tudo da página · Esc limpa a seleção · ↑/↓ movem o foco entre as linhas · Enter abre a linha focada · → expande · ← recolhe · / vai à busca.
+// Ctrl/Cmd+A seleciona todo o conjunto da lista · Esc limpa a seleção · ↑/↓ movem o foco entre as linhas · Enter abre a linha focada · → expande · ← recolhe · / vai à busca.
 // Só age com a página visível, sem diálogo aberto e fora de campo de texto (nele só o Esc, que sai do campo).
 function uiAtalhosLista(cfg) {
   function linhas() { return Array.prototype.slice.call(cfg.corpo.querySelectorAll('tr.ds-linha-clicavel[data-id]')); }
@@ -11055,7 +11080,7 @@ function uiAtalhosLista(cfg) {
     var tecla = ev.key, ctrl = ev.ctrlKey || ev.metaKey;
     if (emCampo) { if (tecla === 'Escape' && alvo.type !== 'checkbox') alvo.blur(); return; }
     var lista = linhas(), atual = alvo.closest && alvo.closest('tr.ds-linha-clicavel[data-id]');
-    if (ctrl && (tecla === 'a' || tecla === 'A') && cfg.sel) { ev.preventDefault(); cfg.sel.todosNaPagina(true); }
+    if (ctrl && (tecla === 'a' || tecla === 'A') && cfg.sel) { ev.preventDefault(); cfg.sel.todos(true); }
     else if (tecla === 'Escape' && cfg.sel && cfg.sel.quantidade()) { cfg.sel.limpar(); }
     else if ((tecla === 'ArrowDown' || tecla === 'ArrowUp') && lista.length && !ctrl) {
       ev.preventDefault();
@@ -15492,7 +15517,7 @@ function initModelo() {
   });
   if (!estadoModelo.itens.length && !mdlCenarioVazio) estadoModelo.itens = _mdlDados();
   if (!mdlSel) mdlSel = uiSelecaoLista({ tabela: document.getElementById('mdl-tabela'), corpo: document.getElementById('mdl-tbody'), filtros: document.getElementById('mdl-filtros-normal'), selecao: document.getElementById('mdl-filtros-selecao'),
-    texto: document.getElementById('mdl-selecao-texto'), todos: document.getElementById('mdl-chk-todos'), rotuloTodos: document.getElementById('mdl-rotulo-todos'), caixas: '.js-mdl-chk' });
+    texto: document.getElementById('mdl-selecao-texto'), todos: document.getElementById('mdl-chk-todos'), rotuloTodos: document.getElementById('mdl-rotulo-todos'), caixas: '.js-mdl-chk', conjunto: mdlConjunto });
   uiAtalhosLista({ pagina: document.getElementById('page-modelo'), corpo: document.getElementById('mdl-tbody'), busca: document.getElementById('mdl-search-wrap'), sel: mdlSel,
     aoAbrir: function(id) { showMessage('info', 'Modelo', 'Abrir o item ' + id); },
     aoExpandir: function(id, abrir) { mdlAbertos[id] = abrir; mdlRenderAnimado(); } });
@@ -15501,6 +15526,11 @@ function initModelo() {
 }
 uiPuxarParaAtualizar('page-modelo', function() { mdlRender(); });
 
+// o conjunto da lista: o que a tela mostra, inteiro (a seleção é dele, não da página nem das linhas já desenhadas); chave = o que o define
+function mdlConjunto() {
+  var e = estadoModelo, itens = mdlReorg || mdlArvore ? e.itens.slice() : _mdlFiltrados();
+  return { itens: itens, ids: itens.map(function(i) { return i.id; }), chave: [e.aba, e.busca, e.tipo, e.status, e.decisao, mdlReorg, mdlArvore].join('|') };
+}
 function _mdlNaAba(i) { return estadoModelo.aba === 'todos' || i.aba === estadoModelo.aba || i.extra === estadoModelo.aba; }
 function _mdlFiltrados() {
   var e = estadoModelo, termo = e.busca.trim().toLowerCase();
@@ -15524,7 +15554,7 @@ function mdlRenderAbas() {
 function mdlRender() {
   var e = estadoModelo, tbody = document.getElementById('mdl-tbody');
   mdlRevPagina();   // OPCIONAL (revisão): situação, faixa, pílulas e decisões em lote
-  var todos = mdlReorg || mdlArvore ? e.itens.slice() : _mdlFiltrados(), total = todos.length;
+  var todos = mdlConjunto().itens, total = todos.length;
   // Celular: sem paginador, carrega ao rolar (uiRolagemInfinita); desktop: página a página
   var mobile = window.innerWidth <= 768;
   var pag = mdlReorg || mdlArvore ? todos : mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);
@@ -15630,7 +15660,7 @@ function mdlRender() {
       '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + uiStatusPlanoHTML(i.status) + '</td>' +
       '<td class="ds-tabela__so-larga ds-tabela__so-desktop">' + progresso + '</td>' +
       celulaAcoes +
-      '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div><div class="ds-tabela__prog">' + progresso + '</div></td>';
+      '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div><div class="ds-tabela__prog">' + (mdlRevLinha4(i) || progresso) + '</div></td>';
     var codigo = tr.querySelector('.ds-tabela__codigo');
     if (mdlArvore && nivel >= 2 && codigo) codigo.style.setProperty('color', tr.dataset.cor);   // do 3.º nível em diante o código também leva a cor do tipo
     tbody.appendChild(tr);
@@ -15823,8 +15853,15 @@ function mdlRevDecidir(ids, dec, motivo) {
 }
 // inverter uma decisão já tomada exige motivo; a primeira recusa só quando a configuração exigir
 function mdlRevExige() { var m = mdlRev.motivo; return !!m && (m.dec === 'APROVOU' || mdlRev.obrigatorio || m.ids.some(mdlRevDecidido)); }
-function mdlRevAprovar(ids) { if (!ids.length) return; if (ids.some(mdlRevDecidido)) mdlRevPedirMotivo(ids, 'APROVOU'); else mdlRevDecidir(ids, 'APROVOU'); }
-function mdlRevRecusar(ids) { if (ids.length) mdlRevPedirMotivo(ids, 'RECUSOU'); }
+// aprovar/recusar aceitam um id (botão do item, que só passa argumentos simples) ou uma lista (lote)
+function mdlRevAprovar(ids) {
+  ids = [].concat(ids);
+  if (!ids.length) return;
+  if (ids.some(mdlRevDecidido)) { mdlRevPedirMotivo(ids, 'APROVOU'); return; }
+  if (ids.length > 1) showConfirm('Aprovar ' + ids.length + ' itens?', 'Os ' + ids.length + ' itens serão aprovados nesta revisão.', function() { mdlRevDecidir(ids, 'APROVOU'); });   // lote: confirma com a contagem
+  else mdlRevDecidir(ids, 'APROVOU');
+}
+function mdlRevRecusar(ids) { ids = [].concat(ids); if (ids.length) mdlRevPedirMotivo(ids, 'RECUSOU'); }
 function mdlRevPedirMotivo(ids, dec) {
   mdlRev.motivo = { ids: ids, dec: dec };
   var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' item';
@@ -15895,7 +15932,7 @@ function mdlRevFaixa() {
   }).join('');
   b.innerHTML = '<div class="ds-faixa-revisao__txt"><span class="material-symbols-outlined" aria-hidden="true">difference</span><strong>Revisão ' + mdlRev.rodada + '</strong>'
     + '<span class="ds-faixa-revisao__resumo">' + decisoes + (m.total && !celular ? _mrvResumoHTML(m, true) : '') + '</span>'
-    + (m.total || celular ? '' : '<span class="ds-faixa-revisao__motivo">Nenhuma mudança até agora</span>') + '</div>'
+    + '</div>' + (m.total || celular ? '' : '<span class="ds-faixa-revisao__motivo">Nenhuma mudança até agora</span>')
     + (m.total ? '<button type="button" class="ds-btn ds-btn--ghost ds-btn--sm' + (celular ? ' ds-btn--icon' : '') + '" data-on-click="ui.chamar" data-chamada-click="mdlRevVerMudancas()"' + (celular ? ' aria-label="Ver mudanças" data-title="Ver mudanças"' : '') + '><span class="material-symbols-outlined" aria-hidden="true">visibility</span>' + (celular ? '' : 'Ver mudanças') + '</button>' : '');
   if (celular) uiMetaObservar(b.querySelector('.ds-faixa-revisao__resumo'), 'Há mais informações na revisão');   // o que não couber na linha some atrás das reticências
 }
@@ -15937,6 +15974,20 @@ function mdlRevMeta(id, lista) {
   if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + MDL_BADGE[ap ? 'success' : 'danger'] + '"><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
   return saida;
 }
+// botões da ação necessária: o mesmo desenho no desktop (célula de decisão) e no celular (4.ª linha do item, no lugar do progresso)
+function mdlRevBotoesPend(q) {
+  return '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdlRevAprovar(' + q + ')"><span class="material-symbols-outlined">check</span><span>Aprovar</span></button>'
+    + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdlRevRecusar(' + q + ')"><span class="material-symbols-outlined">close</span><span>Recusar</span></button>';
+}
+function mdlRevBotaoCorrigir(q) { return '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdlRevCorrigir(' + q + ')"><span class="material-symbols-outlined">edit</span><span>Corrigir</span></button>'; }
+// 4.ª linha do celular na revisão: a ação que o item pede (pendente → Aprovar/Recusar; recusado a corrigir → Corrigir); vazio = segue o progresso
+function mdlRevLinha4(i) {
+  if (!mdlRev || mdlRev.status === 'Em Execução') return '';
+  var e = mdlRevEstado(i.id), q = "'" + i.id + "'";
+  if (mdlRev.devolvido && mdlRev.quem === 'elaborador' && e.st === 'RECUSADO') return '<div class="ds-decisao">' + mdlRevBotaoCorrigir(q) + '</div>';
+  if (mdlRevEmAnalise() && e.st !== 'APROVADO' && e.st !== 'RECUSADO') return '<div class="ds-decisao">' + mdlRevBotoesPend(q) + '</div>';
+  return '';
+}
 // última coluna: pendente → botões de pendência (Aprovar/Recusar); decidido → "Aprovado"/"Recusado" no lugar do destaque; ⋮ sempre, com a decisão contrária e a Atividade
 function mdlRevCelula(i) {
   var e = mdlRevEstado(i.id), id = i.id, q = "'" + id + "'";
@@ -15946,19 +15997,18 @@ function mdlRevCelula(i) {
     { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
     { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
     { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }];
-  var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'mdlRevAprovar([' + q + '])' }, recusar = { icone: 'close', rotulo: 'Recusar', onclick: 'mdlRevRecusar([' + q + '])' };
+  var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'mdlRevAprovar(' + q + ')' }, recusar = { icone: 'close', rotulo: 'Recusar', onclick: 'mdlRevRecusar(' + q + ')' };
   var destaque, menuDesk, menuMob, motivo = e.p && e.p.motivo ? ' data-title="' + escapeHtml(e.p.motivo) + '"' : '';
   if (corrige) {
-    destaque = '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdlRevCorrigir(' + q + ')"><span class="material-symbols-outlined">edit</span><span>Corrigir</span></button>';
-    menuDesk = base; menuMob = [{ icone: 'edit', rotulo: 'Corrigir', onclick: 'mdlRevCorrigir(' + q + ')', principal: true }].concat(base);
+    destaque = mdlRevBotaoCorrigir(q);
+    menuDesk = base; menuMob = base;   // no celular o Corrigir está na 4.ª linha do item
   } else if (e.st === 'APROVADO' || e.st === 'RECUSADO') {
     var ap = e.st === 'APROVADO';
     destaque = '<span class="ds-aviso-item ' + MDL_AVISO[ap ? 'success' : 'danger'] + '"' + motivo + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
     menuDesk = [ap ? recusar : aprovar].concat(base); menuMob = [Object.assign({}, ap ? recusar : aprovar, { principal: true })].concat(base);
   } else {
-    destaque = '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdlRevAprovar([' + q + '])"><span class="material-symbols-outlined">check</span><span>Aprovar</span></button>'
-      + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdlRevRecusar([' + q + '])"><span class="material-symbols-outlined">close</span><span>Recusar</span></button>';
-    menuDesk = base; menuMob = [Object.assign({}, aprovar, { principal: true }), Object.assign({}, recusar, { principal: true })].concat(base);
+    destaque = mdlRevBotoesPend(q);
+    menuDesk = base; menuMob = base;   // no celular Aprovar/Recusar estão na 4.ª linha do item
   }
   return '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + destaque + acoesLinhaHTML('mdl-' + id, menuDesk, { maxDireto: 0 }) + '</div>'
     + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('mdl-m-' + id, menuMob, { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
@@ -16057,7 +16107,7 @@ uiRegistrarAcoes('pages_modelo', {
   '20': function () { estadoModelo.paginaAtual = Number(this.value); mdlRender(); },
   '21': function () { estadoModelo.paginaAtual++; mdlRender(); },
   '15': function () { mdlMenuOrdenar(this); },
-  '16': function () { mdlSel.todosNaPagina(this.checked); },
+  '16': function () { mdlSel.todos(this.checked); },
   '17': function () { mdlOrdenar(this.dataset.achave); },
   '18': function () { estadoModelo.aba = this.dataset.aclick0; estadoModelo.paginaAtual = 1; estadoModelo.qtdMobile = 20; mdlRenderAbas(); mdlRender(); },
   '19': function () { mdlSel.alternar(this.dataset.achange0, this.checked); }
@@ -21268,7 +21318,7 @@ uiRegistrarAcoes('pages_execucao_planos', {
   <section class="ds-pagina__hero" id="ext-hero">
     <div class="ds-pagina__titulo-linha">
       <h1 class="ds-pagina__titulo" id="ext-titulo">Carregando...</h1>
-      <span class="ds-badge" id="ext-status">--</span>
+      <span id="ext-status">--</span>
     </div>
     <div class="cal-prazos hidden" id="ext-prazos"></div>
   </section>
@@ -21415,18 +21465,6 @@ var estadoExecTarefas = {
   riscos: null
 };
 
-var EXT_CORES_STATUS_PLANO = {
-  'Em Execução':   ['var(--ds-status-execucao-bg)', 'var(--ds-status-execucao-fg)'],
-  'Em Elaboração': ['var(--ds-status-elaboracao-bg)', 'var(--ds-status-elaboracao-fg)'],
-  'Em Análise':    ['var(--ds-status-analise-bg)', 'var(--ds-status-analise-fg)'],
-  'Em Revisão':    ['var(--ds-status-revisao-bg)', 'var(--ds-status-revisao-fg)'],
-  'Prorrogado':    ['var(--ds-status-prorrogado-bg)', 'var(--ds-status-prorrogado-fg)'],
-  'Em Avaliação':  ['var(--ds-status-avaliacao-bg)', 'var(--ds-status-avaliacao-fg)'],
-  'Finalizado':    ['var(--ds-status-finalizado-bg)', 'var(--ds-status-finalizado-fg)'],
-  'Cancelado':     ['var(--ds-status-cancelado-bg)', 'var(--ds-status-cancelado-fg)'],
-  'Excluído':      ['var(--ds-status-cancelado-bg)', 'var(--ds-status-cancelado-fg)']
-};
-
 // Estado de uma abertura nova da página (o objeto é um só: aqui se volta ao ponto de partida, sem trocá-lo por outro).
 function execTarefasReiniciar(idPlano) {
   Object.assign(estadoExecTarefas, {
@@ -21486,10 +21524,7 @@ function execTarefasRenderizarHeader(p, primeiraCarga) {
   if (typeof calPrazosRender === 'function') calPrazosRender('ext-prazos', estadoExecTarefas.idPlano);
 
   var elStatus = document.getElementById('ext-status');
-  elStatus.innerText = p.status || '-';
-  var cor = EXT_CORES_STATUS_PLANO[p.status] || ['var(--ds-color-surface-2)', 'var(--ds-color-text)'];
-  elStatus.style.background = cor[0];
-  elStatus.style.color = cor[1];
+  elStatus.innerHTML = uiStatusPlanoHTML(p.status);
 
   // O seletor de exercício só existe se a vigência cruza mais de um ano; abre no ano corrente (ou no primeiro)
   var anos = _extAnos();
@@ -21581,12 +21616,11 @@ function _extpRenderDetalhes() {
 
   var catLabel = { 'DE_UNIDADE': 'Plano de Unidade', 'PESSOAL': 'Pessoal', 'NEGOCIADO': 'Negociado' }[p.categoria] || p.categoria || '';
   var vig = (p.anoInicio || p.anoFim) ? ((p.anoInicio || '') + (p.anoFim && p.anoFim !== p.anoInicio ? '–' + p.anoFim : '')) : '–';
-  var cor = EXT_CORES_STATUS_PLANO[p.status] || ['var(--ds-color-surface-2)', 'var(--ds-color-text)'];
 
   var htmlSobre =
     _detpLinha('Tipo', escapeHtml(p.tipo || '—') + (catLabel ? ' · ' + escapeHtml(catLabel) : '')) +
     _detpLinha('Vigência', escapeHtml(vig)) +
-    _detpLinha('Status', p.status ? '<span class="ds-badge" style="background:' + cor[0] + ';color:' + cor[1] + '">' + escapeHtml(p.status) + '</span>' : '') +
+    _detpLinha('Status', p.status ? uiStatusPlanoHTML(p.status) : '') +
     _detpLinha('Visibilidade', escapeHtml(p.visibilidade || 'Público'));
 
   var responsaveis = [{ nome: p.nomeUnidade, tipo: p.tipoResponsavel, papel: 'Principal' }]
@@ -23424,7 +23458,7 @@ uiRegistrarAcoes('pages_avaliacao_planos', {
   <section class="ds-pagina__hero" id="ax-hero">
     <div class="ds-pagina__titulo-linha">
       <h1 class="ds-pagina__titulo" id="ax-det-titulo"></h1>
-      <span class="ds-badge" id="ax-det-status"></span>
+      <span id="ax-det-status"></span>
     </div>
   </section>
 
@@ -23824,20 +23858,10 @@ function _axAtualizarVisibilidadeAbaPares(d) {
 }
 
 // ---- Hero: só título + status (demais metadados vivem no painel lateral) ----
-const AX_CORES_STATUS = {
-  'Em Execução':   ['var(--ds-status-execucao-bg)', 'var(--ds-status-execucao-fg)'], 'Em Elaboração': ['var(--ds-status-elaboracao-bg)', 'var(--ds-status-elaboracao-fg)'],
-  'Em Análise':    ['var(--ds-status-analise-bg)', 'var(--ds-status-analise-fg)'], 'Em Revisão':    ['var(--ds-status-revisao-bg)', 'var(--ds-status-revisao-fg)'],
-  'Prorrogado':    ['var(--ds-status-prorrogado-bg)', 'var(--ds-status-prorrogado-fg)'], 'Em Avaliação':  ['var(--ds-status-avaliacao-bg)', 'var(--ds-status-avaliacao-fg)'],
-  'Finalizado':    ['var(--ds-status-finalizado-bg)', 'var(--ds-status-finalizado-fg)'], 'Cancelado':     ['var(--ds-status-cancelado-bg)', 'var(--ds-status-cancelado-fg)'],
-  'Excluído':      ['var(--ds-status-cancelado-bg)', 'var(--ds-status-cancelado-fg)']
-};
 function _axRenderHeader(d) {
   uiTituloPagina(document.getElementById('ax-det-titulo'), d.nome || 'Sem nome');
   const st = document.getElementById('ax-det-status');
-  const cor = AX_CORES_STATUS[d.status] || ['var(--ds-color-surface-2)', 'var(--ds-color-text-muted)'];
-  st.textContent = d.status || '';
-  st.style.background = cor[0];
-  st.style.color = cor[1];
+  st.innerHTML = d.status ? uiStatusPlanoHTML(d.status) : '';
 }
 
 // ---- Botão dividido do hero: ação principal + seta (menu via acoesLinhaMenu) ----
@@ -24671,12 +24695,11 @@ function _axpRenderDetalhes() {
   if (!c || !d) return;
   const cat = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado' }[d.categoria] || d.categoria || '';
   const vig = d.vigencia || ((d.anoInicio || d.anoFim) ? (d.anoInicio || '') + (d.anoFim && d.anoFim !== d.anoInicio ? '–' + d.anoFim : '') : '');
-  const cor = AX_CORES_STATUS[d.status];
   const av = d.avaliacaoVigente;
   const htmlSobre =
     _axpLinha('Tipo', escapeHtml(d.tipo || '') + (cat ? ' · ' + escapeHtml(cat) : '')) +
     _axpLinha('Vigência', escapeHtml(String(vig))) +
-    _axpLinha('Status', d.status ? '<span class="ds-badge" style="background:' + (cor ? cor[0] : '') + ';color:' + (cor ? cor[1] : '') + '">' + escapeHtml(d.status) + '</span>' : '') +
+    _axpLinha('Status', d.status ? uiStatusPlanoHTML(d.status) : '') +
     _axpLinha('Avaliação', av ? _axEstrelasCor(av.nota, av.cor) + ' ' + escapeHtml(av.conceito || '') : 'Sem avaliação vigente') +
     _axpLinha((d.planosSuperiores && d.planosSuperiores.length > 1) ? 'Planos superiores' : 'Plano superior',
       (d.planosSuperiores || []).map(function(s) { return escapeHtml(s.nome || ''); }).join(', ')) +
