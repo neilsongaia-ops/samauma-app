@@ -18718,19 +18718,20 @@ function _catItens() {
       status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: i.atualizadoEm || '', prazoTxt: _catData(i.atualizadoEm),
       avisos: avisos, alerta: lx ? null : _catAlerta(i), classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
       idPlanoEdicao: i.idPlanoRaiz || '', idUsoDono: i.idUsoDono || '', usos: i.usos.length };
-    // consolidado: a obrigada pendura (nível 2) no uso-raiz da criadora; o uso solto e a raiz ficam no nível 1
-    var raizes = {};
-    i.usos.forEach(function(u) { if (u.raiz) raizes[u.idIndicador] = true; });
+    // consolidado: a cadeia (§8.5) vira árvore: a raiz da criadora no nível 1, as obrigadas dela e as raízes intermediárias abaixo, e assim por diante
+    var presentes = {};
+    i.usos.forEach(function(u) { presentes[u.idIndicador] = true; });
     var filhos = i.usos.map(function(u) {
-      return { id: 'u' + u.idIndicador, idUso: u.idIndicador, idRaiz: u.idRaiz && raizes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: u.idRaiz && raizes[u.idRaiz] ? 2 : 1, doPai: pai, nome: u.siglaPlano, tipo: 'v' + u.numeroVersao, plano: u.siglaPlano, criador: u.criadoPor, status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
+      return { id: 'u' + u.idIndicador, idUso: u.idIndicador, idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, nome: u.siglaPlano, tipo: 'v' + u.numeroVersao, plano: u.siglaPlano, criador: u.criadoPor, status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
         prazo: u.atualizadoEm || '', prazoTxt: _catData(u.atualizadoEm), avisos: {}, alerta: null, idPlano: u.idPlano, nomeIndicador: i.nome, nomePlano: u.nomePlano, frequencia: u.frequencia, interpretacao: u.interpretacao, unidade: u.unidade };
     });
     // cada raiz é seguida das suas obrigadas; a ordem do servidor se mantém dentro de cada grupo
     var ordenados = [];
-    filhos.filter(function(f) { return f.idRaiz === ''; }).forEach(function(f) {
-      ordenados.push(f);
-      filhos.filter(function(x) { return x.idRaiz === f.idUso; }).forEach(function(x) { x.doPai = f; ordenados.push(x); });
-    });
+    var descer = function(f, nivel) {
+      f.nivel = nivel; ordenados.push(f);
+      filhos.filter(function(x) { return x.idRaiz === f.idUso; }).forEach(function(x) { x.doPai = f; descer(x, nivel + 1); });
+    };
+    filhos.filter(function(f) { return f.idRaiz === ''; }).forEach(function(f) { descer(f, 1); });
     return { pai: pai, filhos: ordenados };
   });
   var k = e.ordem;
