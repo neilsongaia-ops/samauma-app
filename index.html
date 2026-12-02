@@ -15858,7 +15858,7 @@ var estadoModelo = {
 var mdlExpansao = 'area';
 var mdlResultados = false;   // o cenário "Filho com subtabela e resultados": a grade ganha a coluna de rótulos (Ano, Meta, Resultado) e a linha de resultados
 var mdlSubtabela = false;   // o cenário "Pai e filhos com subtabela": a expansão é a de pai e filhos ('arvore') e o filho expande a subtabela
-var mdlCadeia = false;   // o cenário "Cadeia de usos": três níveis abaixo do pai; um clique no item (ou na seta) abre ao mesmo tempo a subtabela dele e os filhos
+var mdlCadeia = false;   // o cenário "Cadeia de usos": dois níveis visuais (0 = definição, 1 = usos empilhados com código hierárquico)
 var mdlCenarioVazio = false;
 // [/bloco]
 var mdlAbertos = {};   // [bloco:expansao-area|expansao-arvore]
@@ -15916,10 +15916,18 @@ function _mdlSubtabelaDados() {
 }
 // [/bloco]
 // [bloco:demo]
-// Cadeia de usos (cenário próprio): pai > uso > uso do uso > uso do uso do uso. Todo nível abaixo do pai tem metas e resultados; os do meio também têm filhos.
+// Cadeia de usos (cenário próprio): dois níveis visuais (0 = definição sem subtabela, 1 = todos os usos empilhados com código 1, 1.1, 1.1.1…), mantendo a ordem da cadeia.
 function _mdlCadeiaDados() {
-  var niveis = [0, 1, 2, 3, 3, 2, 1, 0, 1];
-  return _mdlDados().slice(0, niveis.length).map(function(i, k) { i.nivel = niveis[k]; i.pai = ''; i.consolida = niveis[k + 1] > niveis[k]; return i; });   // consolida = tem partes abaixo: o resultado dele vem delas
+  var profs = [0, 1, 2, 3, 3, 2, 1, 0, 1], cont = [];
+  return _mdlDados().slice(0, profs.length).map(function(i, k) {
+    var p = profs[k];
+    if (p === 0) { cont = []; i.codigo = ''; }
+    else { cont.length = p; cont[p - 1] = (cont[p - 1] || 0) + 1; i.codigo = cont.join('.'); }
+    i.nivel = p > 0 ? 1 : 0;
+    i.pai = '';
+    i.consolida = p > 0 && profs[k + 1] > p;   // consolida = tem partes abaixo na cadeia: o resultado dele vem delas
+    return i;
+  });
 }
 // [/bloco]
 // [bloco:arvore-subtabela]
@@ -16012,6 +16020,7 @@ function initModelo() {
   mdlRender();
 }
 uiPuxarParaAtualizar('page-modelo', function() { mdlRender(); });
+window.matchMedia('(max-width: 768px)').addEventListener('change', function() { if (!document.getElementById('page-modelo').classList.contains('hidden')) mdlRender(); });   // [bloco:arvore-subtabela]
 
 // o conjunto da lista: o que a tela mostra, inteiro (a seleção é dele, não da página nem das linhas já desenhadas); chave = o que o define
 function mdlConjunto() {
@@ -16170,14 +16179,13 @@ function mdlRender() {
     var nivel = i.nivel || 0, temFilhos = !!pag[k + 1] && pag[k + 1].nivel > nivel;
     var comSubtabela = nivel > 0;   // [bloco:arvore-subtabela]   (o filho expande a subtabela)
     if (!mdlSubtabela) comSubtabela = false;   // [bloco:demo]
-    if (mdlCadeia) comSubtabela = nivel > 0 || temFilhos;   // [bloco:demo]   (na cadeia também o pai, que é o uso raiz, tem números)
     var visivel = nivel === 0 || !!pilha[nivel - 1];
     // [/bloco]
     var sel = mdlSel.tem(i.id);   // [bloco:selecao]
     // [bloco:acoes-linha]
     var acoes = acoesLinhaHTML('mdl-' + i.id, [
       { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')", principal: true },
-      { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdlGaveta('" + i.id + "')", oculto: !(mdlCadeia && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta)
+      { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdlGaveta('" + i.id + "')", oculto: !(mdlCadeia && comSubtabela && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta ou por toque direto)
       { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')", principal: true },
       { icone: 'content_copy', rotulo: 'Duplicar', onclick: "showMessage('info', 'Modelo', 'Duplicar')" },
       { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
@@ -16216,7 +16224,7 @@ function mdlRender() {
       + '</div></td>';
     // [bloco:alerta-linha]
     // Item que pede uma ação: a última coluna vira célula de decisão (botão de pendência sempre visível + ⋮); o motivo vai no tooltip do botão
-    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--glass-secondary', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
+    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
     if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="pages_modelo.27" data-aclick0="' + escapeHtml(i.alerta.acao) + '" data-title="' + escapeHtml(i.alerta.texto) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('mdl-' + i.id, [
         { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
         { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
@@ -16225,7 +16233,7 @@ function mdlRender() {
       + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('mdl-m-' + i.id, [
         { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "showMessage('info', 'Modelo', 'Ação necessária: " + i.alerta.acao.replace(/'/g, '') + "')", principal: true },
         { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
-        { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdlGaveta('" + i.id + "')", oculto: !(mdlCadeia && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta)
+        { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdlGaveta('" + i.id + "')", oculto: !(mdlCadeia && comSubtabela && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta ou por toque direto)
         { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
         { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
       ], { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
@@ -16250,8 +16258,7 @@ function mdlRender() {
     if (mdlExpansao === 'area') tr.setAttribute('aria-expanded', String(aberto));   // [variante:expansao-area]   (todo item expande a área)
     if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
       if (temFilhos) tr.setAttribute('aria-expanded', String(aberto));   // só quem tem filhos expande
-      if (comSubtabela) { tr.setAttribute('aria-expanded', String(aberto)); tr.dataset.sub = '1'; }   // [bloco:arvore-subtabela]
-      if (mdlCadeia && temFilhos) delete tr.dataset.sub;   // [bloco:demo]   (cadeia no celular: o toque de quem tem filhos expande os filhos)
+      if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', String(aberto)); }   // [bloco:arvore-subtabela]   (celular: abre na gaveta, sem expandir na lista)
       pilha[nivel] = visivel && temFilhos && aberto;
       if (mdlReorg) pilha[nivel] = visivel && temFilhos;   // [bloco:reorganizar]
     }   // [/variante]
@@ -16263,7 +16270,7 @@ function mdlRender() {
     var celSeta = '<td class="ds-tabela__expandir"></td>';
     if (mdlExpansao === 'area') celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';   // [variante:expansao-area]
     if (mdlExpansao === 'arvore') { if (temFilhos) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>'; }   // [variante:expansao-arvore]
-    if (comSubtabela) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';   // [bloco:arvore-subtabela]
+    if (comSubtabela && window.innerWidth > 768) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';   // [bloco:arvore-subtabela]
     // [/bloco]
     if (mdlExpansao === 'nenhuma') celSeta = '';   // [bloco:demo]
     tr.innerHTML = ''
@@ -16273,9 +16280,9 @@ function mdlRender() {
       + tipoHtml   // [bloco:tipo-item]
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(i.nome) + '">'
       + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')   // [bloco:codigo-item]
-      + escapeHtml(i.nome) + '</div></div></div>'
+      + escapeHtml(i.nome) + '</div>'
       + mdlAvisoCelula(i, 'nome')   // [bloco:aviso-item] {aviso:nome}
-      + '</td>'
+      + '</div></div></td>'
       + tdVig   // [bloco:prazo|aviso-item]
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="coluna">' + escapeHtml(i.coluna) + '</td>'   // [bloco:coluna-extra]
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + '</td>'   // [bloco:responsavel] {aviso:responsavel}
@@ -16767,7 +16774,7 @@ function mdlRevAcoesPrincipais() {
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
 function mdlTipoAtual() { return mdlRev ? 'revisar' : mdlCadeia ? 'cadeia' : (mdlSubtabela ? (mdlResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdlExpansao); }
-var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Uso de uso: três níveis, cada um com metas e resultados'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdlCenariosGaveta() {
   var atual = mdlTipoAtual();
   var itens = MDL_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdlTipo('" + t[0] + "')" }); });
@@ -18490,7 +18497,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
 </script>
 <!-- SCRATCH temporário -->
        <!-- ARQUIVO: pages_catalogo_indicadores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,coluna-extra,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:plano=texto/texto;criador=texto/texto ordem:plano;criador;responsavel;situacao avisos:nome]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/texto;criador=texto/texto ordem:qtdUso;criador;responsavel;situacao avisos:nome]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-catalogo-indicadores" class="js-pagina ds-pagina hidden">
@@ -18543,7 +18550,6 @@ uiRegistrarAcoes('pages_modelo_scratch', {
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>
-
       <div class="ds-filtro" data-filtro="frequencia">
         <button type="button" class="ds-filtro__btn" id="cat-filtro-btn-frequencia" data-on-click="pages_catalogo_indicadores.40" aria-haspopup="menu" aria-expanded="false">
           <span id="cat-filtro-label-frequencia">Frequência</span><span class="material-symbols-outlined">expand_more</span>
@@ -18590,15 +18596,15 @@ uiRegistrarAcoes('pages_modelo_scratch', {
             <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="catListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined">more_vert</span></button>
           </th>
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th>
-          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_catalogo_indicadores.17" data-achave="nome">Indicador<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="plano">Plano<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_catalogo_indicadores.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="qtdUso">Qtd Uso<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
           <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="criador">Criado por<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
           <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
           <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="prazo">Atualizado em<span class="material-symbols-outlined ds-th-ord__icone"></span></span>
+              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="prazo">Versão<span class="material-symbols-outlined ds-th-ord__icone"></span></span>
               <span class="ds-th-ferramentas__extras">
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_catalogo_indicadores.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_catalogo_indicadores.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button>
@@ -18698,14 +18704,13 @@ function catAcaoAlerta(id) {
   carregarDetalhesPlano(d.id);
   if (typeof mudarView === 'function') mudarView(d.aba);
 }
-function _catData(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; }
 function _catValorTxt(v, unidade) {
   if (v === null || v === undefined || v === '') return '—';
   var n = Number(v), s = Number.isFinite(n) ? String(Math.round(n * 100) / 100).replace('.', ',') : String(v);   // até 2 casas: o resultado calculado pode ser dízima
   return unidade === '%' ? s + '%' : (unidade ? s + ' ' + unidade : s);
 }
 
-// Itens da lista, na ordem da árvore: cada indicador (nível 0, a definição) seguido dos seus usos em planos (nível 1). O uso mostra a versão no lugar do nome, que é o mesmo do pai.
+// Itens da lista em 2 níveis: nível 0 = definição (com total de usos recursivo); nível 1 = todos os usos empilhados na ordem da cadeia com código hierárquico (1, 1.1, 1.1.1…).
 function _catItens() {
   var e = estadoCatalogoIndicadores, f = e.dir === 'asc' ? 1 : -1;
   var pais = e.brutos.map(function(i) {
@@ -18714,24 +18719,32 @@ function _catItens() {
     if (dias !== null) avisos.nome = { tom: 'danger', texto: dias === 0 ? 'Apaga hoje' : 'Apaga em ' + dias + (dias === 1 ? ' dia' : ' dias') };
     else if (i.descontinuada) avisos.nome = { tom: 'danger', texto: 'Descontinuado' };
     else if (!i.usosEmPlano) avisos.nome = { tom: 'warning', texto: 'Sem uso em plano' };
-    var pai = { id: String(i.idDefinicao), nivel: 0, nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: i.frequencia, plano: String(i.usos.length), criador: i.criadoPor || '',
-      status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: i.atualizadoEm || '', prazoTxt: _catData(i.atualizadoEm),
+    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: i.frequencia, qtdUso: i.usos.length, criador: i.criadoPor || '—',
+      status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(i.numeroVersao || ''), prazoTxt: i.numeroVersao ? 'v' + i.numeroVersao : '—',
       avisos: avisos, alerta: lx ? null : _catAlerta(i), classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
       idPlanoEdicao: i.idPlanoRaiz || '', idUsoDono: i.idUsoDono || '', usos: i.usos.length };
-    // consolidado: a cadeia (§8.5) vira árvore: a raiz da criadora no nível 1, as obrigadas dela e as raízes intermediárias abaixo, e assim por diante
     var presentes = {};
     i.usos.forEach(function(u) { presentes[u.idIndicador] = true; });
     var filhos = i.usos.map(function(u) {
-      return { id: 'u' + u.idIndicador, idUso: u.idIndicador, idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, nome: u.siglaPlano, tipo: 'v' + u.numeroVersao, plano: u.siglaPlano, criador: u.criadoPor, status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
-        prazo: u.atualizadoEm || '', prazoTxt: _catData(u.atualizadoEm), avisos: {}, alerta: null, idPlano: u.idPlano, nomeIndicador: i.nome, nomePlano: u.nomePlano, frequencia: u.frequencia, interpretacao: u.interpretacao, unidade: u.unidade };
+      return { id: 'u' + u.idIndicador, idUso: u.idIndicador, idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, codigo: '', nome: u.nomePlano || u.siglaPlano, siglaPlano: u.siglaPlano,
+        tipo: u.tipoPlano || '', qtdUso: 0, criador: u.criadoPor || '—', status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
+        prazo: String(u.numeroVersao || ''), prazoTxt: u.numeroVersao ? 'v' + u.numeroVersao : '—', avisos: {}, alerta: null, idPlano: u.idPlano, nomeIndicador: i.nome, nomePlano: u.nomePlano, frequencia: u.frequencia, interpretacao: u.interpretacao, unidade: u.unidade };
     });
-    // cada raiz é seguida das suas obrigadas; a ordem do servidor se mantém dentro de cada grupo
+    // empilha em pré-ordem mantendo 2 níveis visuais (0 = definição, 1 = usos): o código 1, 1.1, 1.1.1… marca a cadeia e qtdUso conta os descendentes
     var ordenados = [];
-    var descer = function(f, nivel) {
-      f.nivel = nivel; ordenados.push(f);
-      filhos.filter(function(x) { return x.idRaiz === f.idUso; }).forEach(function(x) { x.doPai = f; descer(x, nivel + 1); });
+    var descer = function(no, prefixo) {
+      var diretos = filhos.filter(function(x) { return x.idRaiz === no.idUso; });
+      var inicio = ordenados.length;
+      no.nivel = 1;
+      no.codigo = prefixo;
+      ordenados.push(no);
+      diretos.forEach(function(x, idx) {
+        x.doPai = pai;
+        descer(x, prefixo + '.' + (idx + 1));
+      });
+      no.qtdUso = ordenados.length - inicio - 1;
     };
-    filhos.filter(function(f) { return f.idRaiz === ''; }).forEach(function(f) { descer(f, 1); });
+    filhos.filter(function(x) { return x.idRaiz === ''; }).forEach(function(x, idx) { descer(x, String(idx + 1)); });
     return { pai: pai, filhos: ordenados };
   });
   var k = e.ordem;
@@ -18773,7 +18786,7 @@ function _catGradeRedesenhar(idUso) {
 // celular: o filho não expande; o toque abre a mesma subtabela na gaveta
 function catGaveta(id) {
   var i = estadoCatalogoIndicadores.itens.filter(function(x) { return String(x.id) === String(id); })[0];
-  if (i) uiSheetAbrir({ titulo: i.nomeIndicador + ' · ' + i.plano, corpo: _catSubtabelaHTML(i) });
+  if (i) uiSheetAbrir({ titulo: i.nomeIndicador + ' · ' + (i.siglaPlano || i.nomePlano), corpo: _catSubtabelaHTML(i) });
 }
 
 // Opções da página no ⋮ do topo (celular, depois da lupa)
@@ -18801,6 +18814,7 @@ function initCatalogoIndicadores() {
   });
 }
 uiPuxarParaAtualizar('page-catalogo-indicadores', function() { catCarregar(); });
+window.matchMedia('(max-width: 768px)').addEventListener('change', function() { if (!document.getElementById('page-catalogo-indicadores').classList.contains('hidden')) catRender(); });
 
 function catCarregar() {
   var colunas = document.querySelectorAll('#cat-tabela thead th').length;
@@ -18829,13 +18843,13 @@ function catConjunto() {
   return { itens: itens, ids: itens.map(function(i) { return i.id; }), chave: chave.join('|') };
 }
 function _catNaAba(i) { return _catNaAbaChave(i, estadoCatalogoIndicadores.aba); }
-// o item passa na aba, na busca e nos filtros aplicados? O uso vale pelo indicador a que pertence
+// o item passa na aba, na busca e nos filtros aplicados? O uso vale pela definição, e a busca também encontra pelo nome do plano
 function _catPassa(i) {
   var e = estadoCatalogoIndicadores, b = i.doPai || i;
   var termo = e.busca.trim().toLowerCase();
   return [
     _catNaAba(b),
-    !termo || b.nome.toLowerCase().indexOf(termo) > -1,
+    !termo || b.nome.toLowerCase().indexOf(termo) > -1 || i.nome.toLowerCase().indexOf(termo) > -1,
     !e.tipo || b.tipo === e.tipo, !e.status || b.status === e.status, !e.frequencia || b.freq === e.frequencia,
     !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta
   ].every(Boolean);
@@ -18843,7 +18857,13 @@ function _catPassa(i) {
 function _catFiltrados() {
   var e = estadoCatalogoIndicadores;
   e.itens = _catItens();
-  return e.itens.filter(_catPassa);
+  // a árvore não reordena: fica o item que passa e o caminho dele até a raiz, na ordem da árvore
+  var fica = {}, caminho = [];
+  e.itens.forEach(function(i) {
+    caminho.length = i.nivel; caminho.push(i);
+    if (_catPassa(i)) caminho.forEach(function(a) { fica[a.id] = true; });
+  });
+  return e.itens.filter(function(i) { return fica[i.id]; });
 }
 // há busca ou filtro aplicado (decide a mensagem do vazio e "Limpar filtros")
 function _catFiltrando() {
@@ -18933,8 +18953,7 @@ function catRender() {
     var visivel = nivel === 0 || !!pilha[nivel - 1];
     // o indicador (pai) tem as ações da definição; o uso (filho) só leva ao plano onde se edita
     var itensAcoes = i.doPai ? [
-      { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlano + "')", principal: true },
-      { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "catGaveta('" + i.id + "')", oculto: !(temFilhos && window.innerWidth <= 768) }   // celular: o toque expande os filhos, a subtabela abre pela gaveta
+      { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlano + "')", principal: true }
     ] : [
       { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlanoEdicao + "')", principal: true, oculto: !i.idPlanoEdicao || i.lixeira },
       { icone: i.compartilhado ? 'public_off' : 'share', rotulo: i.compartilhado ? 'Parar de compartilhar' : 'Compartilhar', onclick: "catCompartilhar('" + i.id + "', " + !i.compartilhado + ")", oculto: !i.podeGerir || i.descontinuada || i.lixeira || (!i.cons && !i.idUsoDono) },
@@ -18944,8 +18963,8 @@ function catRender() {
       { icone: 'delete_forever', rotulo: 'Excluir definitivamente', onclick: "catExcluirDefinitivo('" + i.id + "')", perigo: true, oculto: !i.lixeira }
     ];
     var acoes = acoesLinhaHTML('cat-' + i.id, itensAcoes, i.lixeira ? { maxDireto: 0, titulo: i.nome } : { titulo: i.nome });
-    var prazo = '<div class="ds-texto-leve">' + escapeHtml(i.prazoTxt) + '</div>';
-    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
+    var prazo = '<div>' + escapeHtml(i.prazoTxt) + '</div>';
+    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, versão à direita). Se o item tem aviso ("apaga em N dias", "Descontinuado"…), o aviso TOMA o lugar dela: nunca os dois
     var avisoMob = null;
     avisoMob = catAvisoMobile(i);
     var vigMob = '';
@@ -18956,44 +18975,46 @@ function catRender() {
     var stBadge = i.status ? uiBadgeHTML(i.status, CAT_SIT_TOM[i.status] || uiStatusPlanoTom(i.status)) : traco;   // o indicador tem a situação da tela; o uso, a do plano
     var tipoHtml = i.tipo ? '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>' : '';
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
-    // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
+    // Última coluna: versão (desktop) + ações da linha sobrepostas no hover
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
       + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + prazo + '</div>'
       + '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div>'
       + '</div></td>';
     // Item que pede uma ação: a última coluna vira célula de decisão (botão de pendência sempre visível + ⋮); o motivo vai no tooltip do botão
-    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--glass-secondary', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
+    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
     if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="pages_catalogo_indicadores.27" data-aclick0="' + escapeHtml(i.alerta.acao) + '" data-title="' + escapeHtml(i.alerta.texto) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('cat-' + i.id, itensAcoes, { maxDireto: 0 }) + '</div>'
       + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('cat-m-' + i.id, [
-        { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "catAcaoAlerta('" + i.id + "')", principal: true },
+        { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "catAcaoAlerta('" + i.id + "')", principal: true }
       ].concat(itensAcoes.map(function(x) { return Object.assign({}, x, { principal: false }); })), { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
     var tr = document.createElement('tr');
     tr.classList.add('ds-linha-lista', 'ds-linha-clicavel');
     tr.dataset.id = i.id; tr.tabIndex = 0;
-    tr.dataset.level = String(nivel); tr.dataset.pai = i.doPai ? i.doPai.id : ''; tr.dataset.temFilhos = temFilhos ? '1' : '';
+    tr.dataset.level = String(nivel); tr.dataset.pai = i.doPai ? i.doPai.id : '';
     if (nivel > 0) { tr.classList.add('ds-linha-filha'); if (visivel) tr.classList.add('is-aberta'); }
     if (i.alerta) tr.classList.add('ds-linha--' + i.alerta.tom);
     var aberto = !!catAbertos[i.id];
-    if (_catFiltrando() && !comSubtabela) aberto = true;   // filtrando, a árvore abre o caminho até o que achou
+    if (_catFiltrando() && !comSubtabela) aberto = true;   // filtrando, a árvore abre os usos da definição que passou
     if (temFilhos) tr.setAttribute('aria-expanded', String(aberto));   // só quem tem filhos expande
-    if (comSubtabela) tr.setAttribute('aria-expanded', String(aberto));
+    if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', String(aberto)); }   // celular: abre na gaveta, sem expandir na lista
     pilha[nivel] = visivel && temFilhos && aberto;
     { tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "catCliqueLinha(event, '" + i.id + "')"); }
     var seta = '<button type="button" class="ds-item-seta' + (aberto ? ' is-aberto' : '') + '" data-on-click="pages_catalogo_indicadores.26" data-aclick0="' + i.id + '" aria-label="Expandir"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>';
     var celSeta = '<td class="ds-tabela__expandir"></td>';
     { if (temFilhos) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>'; }
-    if (comSubtabela) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';
+    if (comSubtabela && window.innerWidth > 768) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';
+    var nomeHTML = i.doPai ? uiNomePlano(i.nomePlano || i.siglaPlano, i.siglaPlano) : escapeHtml(i.nome);
     tr.innerHTML = ''
       + celSeta
-      + '<td class="ds-tabela__principal"' + (comSubtabela ? ' colspan="2"' : '') + '><div class="ds-tabela__id">'   // o uso mescla Indicador e Plano: badge da versão + o plano
+      + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
       + tipoHtml
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(i.nome) + '">'
-      + escapeHtml(i.nome) + '</div></div></div>'
+      + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')
+      + nomeHTML + '</div>'
       + catAvisoCelula(i, 'nome')
-      + '</td>'
+      + '</div></div></td>'
       + tdVig
-      + (comSubtabela ? '' : '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="plano">' + escapeHtml(i.plano) + '</td>')
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="criador">' + (i.criador ? escapeHtml(i.criador) : traco) + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="qtdUso">' + escapeHtml((i.qtdUso === null || i.qtdUso === undefined ? '—' : String(i.qtdUso))) + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="criador">' + escapeHtml(i.criador) + '</td>'
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + '</td>'
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + stBadge + '</td>'
       + celulaAcoes
@@ -19007,11 +19028,11 @@ function catRender() {
       detSub.innerHTML = '<td colspan="' + colunas + '">' + _catSubtabelaHTML(i) + '</td>';
       tbody.appendChild(detSub);
     }
-    // 3ª linha do celular: badges em ordem de importância (situação colorida, cinza neutro, tons de estado, responsável)
+    // 3ª linha do celular: badges em ordem de importância (alerta, situação, qtd uso, compartilhado, responsável)
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + CAT_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
     metaItens.push(stBadge);
-    metaItens.push(escapeHtml(i.doPai ? i.plano : i.plano + (i.plano === '1' ? ' plano' : ' planos')));
+    if (!i.doPai || i.qtdUso > 0) metaItens.push(escapeHtml(i.qtdUso + (i.qtdUso === 1 ? ' uso' : ' usos')));
     if (i.compartilhado) metaItens.push('<span class="ds-badge ds-badge--neutral">Compartilhado</span>');
     metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
@@ -19063,7 +19084,7 @@ function catCliqueLinha(ev, id) {
   if (ev.target.closest('input, button, a')) return;
   // Linha expansível (em qualquer largura): o toque expande/recolhe; só a linha comum abre o item
   var tr = ev.currentTarget.closest ? ev.currentTarget : null;
-  if (tr && window.innerWidth <= 768 && Number(tr.dataset.level) > 0 && !tr.dataset.temFilhos) { catGaveta(id); return; }   // celular: o uso sem filhos abre a gaveta; quem tem filhos expande (a gaveta fica no ⋮)
+  if (tr && window.innerWidth <= 768 && tr.dataset.sub) { catGaveta(id); return; }   // celular: o filho não expande, o toque abre a gaveta
   if (tr && tr.hasAttribute('aria-expanded')) { catAbertos[id] = !catAbertos[id]; catRenderAnimado(); return; }
   // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
 }
@@ -19074,7 +19095,6 @@ function catMenuFiltro(gatilho, campo, opcoes, titulo) {
     { titulo: titulo, limpar: estadoCatalogoIndicadores[campo] ? "catFiltrar('" + campo + "', '')" : '' });
 }
 function catFiltrar(campo, valor) { estadoCatalogoIndicadores[campo] = valor; _catVoltarAoInicio(); catRender(); }
-// "Situação": o status do item e, com a revisão aberta, a decisão do revisor (dois grupos no mesmo menu)
 function catLimparSituacao() {
   estadoCatalogoIndicadores.status = '';
   _catVoltarAoInicio(); catRender();
@@ -19100,12 +19120,12 @@ function catLimparFiltros() {
 
 // ---- Ordenação (menu suspenso único do sistema: abrirMenuSelecao) ----
 var CAT_ROTULOS = {
-  nome: 'Indicador',
-  plano: 'Plano',
+  nome: 'Nome',
+  qtdUso: 'Qtd Uso',
   criador: 'Criado por',
   resp: 'Responsável',
   status: 'Situação',
-  prazo: 'Atualizado em'
+  prazo: 'Versão'
 };
 function catMenuOrdenar(gatilho) {
   abrirMenuSelecao(gatilho, [
