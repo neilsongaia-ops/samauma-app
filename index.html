@@ -10982,12 +10982,20 @@ function uiNavRegistrar(pagina, extra) {
   }
   uiVoltarGarantir();
 }
+function uiNavSincronizarPop(pagina, extra) {
+  if (_uiNavPilha.length >= 2) {
+    var anterior = _uiNavPilha[_uiNavPilha.length - 2];
+    if (anterior.pagina === pagina && JSON.stringify(anterior.extra || {}) === JSON.stringify(extra || {})) {
+      _uiNavPilha.pop();
+      _uiNavVoltando = true;
+      return;
+    }
+  }
+  _uiNavVoltando = false;
+}
 function uiVoltar() {
   if (_uiNavPilha.length < 2) return;
-  _uiNavPilha.pop();
-  var destino = _uiNavPilha[_uiNavPilha.length - 1];
-  _uiNavVoltando = true;
-  abrirRota(destino.pagina, destino.extra);   // as telas de um plano recarregam os dados (index.html)
+  window.history.back();
 }
 function uiVoltarGarantir(pagina) {
   var paginas = pagina ? [pagina] : Array.prototype.slice.call(document.querySelectorAll('.ds-pagina'));
@@ -31953,6 +31961,42 @@ uiRegistrarAcoes('pages_logs', {
       // --- CONTROLE DE ROTEAMENTO (SPA) ---
 
 const CHAVE_ULTIMA_TELA = 'samauma_ultima_tela';
+let _navegandoPorHistorico = false;
+let _navegandoInicial = false;
+
+function _rotaParaHash(pageName, extra) {
+  const pagina = String(pageName || 'home');
+  const params = new URLSearchParams();
+  if (extra && typeof extra === 'object') {
+    Object.keys(extra).sort().forEach(function (k) {
+      const v = extra[k];
+      if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
+    });
+  }
+  const qs = params.toString();
+  return '#/' + encodeURIComponent(pagina) + (qs ? '?' + qs : '');
+}
+
+function _hashParaRota(hash) {
+  if (!hash || hash === '#' || hash === '#/') return null;
+  const raw = hash.charAt(0) === '#' ? hash.slice(1) : hash;
+  const semBarra = raw.charAt(0) === '/' ? raw.slice(1) : raw;
+  if (!semBarra) return null;
+  const idx = semBarra.indexOf('?');
+  const page = decodeURIComponent(idx >= 0 ? semBarra.slice(0, idx) : semBarra);
+  if (!page) return null;
+  const extra = {};
+  if (idx >= 0) {
+    const params = new URLSearchParams(semBarra.slice(idx + 1));
+    params.forEach(function (v, k) {
+      if (v === 'true') extra[k] = true;
+      else if (v === 'false') extra[k] = false;
+      else if (/^\d+$/.test(v) && Number.isSafeInteger(Number(v))) extra[k] = Number(v);
+      else extra[k] = v;
+    });
+  }
+  return { page: page, extra: extra };
+}
 
 // Lembra a tela atual (e seus parâmetros, se houver) para que um F5/reload
 // real do navegador consiga restaurar o usuário no mesmo lugar, em vez de
@@ -31965,6 +32009,15 @@ function _salvarUltimaTela(pageName, extra) {
 }
 
 function navigate(pageName, extra) {
+  if (!_navegandoPorHistorico) {
+    const hash = _rotaParaHash(pageName, extra);
+    const estado = { page: pageName, extra: extra || {} };
+    if (_navegandoInicial) {
+      if (window.location.hash !== hash) history.replaceState(estado, '', hash);
+    } else if (window.location.hash !== hash) {
+      history.pushState(estado, '', hash);
+    }
+  }
   if (document.getElementById('topbar').hasAttribute('data-buscando')) uiTopoBuscaFechar();   // a busca do topo não atravessa páginas
   _salvarUltimaTela(pageName, extra);
   uiNavRegistrar(pageName, extra);
@@ -32344,13 +32397,34 @@ function _appNotificarTecla(evt) {
         return s + '</span>';
       }
 
-      // Inicialização: tenta restaurar a tela em que o usuário estava antes
-      // de um F5/reload real; se não houver nada salvo (ou falhar), cai no
-      // boot padrão.
+      // Inicialização: prioriza a rota na URL (#/...); sem ela, tenta restaurar
+      // a última tela do sessionStorage (F5) ou cai no boot padrão ('home').
       window.onload = function() {
-        if (_restaurarUltimaTela()) return;
-        navigate('home');
+        _navegandoInicial = true;
+        try {
+          const rotaUrl = _hashParaRota(window.location.hash);
+          if (rotaUrl) {
+            abrirRota(rotaUrl.page, rotaUrl.extra);
+            return;
+          }
+          if (_restaurarUltimaTela()) return;
+          navigate('home');
+        } finally {
+          _navegandoInicial = false;
+        }
       };
+
+      window.addEventListener('popstate', function(event) {
+        let rota = (event.state && event.state.page) ? event.state : _hashParaRota(window.location.hash);
+        if (!rota) rota = { page: 'home', extra: {} };
+        if (typeof uiNavSincronizarPop === 'function') uiNavSincronizarPop(rota.page, rota.extra);
+        _navegandoPorHistorico = true;
+        try {
+          abrirRota(rota.page, rota.extra);
+        } finally {
+          _navegandoPorHistorico = false;
+        }
+      });
 
       function _restaurarUltimaTela() {
         let salvo;
