@@ -18885,7 +18885,7 @@ function initCatalogoIndicadores() {
     var itens = catConjunto().itens;
     if (window.innerWidth > 768 || _catLoteArvore(itens, estadoCatalogoIndicadores.qtdMobile).length >= itens.length) return;
     estadoCatalogoIndicadores.qtdMobile += 20;
-    catRender();
+    catRender(true);
   });
   catCarregar();
   uiAtalhosLista({
@@ -18983,13 +18983,20 @@ function catRenderAbas() {
 }
 
 // ---- Lista ----
-function catRender() {
+function catRender(anexar) {
   var e = estadoCatalogoIndicadores, tbody = document.getElementById('cat-tbody');
   var todos = catConjunto().itens, nada = !e.itens.length;
   var colunas = document.querySelectorAll('#cat-tabela thead th').length;
   var mobile = window.innerWidth <= 768;
   var pag;
   pag = mobile ? _catLoteArvore(todos, e.qtdMobile) : todos;
+  if (anexar && mobile && e._renderQtd > 0 && pag.length > e._renderQtd) {
+    _catAnexarLinhas(tbody, pag, e._renderQtd, colunas);
+    e._renderQtd = pag.length;
+    catContornos();
+    catExpandirUI();
+    return;
+  }
   Array.prototype.forEach.call(document.querySelectorAll('#cat-tabela [data-achave]'), function(th) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
@@ -19033,12 +19040,21 @@ function catRender() {
     }
     if (!nada && _catFiltrando()) vz = { icone: 'search_off', titulo: 'Nenhum indicador encontrado', texto: 'Tente outros termos ou limpe os filtros.' };
     tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
+    e._renderQtd = 0;
     catExpandirUI();
     return;
   }
   tbody.innerHTML = '';
-  var pilha = [];   // pilha[n] = o ancestral de nível n está aberto e visível
-  pag.forEach(function(i, k) {
+  _catAnexarLinhas(tbody, pag, 0, colunas);
+  e._renderQtd = pag.length;
+  catContornos();
+  catExpandirUI();
+}
+
+function _catAnexarLinhas(tbody, pag, inicio, colunas) {
+  var pilha = [];   // pilha[n] = o ancestral de nível n está aberto e visível (lote corta sempre antes de nível 0)
+  for (var k = inicio; k < pag.length; k++) {
+    var i = pag[k];
     var nivel = i.nivel || 0, temFilhos = !!pag[k + 1] && pag[k + 1].nivel > nivel;
     var comSubtabela = nivel > 0;   // o filho expande a subtabela
     var visivel = nivel === 0 || !!pilha[nivel - 1];
@@ -19130,9 +19146,7 @@ function catRender() {
     if (i.criador && i.criador !== '—') metaItens.push(uiBadgeHTML(i.criador, 'neutral'));
     metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
-  });
-  catContornos();
-  catExpandirUI();
+  }
 }
 
 // ---- Cascata ao expandir (design system: uiCascata): redesenha e anima só as linhas que não estavam à vista (filhos, área de detalhe) ----
