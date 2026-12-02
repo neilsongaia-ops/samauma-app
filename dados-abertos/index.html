@@ -38,7 +38,6 @@
 html { --ds-sb-w: var(--ds-sidebar-width); }
 html.ds-sb-collapsed { --ds-sb-w: var(--ds-sidebar-width-collapsed); }
 @media (max-width: 768px) { html, html.ds-sb-collapsed { --ds-sb-w: 0px; } }
-@supports (height: 100dvh) { body { height: 100dvh; } }   /* altura visível no celular (a barra do navegador não cobre o fim); o body tem 100vh de reserva */
 
 /* body = altura travada na viewport; quem rola é o <main> — ver docs/design_system.md
    "Área de conteúdo com altura travada (estilo Google Drive)". Sem seleção acidental de texto.
@@ -59,6 +58,9 @@ body {
   -ms-user-select: none;
   user-select: none;
 }
+/* altura visível no celular (a barra do navegador não cobre o fim da lista nem a navbar); 100vh acima é só a reserva.
+   Tem de vir DEPOIS da regra do body: antes dela, o 100vh vence pela ordem e o fim da página fica sob a barra do navegador. */
+@supports (height: 100dvh) { body { height: 100dvh; } }
 input,
 textarea,
 [contenteditable="true"],
@@ -651,7 +653,7 @@ body.high-contrast {
    Estrutura: <div class="ds-tabela-wrap"><table class="ds-tabela"> com thead/tbody; tr principal .ds-linha-lista (+ .ds-linha-clicavel quando abre ao clicar; .is-selecionada quando marcada).
    Papéis de coluna (th e td): __check (caixa de seleção), __principal (a que cresce; dentro dela __id > __tipo + __nome-wrap > __nome), __nowrap (não quebra linha),
    .ds-col-sobreposta/.ds-col-acoes (ações, à direita), __card (coluna SÓ do mobile: o que o cartão mostra além do título), __so-desktop (some nas linhas do mobile e fica
-   no cabeçalho como ordenação), __so-larga (some até 1024 px). Linha de aviso (carregando, vazio): tr.ds-tabela__msg com um só td colspan. Seleção com Ctrl/Shift: --selecao.
+   no cabeçalho como ordenação), data-ocultar="1..4" (coluna que some quando a tabela não cabe, ver uiTabelaCaber). Linha de aviso (carregando, vazio): tr.ds-tabela__msg com um só td colspan. Seleção com Ctrl/Shift: --selecao.
    Cartão no mobile, em 3 linhas: caixa + tipo + ⋮ / título sozinho com reticências / detalhes (__card). */
 .ds-tabela-wrap { overflow: visible; margin-bottom: calc(-1 * var(--ds-main-pad-y)); background: var(--ds-color-surface); }   /* sem paginador a tabela vai até a borda de <main> */
 .ds-tabela-wrap:has(+ * .ds-paginador-rodape) { margin-bottom: 0; }   /* com paginador abaixo, ele começa onde a tabela termina: sem sobreposição */
@@ -783,7 +785,15 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-item-seta.is-aberto { transform: rotate(90deg); }
 .ds-item-seta .material-symbols-outlined { font-size: var(--ds-icon-md); }
 .ds-tabela__nome { font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1024px) { .ds-tabela .ds-tabela__so-larga { display: none; } }
+/* Colunas que cedem lugar na web: th e td com data-ocultar="1".."4" (1 sai primeiro). uiTabelaCaber marca a tabela com data-ocultas="N" quando ela não cabe
+   na área, e somem as colunas de prioridade ≤ N; sem caber nem assim, data-justa tira a reserva de largura da última coluna. A lista nunca estoura a margem nem rola de lado. No celular não vale (a linha é compacta). */
+@media (min-width: 769px) {
+  .ds-tabela[data-ocultas="1"] [data-ocultar="1"],
+  .ds-tabela[data-ocultas="2"] :is([data-ocultar="1"], [data-ocultar="2"]),
+  .ds-tabela[data-ocultas="3"] :is([data-ocultar="1"], [data-ocultar="2"], [data-ocultar="3"]),
+  .ds-tabela[data-ocultas="4"] [data-ocultar] { display: none; }
+  .ds-tabela[data-justa] .ds-col-sobreposta { width: auto; }   /* último recurso: a última coluna deixa a reserva de 176px e fica do tamanho do conteúdo */
+}
 @media (max-width: 768px) {
   /* lista (padrão Drive): sem painel; o fundo é o da página e cada item é um bloco arredondado de cor DIFERENTE do fundo (--ds-color-surface-2), com um pequeno vão entre eles */
   .ds-tabela-wrap { margin: 0; width: 100%; display: block; padding: 0; background: none; position: relative; }

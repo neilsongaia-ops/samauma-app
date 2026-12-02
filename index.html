@@ -49,7 +49,6 @@
 html { --ds-sb-w: var(--ds-sidebar-width); }
 html.ds-sb-collapsed { --ds-sb-w: var(--ds-sidebar-width-collapsed); }
 @media (max-width: 768px) { html, html.ds-sb-collapsed { --ds-sb-w: 0px; } }
-@supports (height: 100dvh) { body { height: 100dvh; } }   /* altura visível no celular (a barra do navegador não cobre o fim); o body tem 100vh de reserva */
 
 /* body = altura travada na viewport; quem rola é o <main> — ver docs/design_system.md
    "Área de conteúdo com altura travada (estilo Google Drive)". Sem seleção acidental de texto.
@@ -70,6 +69,9 @@ body {
   -ms-user-select: none;
   user-select: none;
 }
+/* altura visível no celular (a barra do navegador não cobre o fim da lista nem a navbar); 100vh acima é só a reserva.
+   Tem de vir DEPOIS da regra do body: antes dela, o 100vh vence pela ordem e o fim da página fica sob a barra do navegador. */
+@supports (height: 100dvh) { body { height: 100dvh; } }
 input,
 textarea,
 [contenteditable="true"],
@@ -662,7 +664,7 @@ body.high-contrast {
    Estrutura: <div class="ds-tabela-wrap"><table class="ds-tabela"> com thead/tbody; tr principal .ds-linha-lista (+ .ds-linha-clicavel quando abre ao clicar; .is-selecionada quando marcada).
    Papéis de coluna (th e td): __check (caixa de seleção), __principal (a que cresce; dentro dela __id > __tipo + __nome-wrap > __nome), __nowrap (não quebra linha),
    .ds-col-sobreposta/.ds-col-acoes (ações, à direita), __card (coluna SÓ do mobile: o que o cartão mostra além do título), __so-desktop (some nas linhas do mobile e fica
-   no cabeçalho como ordenação), __so-larga (some até 1024 px). Linha de aviso (carregando, vazio): tr.ds-tabela__msg com um só td colspan. Seleção com Ctrl/Shift: --selecao.
+   no cabeçalho como ordenação), data-ocultar="1..4" (coluna que some quando a tabela não cabe, ver uiTabelaCaber). Linha de aviso (carregando, vazio): tr.ds-tabela__msg com um só td colspan. Seleção com Ctrl/Shift: --selecao.
    Cartão no mobile, em 3 linhas: caixa + tipo + ⋮ / título sozinho com reticências / detalhes (__card). */
 .ds-tabela-wrap { overflow: visible; margin-bottom: calc(-1 * var(--ds-main-pad-y)); background: var(--ds-color-surface); }   /* sem paginador a tabela vai até a borda de <main> */
 .ds-tabela-wrap:has(+ * .ds-paginador-rodape) { margin-bottom: 0; }   /* com paginador abaixo, ele começa onde a tabela termina: sem sobreposição */
@@ -794,7 +796,15 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-item-seta.is-aberto { transform: rotate(90deg); }
 .ds-item-seta .material-symbols-outlined { font-size: var(--ds-icon-md); }
 .ds-tabela__nome { font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1024px) { .ds-tabela .ds-tabela__so-larga { display: none; } }
+/* Colunas que cedem lugar na web: th e td com data-ocultar="1".."4" (1 sai primeiro). uiTabelaCaber marca a tabela com data-ocultas="N" quando ela não cabe
+   na área, e somem as colunas de prioridade ≤ N; sem caber nem assim, data-justa tira a reserva de largura da última coluna. A lista nunca estoura a margem nem rola de lado. No celular não vale (a linha é compacta). */
+@media (min-width: 769px) {
+  .ds-tabela[data-ocultas="1"] [data-ocultar="1"],
+  .ds-tabela[data-ocultas="2"] :is([data-ocultar="1"], [data-ocultar="2"]),
+  .ds-tabela[data-ocultas="3"] :is([data-ocultar="1"], [data-ocultar="2"], [data-ocultar="3"]),
+  .ds-tabela[data-ocultas="4"] [data-ocultar] { display: none; }
+  .ds-tabela[data-justa] .ds-col-sobreposta { width: auto; }   /* último recurso: a última coluna deixa a reserva de 176px e fica do tamanho do conteúdo */
+}
 @media (max-width: 768px) {
   /* lista (padrão Drive): sem painel; o fundo é o da página e cada item é um bloco arredondado de cor DIFERENTE do fundo (--ds-color-surface-2), com um pequeno vão entre eles */
   .ds-tabela-wrap { margin: 0; width: 100%; display: block; padding: 0; background: none; position: relative; }
@@ -11557,6 +11567,31 @@ function uiRolagemInfinita(depoisDe, aoChegar) {
   return ctl;
 }
 
+// Tabela que cabe na área (web, >768 px): sem caber no .ds-tabela-wrap, somem as colunas com data-ocultar ≤ N (CSS de .ds-tabela[data-ocultas]), da prioridade 1 em diante,
+// até caber; se nem assim couber, a última coluna perde a reserva de largura (data-justa); nunca rolagem lateral. Observa a largura do contêiner e da tabela (nova renderização, janela redimensionada); a conta roda no próximo quadro, uma vez por mudança.
+// Ligada sozinha em toda .ds-tabela-wrap > .ds-tabela ao carregar; chame só para tabela montada depois.
+function uiTabelaCaber(tabela) {
+  if (!tabela || tabela._uiCaber) return;
+  var quadro = 0;
+  function ajustar() {
+    quadro = 0;
+    var wrap = tabela.parentNode, max = 0, n = 0;
+    Array.prototype.forEach.call(tabela.querySelectorAll(':scope > thead th[data-ocultar]'), function (th) { max = Math.max(max, Number(th.dataset.ocultar)); });
+    tabela.removeAttribute('data-ocultas');
+    tabela.removeAttribute('data-justa');
+    if (window.innerWidth <= 768 || !wrap.clientWidth) return;   // celular: a linha é compacta; oculta (display:none): nada a medir
+    while (n < max && tabela.offsetWidth > wrap.clientWidth) { n++; tabela.setAttribute('data-ocultas', String(n)); }
+    if (tabela.offsetWidth > wrap.clientWidth) tabela.setAttribute('data-justa', '');   // último recurso: a última coluna sem a reserva de largura
+  }
+  var obs = new ResizeObserver(function () { if (!quadro) quadro = requestAnimationFrame(ajustar); });
+  obs.observe(tabela.parentNode);
+  obs.observe(tabela);
+  tabela._uiCaber = true;
+}
+document.addEventListener('DOMContentLoaded', function () {
+  Array.prototype.forEach.call(document.querySelectorAll('.ds-tabela-wrap > .ds-tabela'), uiTabelaCaber);
+});
+
 // Botão flutuante (.ds-fab) some ao rolar a lista para baixo e volta ao menor arrasto para cima ou no topo (como nos apps do Google). Atributo data-recolhido.
 (function () {
   var ultimo = 0;
@@ -13583,9 +13618,9 @@ uiRegistrarAcoes('pages_home', {
               <label for="chk-select-all-planos" class="ds-tabela__card" id="pll-selall-rotulo">Selecionar tudo</label>
             </th>
             <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_planos_lista.18">Nome<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-nome"></span></th>
-            <th class="ds-th-ord" data-on-click="pages_planos_lista.20">Responsável<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-responsavel"></span></th>
-            <th class="ds-th-ord" data-on-click="pages_planos_lista.21">Status<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-status"></span></th>
-            <th class="ds-th-ord ds-tabela__so-larga" data-on-click="pages_planos_lista.22">Progresso<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-progresso"></span></th>
+            <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_planos_lista.20">Responsável<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-responsavel"></span></th>
+            <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_planos_lista.21">Status<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-status"></span></th>
+            <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_planos_lista.22">Progresso<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-progresso"></span></th>
             <th class="ds-col-sobreposta">
               <div class="ds-th-ferramentas" id="pll-ferramentas">
                 <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_planos_lista.19">Vigência<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-vigencia"></span></span>
@@ -14215,9 +14250,9 @@ function _renderizarTabela(planos) {
           '<div class="ds-tabela__nome" data-title="' + escapeHtml(p.nome) + '">' + (p.sigla ? '<span class="ds-tabela__codigo ds-nome-plano__cheio">' + escapeHtml(p.sigla) + '</span>' : '') + uiNomePlano(p.nome, p.sigla) + '</div>' +
         '</div></div></td>' +
       '<td class="ds-tabela__vig">' + vigencia + '</td>' +
-      '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + respHtml + '</td>' +
-      '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + uiStatusPlanoHTML(p.status) + '</td>' +
-      '<td class="ds-tabela__so-larga ds-tabela__so-desktop">' + progHtml + '</td>' +
+      '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + respHtml + '</td>' +
+      '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4">' + uiStatusPlanoHTML(p.status) + '</td>' +
+      '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progHtml + '</td>' +
       '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info"><span class="ds-texto-leve ds-tabela__so-desktop">' + vigencia + '</span></div>' +
         '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td>' +
       // Linha do celular: status + responsável + progresso, tudo numa linha só
@@ -15788,10 +15823,10 @@ uiRegistrarAcoes('pages_calendario', {
           <!-- [/bloco] -->
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th> <!-- [bloco:expansao-area|expansao-arvore] -->
           <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_modelo.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:coluna-extra] -->
-          <th class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:responsavel] -->
-          <th class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:situacao-item] -->
-          <th class="ds-th-ord ds-tabela__so-larga" data-on-click="pages_modelo.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:progresso] -->
+          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_modelo.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:coluna-extra] -->
+          <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_modelo.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:responsavel] -->
+          <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_modelo.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:situacao-item] -->
+          <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_modelo.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:progresso] -->
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
@@ -16003,7 +16038,9 @@ function initModelo() {
   tabela.classList.add('ds-tabela--selecao');   // [bloco:selecao]
   tabela.classList.add('ds-tabela--arvore');   // [bloco:expansao-area|expansao-arvore]
   estadoModelo._rolagem = uiRolagemInfinita(document.getElementById('mdl-tabela-card'), function() {
-    if (window.innerWidth > 768 || estadoModelo.qtdMobile >= mdlConjunto().itens.length) return;
+    var itens = mdlConjunto().itens;
+    if (mdlExpansao !== 'arvore') if (window.innerWidth > 768 || estadoModelo.qtdMobile >= itens.length) return;   // [variante:!expansao-arvore]
+    if (mdlExpansao === 'arvore') if (window.innerWidth > 768 || _mdlLoteArvore(itens, estadoModelo.qtdMobile).length >= itens.length) return;   // [variante:expansao-arvore]
     estadoModelo.qtdMobile += 20;
     mdlRender();
   });
@@ -16089,6 +16126,14 @@ function _mdlVoltarAoInicio() {
   estadoModelo.qtdMobile = 20;
 }
 // [/bloco]
+// [bloco:expansao-arvore]
+// lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
+function _mdlLoteArvore(itens, n) {
+  var raizes = 0;
+  for (var k = 0; k < itens.length; k++) if ((itens[k].nivel || 0) === 0 && ++raizes > n) return itens.slice(0, k);
+  return itens;
+}
+// [/bloco]
 
 // [bloco:abas]
 // ---- Abas ----
@@ -16114,10 +16159,10 @@ function mdlRender() {
   var total = todos.length;   // [bloco:!expansao-arvore]
   var colunas = document.querySelectorAll('#mdl-tabela thead th').length;
   // Celular: sem paginador, carrega ao rolar (uiRolagemInfinita); desktop: página a página
-  var mobile = window.innerWidth <= 768;   // [bloco:!expansao-arvore]
+  var mobile = window.innerWidth <= 768;
   var pag;
   if (mdlExpansao !== 'arvore') pag = mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);   // [variante:!expansao-arvore]
-  if (mdlExpansao === 'arvore') pag = todos;   // [variante:expansao-arvore]
+  if (mdlExpansao === 'arvore') pag = mobile ? _mdlLoteArvore(todos, e.qtdMobile) : todos;   // [variante:expansao-arvore]
   if (mdlReorg) pag = todos;   // [bloco:reorganizar]
   // [bloco:!expansao-arvore]
   if (!document.getElementById('mdl-pag')) document.getElementById('mdl-paginador').innerHTML = uiPaginadorRodapeHTML('mdl-pag', { tamanho: 'pages_modelo.13', anterior: 'pages_modelo.14', pagina: 'pages_modelo.20', proximo: 'pages_modelo.21' });
@@ -16292,10 +16337,10 @@ function mdlRender() {
       + mdlAvisoCelula(i, 'nome')   // [bloco:aviso-item] {aviso:nome}
       + '</div></div></td>'
       + tdVig   // [bloco:prazo|aviso-item]
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="coluna">' + escapeHtml(i.coluna) + '</td>'   // [bloco:coluna-extra]
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + '</td>'   // [bloco:responsavel] {aviso:responsavel}
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + stBadge + '</td>'   // [bloco:situacao-item] {aviso:situacao}
-      + '<td class="ds-tabela__so-larga ds-tabela__so-desktop">' + progresso + '</td>'   // [bloco:progresso] {aviso:progresso}
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="coluna">' + escapeHtml(i.coluna) + '</td>'   // [bloco:coluna-extra]
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + resp + '</td>'   // [bloco:responsavel] {aviso:responsavel}
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4">' + stBadge + '</td>'   // [bloco:situacao-item] {aviso:situacao}
+      + '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + '</td>'   // [bloco:progresso] {aviso:progresso}
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
       + '<div class="ds-tabela__prog">' + linha4 + '</div>'   // [bloco:progresso|revisao]
@@ -17627,7 +17672,7 @@ function mmdTeclado(e) {
           <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_modelo_scratch.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-nome"></span></th>
           <th class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-resp"></span></th>
           <th class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-status"></span></th>
-          <th class="ds-th-ord ds-tabela__so-larga" data-on-click="pages_modelo_scratch.17" data-achave="prog">Progresso<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-prog"></span></th>
+          <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_modelo_scratch.17" data-achave="prog">Progresso<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-prog"></span></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
@@ -17925,7 +17970,7 @@ function mrsRender() {
       '<td class="ds-tabela__vig"' + (rec.indexOf('Prazo') > -1 ? ' data-recusado' : '') + '>' + vigMob + '</td>' +
       '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + '</td>' +
       '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + stBadge + '</td>' +
-      '<td class="ds-tabela__so-larga ds-tabela__so-desktop">' + progresso + '</td>' +
+      '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + '</td>' +
       celulaAcoes +
       '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div><div class="ds-tabela__prog">' + (mrsRevLinha4(i) || progresso) + '</div></td>';
     var codigo = tr.querySelector('.ds-tabela__codigo');
@@ -18605,10 +18650,10 @@ uiRegistrarAcoes('pages_modelo_scratch', {
           </th>
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th>
           <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_catalogo_indicadores.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="qtdUso">Qtd Uso<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="criador">Criado por<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_catalogo_indicadores.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_catalogo_indicadores.17" data-achave="qtdUso">Qtd Uso<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_catalogo_indicadores.17" data-achave="criador">Criado por<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_catalogo_indicadores.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_catalogo_indicadores.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
@@ -18837,7 +18882,8 @@ function initCatalogoIndicadores() {
   var tabela = document.getElementById('cat-tabela');
   tabela.classList.add('ds-tabela--arvore');
   estadoCatalogoIndicadores._rolagem = uiRolagemInfinita(document.getElementById('cat-tabela-card'), function() {
-    if (window.innerWidth > 768 || estadoCatalogoIndicadores.qtdMobile >= catConjunto().itens.length) return;
+    var itens = catConjunto().itens;
+    if (window.innerWidth > 768 || _catLoteArvore(itens, estadoCatalogoIndicadores.qtdMobile).length >= itens.length) return;
     estadoCatalogoIndicadores.qtdMobile += 20;
     catRender();
   });
@@ -18914,6 +18960,12 @@ function _catFiltrando() {
 function _catVoltarAoInicio() {
   estadoCatalogoIndicadores.qtdMobile = 20;
 }
+// lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
+function _catLoteArvore(itens, n) {
+  var raizes = 0;
+  for (var k = 0; k < itens.length; k++) if ((itens[k].nivel || 0) === 0 && ++raizes > n) return itens.slice(0, k);
+  return itens;
+}
 
 // ---- Abas ----
 function catRenderAbas() {
@@ -18935,8 +18987,9 @@ function catRender() {
   var e = estadoCatalogoIndicadores, tbody = document.getElementById('cat-tbody');
   var todos = catConjunto().itens, nada = !e.itens.length;
   var colunas = document.querySelectorAll('#cat-tabela thead th').length;
+  var mobile = window.innerWidth <= 768;
   var pag;
-  pag = todos;
+  pag = mobile ? _catLoteArvore(todos, e.qtdMobile) : todos;
   Array.prototype.forEach.call(document.querySelectorAll('#cat-tabela [data-achave]'), function(th) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
@@ -19051,10 +19104,10 @@ function catRender() {
       + catAvisoCelula(i, 'nome')
       + '</div></div></td>'
       + tdVig
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="qtdUso">' + (i.qtdUso === null || i.qtdUso === undefined ? traco : uiBadgeHTML((i.qtdUso === null || i.qtdUso === undefined ? '—' : String(i.qtdUso)), 'neutral')) + '</td>'
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="criador">' + (i.criador && i.criador !== '—' ? uiBadgeHTML(i.criador, 'neutral') : traco) + '</td>'
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + '</td>'
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + stBadge + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="qtdUso">' + (i.qtdUso === null || i.qtdUso === undefined ? traco : uiBadgeHTML((i.qtdUso === null || i.qtdUso === undefined ? '—' : String(i.qtdUso)), 'neutral')) + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="criador">' + (i.criador && i.criador !== '—' ? uiBadgeHTML(i.criador, 'neutral') : traco) + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + resp + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4">' + stBadge + '</td>'
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
       + '</td>';
