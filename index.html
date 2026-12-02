@@ -18497,7 +18497,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
 </script>
 <!-- SCRATCH temporário -->
        <!-- ARQUIVO: pages_catalogo_indicadores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/texto;criador=texto/texto ordem:qtdUso;criador;responsavel;situacao avisos:nome]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/texto;criador=texto/texto ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-catalogo-indicadores" class="js-pagina ds-pagina hidden">
@@ -18700,6 +18700,18 @@ function catAcaoAlerta(id) {
   var item = estadoCatalogoIndicadores.itens.filter(function(x) { return x.id === String(id); })[0];
   var d = item && item.alerta && item.alerta.destino;
   if (!d) return;
+  if (d.tipo === 'migrar') {
+    if (d.podeMigrar) {
+      showConfirm('Migrar versão do indicador?', 'Atualizar <strong>' + escapeHtml(d.nome) + '</strong> neste plano da v' + d.versaoAtual + ' para a versão vigente (v' + d.versaoVigente + ')?', function() {
+        _catChamar('apiMigrarUsoConsolidado', d.idUso, 'Versão atualizada', 'O uso foi migrado para a versão vigente.');
+      });
+    } else {
+      showConfirm('Plano fora de revisão', 'Para migrar <strong>' + escapeHtml(d.nome) + '</strong> para a v' + d.versaoVigente + ', o plano precisa estar em elaboração, análise ou revisão. Deseja abrir o plano agora?', function() {
+        catAbrirPlano(d.idPlano);
+      });
+    }
+    return;
+  }
   if (d.tipo === 'planos') { navigate('planos'); return; }
   carregarDetalhesPlano(d.id);
   if (typeof mudarView === 'function') mudarView(d.aba);
@@ -18719,6 +18731,8 @@ function _catItens() {
     if (dias !== null) avisos.nome = { tom: 'danger', texto: dias === 0 ? 'Apaga hoje' : 'Apaga em ' + dias + (dias === 1 ? ' dia' : ' dias') };
     else if (i.descontinuada) avisos.nome = { tom: 'danger', texto: 'Descontinuado' };
     else if (!i.usosEmPlano) avisos.nome = { tom: 'warning', texto: 'Sem uso em plano' };
+    var defasados = i.usos.filter(function(u) { return u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao); }).length;
+    if (defasados > 0) avisos.prazo = { tom: 'info', texto: defasados + (defasados === 1 ? ' uso em versão anterior' : ' usos em versão anterior') };
     var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: i.frequencia, qtdUso: i.usos.length, criador: i.criadoPor || '—',
       status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(i.numeroVersao || ''), prazoTxt: i.numeroVersao ? 'v' + i.numeroVersao : '—',
       avisos: avisos, alerta: lx ? null : _catAlerta(i), classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
@@ -18726,11 +18740,25 @@ function _catItens() {
     var presentes = {};
     i.usos.forEach(function(u) { presentes[u.idIndicador] = true; });
     var filhos = i.usos.map(function(u) {
+      var defasada = !!(u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao));
+      var avisosUso = {}, alertaUso = null;
+      if (defasada) {
+        if (pai.cons) {
+          if (u.podeGerir) {
+            alertaUso = { tom: 'warning', texto: 'Versão v' + u.numeroVersao + ' (vigente é v' + i.numeroVersao + ')', acao: 'Migrar', icone: 'speed',
+              destino: { tipo: 'migrar', idUso: u.idIndicador, idPlano: u.idPlano, podeMigrar: !!u.podeMigrar, nome: i.nome, versaoAtual: u.numeroVersao, versaoVigente: i.numeroVersao } };
+          } else {
+            avisosUso.prazo = { tom: 'warning', texto: 'Vigente: v' + i.numeroVersao };
+          }
+        } else {
+          avisosUso.prazo = { tom: 'info', texto: 'Vigente: v' + i.numeroVersao + ' · ' + (u.comparavelComVigente !== false ? 'comparável' : 'não comparável') };
+        }
+      }
       return { id: 'u' + u.idIndicador, idUso: u.idIndicador, idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, codigo: '', nome: u.nomePlano || u.siglaPlano, siglaPlano: u.siglaPlano,
-        tipo: u.tipoPlano || '', qtdUso: 0, criador: u.criadoPor || '—', status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
-        prazo: String(u.numeroVersao || ''), prazoTxt: u.numeroVersao ? 'v' + u.numeroVersao : '—', avisos: {}, alerta: null, idPlano: u.idPlano, nomeIndicador: i.nome, nomePlano: u.nomePlano, frequencia: u.frequencia, interpretacao: u.interpretacao, unidade: u.unidade };
+        tipo: u.tipoPlano || '', qtdUso: pai.cons ? 0 : null, criador: u.criadoPor || '—', status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
+        prazo: String(u.numeroVersao || ''), prazoTxt: u.numeroVersao ? 'v' + u.numeroVersao : '—', avisos: avisosUso, alerta: alertaUso, defasadaComum: defasada && !pai.cons, idPlano: u.idPlano, nomeIndicador: i.nome, nomePlano: u.nomePlano, frequencia: u.frequencia, interpretacao: u.interpretacao, unidade: u.unidade };
     });
-    // empilha em pré-ordem mantendo 2 níveis visuais (0 = definição, 1 = usos): o código 1, 1.1, 1.1.1… marca a cadeia e qtdUso conta os descendentes
+    // empilha em pré-ordem mantendo 2 níveis visuais (0 = definição, 1 = usos): o código 1, 1.1, 1.1.1… marca a cadeia e qtdUso conta os descendentes no consolidado
     var ordenados = [];
     var descer = function(no, prefixo) {
       var diretos = filhos.filter(function(x) { return x.idRaiz === no.idUso; });
@@ -18742,7 +18770,8 @@ function _catItens() {
         x.doPai = pai;
         descer(x, prefixo + '.' + (idx + 1));
       });
-      no.qtdUso = ordenados.length - inicio - 1;
+      var desc = ordenados.length - inicio - 1;
+      no.qtdUso = pai.cons ? desc : null;
     };
     filhos.filter(function(x) { return x.idRaiz === ''; }).forEach(function(x, idx) { descer(x, String(idx + 1)); });
     return { pai: pai, filhos: ordenados };
@@ -18851,7 +18880,7 @@ function _catPassa(i) {
     _catNaAba(b),
     !termo || b.nome.toLowerCase().indexOf(termo) > -1 || i.nome.toLowerCase().indexOf(termo) > -1,
     !e.tipo || b.tipo === e.tipo, !e.status || b.status === e.status, !e.frequencia || b.freq === e.frequencia,
-    !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta
+    !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta || !!i.alerta
   ].every(Boolean);
 }
 function _catFiltrados() {
@@ -18931,7 +18960,8 @@ function catRender() {
   document.getElementById('cat-filtro-btn-status').disabled = !comValor('status') && !sitAtiva;
   document.getElementById('cat-filtro-btn-frequencia').disabled = !comValor('freq') && !e.frequencia;
   document.getElementById('cat-filtro-btn-atribuicao').disabled = !comValor('atribuido') && !e.atribuicao;
-  document.getElementById('cat-filtro-btn-alerta').disabled = !comValor('alerta') && !e.alerta;
+  var temAlerta = e.itens.some(function(i) { return _catNaAba(i.doPai || i) && !!i.alerta; });
+  document.getElementById('cat-filtro-btn-alerta').disabled = !temAlerta && !e.alerta;
   if (nada || !pag.length) {
     // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
     // nada cadastrado / aba sem itens / busca ou filtro sem resultado
@@ -18963,7 +18993,7 @@ function catRender() {
       { icone: 'delete_forever', rotulo: 'Excluir definitivamente', onclick: "catExcluirDefinitivo('" + i.id + "')", perigo: true, oculto: !i.lixeira }
     ];
     var acoes = acoesLinhaHTML('cat-' + i.id, itensAcoes, i.lixeira ? { maxDireto: 0, titulo: i.nome } : { titulo: i.nome });
-    var prazo = '<div>' + escapeHtml(i.prazoTxt) + '</div>';
+    var prazo = '<div>' + escapeHtml(i.prazoTxt) + '</div>' + catAvisoCelula(i, 'prazo');
     // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, versão à direita). Se o item tem aviso ("apaga em N dias", "Descontinuado"…), o aviso TOMA o lugar dela: nunca os dois
     var avisoMob = null;
     avisoMob = catAvisoMobile(i);
@@ -19032,7 +19062,9 @@ function catRender() {
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + CAT_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
     metaItens.push(stBadge);
-    if (!i.doPai || i.qtdUso > 0) metaItens.push(escapeHtml(i.qtdUso + (i.qtdUso === 1 ? ' uso' : ' usos')));
+    if (!i.doPai) metaItens.push(escapeHtml(i.qtdUso + (i.qtdUso === 1 ? ' uso' : ' usos')));
+    else if (i.qtdUso > 0) metaItens.push(escapeHtml(i.qtdUso + (i.qtdUso === 1 ? ' descendente' : ' descendentes')));
+    if (i.defasadaComum) metaItens.push(uiBadgeHTML('v' + i.prazo, 'info'));
     if (i.compartilhado) metaItens.push('<span class="ds-badge ds-badge--neutral">Compartilhado</span>');
     metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
