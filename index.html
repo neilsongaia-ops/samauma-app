@@ -18823,6 +18823,8 @@ var estadoCatalogoIndicadores = {
 };
 var catAbertos = {};
 var catGrades = {};   // grade de metas por uso: { carregando } | { dados } | { erro }, carregada ao abrir
+var catUsos = {};     // usos (linhas filhas) por definição: { carregando } | { dados } | { erro }, carregados em lote ao abrir (spec §20.4)
+var catAbrindoTudo = false;   // "Expandir tudo" em curso: os usos que chegarem depois entram abertos, como os já à vista
 var CAT_TIPOS = ['Comum', 'Consolidado'];
 var CAT_FREQUENCIAS = ['Anual', 'Semestral', 'Quadrimestral', 'Trimestral', 'Bimestral', 'Mensal', 'Personalizada'];
 var CAT_STATUS = ['Ativo', 'Descontinuado', 'Cumprida', 'Pendente', 'Aguardando', 'Caducada'];
@@ -18908,15 +18910,18 @@ function _catItens() {
     if (dias !== null) avisos.nome = { tom: 'danger', texto: dias === 0 ? 'Apaga hoje' : 'Apaga em ' + dias + (dias === 1 ? ' dia' : ' dias') };
     else if (i.descontinuada) avisos.nome = { tom: 'danger', texto: 'Descontinuado' };
     else if (!i.usosEmPlano) avisos.nome = { tom: 'warning', texto: 'Sem uso em plano' };
-    var defasados = passado ? 0 : i.usos.filter(function(u) { return u.statusPlano !== 'Finalizado' && u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao); }).length;
+    // a lista traz o resumo dos usos; as linhas deles só existem depois de carregadas (catUsos)
+    var usos = (catUsos[i.idDefinicao] && catUsos[i.idDefinicao].dados) || [];
+    var qtdVisiveis = e.exercicio ? (i.usosVisiveisPorExercicio[e.exercicio] || 0) : i.qtdUsosVisiveis;
+    var defasados = passado ? 0 : i.usosDefasados;
     if (defasados > 0) avisos.prazo = { tom: 'info', texto: defasados + (defasados === 1 ? ' uso em versão anterior' : ' usos em versão anterior') };
-    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: doAno.frequencia, qtdUso: i.usos.filter(function(u) { return !e.exercicio || (u.exercicios || []).indexOf(e.exercicio) > -1; }).length, criador: i.criadoPor || '—',
+    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: doAno.frequencia, qtdUso: qtdVisiveis, temUsos: qtdVisiveis > 0, nomesPlanos: i.nomesPlanos || [], usosAMigrar: passado ? 0 : i.usosAMigrar, criador: i.criadoPor || '—',
       status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(doAno.numero || ''), prazoTxt: doAno.numero ? 'v' + doAno.numero : '—',
       avisos: avisos, alerta: lx || passado ? null : _catAlerta(i), usosPorExercicio: i.usosPorExercicio || {}, classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
-      idPlanoEdicao: i.idPlanoRaiz || '', idUsoDono: i.idUsoDono || '', usos: i.usos.length };
+      idPlanoEdicao: i.idPlanoRaiz || '', idUsoDono: i.idUsoDono || '', temUso: !!i.temUso };
     var presentes = {};
-    i.usos.forEach(function(u) { presentes[u.idIndicador] = true; });
-    var filhos = i.usos.map(function(u) {
+    usos.forEach(function(u) { presentes[u.idIndicador] = true; });
+    var filhos = usos.map(function(u) {
       var defasada = !passado && u.statusPlano !== 'Finalizado' && !!(u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao));
       var avisosUso = {}, alertaUso = null;
       if (defasada) {
@@ -19017,8 +19022,8 @@ function initCatalogoIndicadores() {
     pagina: document.getElementById('page-catalogo-indicadores'),
     corpo: document.getElementById('cat-tbody'),
     busca: document.getElementById('cat-search-wrap'),
-    aoExpandir: function(id, abrir) { catAbertos[id] = abrir; catAplicarExpansao(); },
-    aoAbrir: function(id) { catAbertos[id] = !catAbertos[id]; catAplicarExpansao(); }
+    aoExpandir: function(id, abrir) { catAlternar(id, abrir); },
+    aoAbrir: function(id) { catAlternar(id, !catAbertos[id]); }
   });
 }
 uiPuxarParaAtualizar('page-catalogo-indicadores', function() { catCarregar(); });
@@ -19027,6 +19032,8 @@ window.matchMedia('(max-width: 768px)').addEventListener('change', function() { 
 function catCarregar() {
   var colunas = document.querySelectorAll('#cat-tabela thead th').length;
   catGrades = {};
+  catUsos = {};
+  catAbrindoTudo = false;
   document.getElementById('cat-tbody').innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '">' + esqueletoListaHTML('Carregando indicadores…') + '</td></tr>';
   google.script.run
     .withSuccessHandler(function(r) {
@@ -19066,9 +19073,10 @@ function _catPassa(i) {
   return [
     _catNaAba(b),
     _catNoExercicio(i),
-    !termo || b.nome.toLowerCase().indexOf(termo) > -1 || i.nome.toLowerCase().indexOf(termo) > -1,
+    // a definição também passa pelo nome de um plano em que é usada (nomesPlanos: os usos ainda podem não ter sido carregados)
+    !termo || b.nome.toLowerCase().indexOf(termo) > -1 || i.nome.toLowerCase().indexOf(termo) > -1 || (!i.doPai && i.nomesPlanos.some(function(n) { return n.toLowerCase().indexOf(termo) > -1; })),
     !e.tipo || b.tipo === e.tipo, !e.status || b.status === e.status, !e.frequencia || b.freq === e.frequencia,
-    !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta || !!i.alerta
+    !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta || !!i.alerta || (!i.doPai && i.usosAMigrar > 0)
   ].every(Boolean);
 }
 function _catFiltrados() {
@@ -19186,7 +19194,7 @@ function catRender(anexar) {
   document.getElementById('cat-filtro-btn-status').disabled = !comValor('status') && !sitAtiva;
   document.getElementById('cat-filtro-btn-frequencia').disabled = !comValor('freq') && !e.frequencia;
   document.getElementById('cat-filtro-btn-atribuicao').disabled = !comValor('atribuido') && !e.atribuicao;
-  var temAlerta = e.itens.some(function(i) { return _catNaAba(i.doPai || i) && !!i.alerta; });
+  var temAlerta = e.itens.some(function(i) { return _catNaAba(i.doPai || i) && (!!i.alerta || (!i.doPai && i.usosAMigrar > 0)); });
   document.getElementById('cat-filtro-btn-alerta').disabled = !temAlerta && !e.alerta;
   if (nada || !pag.length) {
     // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
@@ -19217,7 +19225,7 @@ function _catDepoisDeDesenhar() {
 function _catAnexarLinhas(tbody, pag, inicio) {
   for (var k = inicio; k < pag.length; k++) {
     var i = pag[k];
-    var nivel = i.nivel || 0, temFilhos = !!pag[k + 1] && pag[k + 1].nivel > nivel;
+    var nivel = i.nivel || 0, temFilhos = (!!pag[k + 1] && pag[k + 1].nivel > nivel) || (!i.doPai && i.temUsos);   // a definição com usos expande mesmo antes de carregá-los
     var comSubtabela = nivel > 0;   // o filho expande a subtabela
     // o indicador (pai) tem as ações da definição; o uso (filho) só leva ao plano onde se edita
     var itensAcoes = i.doPai ? [
@@ -19226,7 +19234,7 @@ function _catAnexarLinhas(tbody, pag, inicio) {
       { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlanoEdicao + "')", principal: true, oculto: !i.idPlanoEdicao || i.lixeira },
       { icone: i.compartilhado ? 'public_off' : 'share', rotulo: i.compartilhado ? 'Parar de compartilhar' : 'Compartilhar', onclick: "catCompartilhar('" + i.id + "', " + !i.compartilhado + ")", oculto: !i.podeGerir || i.descontinuada || i.lixeira || (!i.cons && !i.idUsoDono) },
       { icone: i.descontinuada ? 'play_circle' : 'block', rotulo: i.descontinuada ? 'Reativar' : 'Descontinuar', onclick: "catDescontinuar('" + i.id + "', " + !i.descontinuada + ")", oculto: !i.podeGerir || i.lixeira || (!i.cons && !i.idUsoDono) },
-      { icone: 'delete', rotulo: 'Excluir', onclick: "catExcluir('" + i.id + "')", perigo: true, oculto: !i.cons || !i.podeGerir || i.lixeira || i.usos > 0 },
+      { icone: 'delete', rotulo: 'Excluir', onclick: "catExcluir('" + i.id + "')", perigo: true, oculto: !i.cons || !i.podeGerir || i.lixeira || i.temUso },
       { icone: 'restore', rotulo: 'Restaurar', onclick: "catRestaurar('" + i.id + "')", oculto: !i.lixeira },
       { icone: 'delete_forever', rotulo: 'Excluir definitivamente', onclick: "catExcluirDefinitivo('" + i.id + "')", perigo: true, oculto: !i.lixeira }
     ];
@@ -19305,7 +19313,7 @@ function _catAnexarLinhas(tbody, pag, inicio) {
 // Redesenhar o tbody para abrir um item apagaria as linhas à vista e, no celular, jogaria a rolagem para o início.
 // Põe cada linha no estado de catAbertos e devolve as que acabaram de aparecer (para a cascata).
 function _catAplicarAbertos() {
-  var colunas = document.querySelectorAll('#cat-tabela thead th').length, novas = [];
+  var colunas = document.querySelectorAll('#cat-tabela thead th').length, novas = [], faltam = [];
   var pilha = [];   // pilha[n] = o item de nível n está aberto e à vista
   Array.prototype.forEach.call(document.querySelectorAll('#cat-tbody tr.ds-linha-lista'), function(tr) {
     var nivel = Number(tr.dataset.level), aberto = !!catAbertos[tr.dataset.id];
@@ -19316,8 +19324,23 @@ function _catAplicarAbertos() {
     if (!tr.hasAttribute('aria-expanded')) return;
     tr.setAttribute('aria-expanded', String(aberto));
     tr.querySelector('.ds-item-seta').classList.toggle('is-aberto', aberto);
-    // subtabela do uso (só na web: no celular o uso não expande, a grade abre na gaveta)
     var det = tr.nextElementSibling && tr.nextElementSibling.classList.contains('ds-linha-detalhe') ? tr.nextElementSibling : null;
+    // definição aberta cujos usos ainda não chegaram: uma linha "carregando" no lugar deles, e o pedido entra no lote
+    if (!tr.dataset.sub) {
+      var u = catUsos[tr.dataset.id], esperando = aberto && visivel && !(u && u.dados) && !!_catAchar(tr.dataset.id) && !_catTemFilhosNaLista(tr);
+      if (esperando && !det) {
+        det = document.createElement('tr');
+        det.className = 'ds-linha-detalhe';
+        det.dataset.recuo = tr.dataset.level;
+        det.dataset.catUsos = tr.dataset.id;
+        det.innerHTML = '<td colspan="' + colunas + '">' + _catUsosEsperaHTML(tr.dataset.id) + '</td>';
+        tr.after(det); novas.push(det);
+      }
+      if (!esperando && det) det.remove();
+      if (esperando && !u) faltam.push(tr.dataset.id);
+      return;
+    }
+    // subtabela do uso (só na web: no celular o uso não expande, a grade abre na gaveta)
     var querDetalhe = aberto && visivel && !!tr.dataset.sub;
     if (querDetalhe && !det) {
       det = document.createElement('tr');
@@ -19328,7 +19351,45 @@ function _catAplicarAbertos() {
     }
     if (!querDetalhe && det) det.remove();
   });
+  if (faltam.length) catUsosCarregar(faltam);
   return novas;
+}
+// a definição já tem as linhas dos usos no tbody (logo abaixo dela)?
+function _catTemFilhosNaLista(tr) { var n = tr.nextElementSibling; return !!n && n.classList.contains('ds-linha-lista') && Number(n.dataset.level) > Number(tr.dataset.level); }
+function _catUsosEsperaHTML(idDef) {
+  var u = catUsos[idDef];
+  if (u && u.erro) return '<div class="ds-vazio ds-vazio--compacto"><p class="ds-vazio__texto">' + escapeHtml(u.erro) + '</p></div>';
+  return esqueletoListaHTML('', 2);
+}
+// ---- Usos sob demanda: um pedido por lote (o que a tela abriu de uma vez: o item, "Expandir tudo", o filtro que abre a árvore) ----
+var CAT_USOS_LOTE = 100;   // o teto de apiGetUsosIndicadores
+function catUsosCarregar(ids) {
+  ids.forEach(function(id) { catUsos[id] = { carregando: true }; });
+  for (var k = 0; k < ids.length; k += CAT_USOS_LOTE) (function(lote) {
+    google.script.run
+      .withSuccessHandler(function(r) { lote.forEach(function(id) { catUsos[id] = { dados: (r && r.usos && r.usos[id]) || [] }; }); _catUsosInserir(lote); })
+      .withFailureHandler(function(err) { lote.forEach(function(id) { catUsos[id] = { erro: (err && err.message) || String(err) }; }); _catUsosInserir(lote); })
+      .apiGetUsosIndicadores(lote);
+  })(ids.slice(k, k + CAT_USOS_LOTE));
+}
+// Os usos que chegaram entram logo abaixo da definição deles, no lugar da linha "carregando"; o resto do tbody não é redesenhado (a rolagem fica onde está)
+function _catUsosInserir(ids) {
+  var e = estadoCatalogoIndicadores, tbody = document.getElementById('cat-tbody'), itens = catConjunto().itens, inseridas = 0;
+  ids.forEach(function(id) {
+    var tr = tbody.querySelector('tr.ds-linha-lista[data-id="' + id + '"]');
+    if (!tr) return;
+    var espera = tr.nextElementSibling && tr.nextElementSibling.dataset.catUsos === id ? tr.nextElementSibling : null;
+    if (catUsos[id].erro) { if (espera) espera.firstElementChild.innerHTML = _catUsosEsperaHTML(id); return; }
+    if (espera) espera.remove();
+    var ramo = itens.filter(function(x) { return x.doPai && x.doPai.id === id; });
+    if (catAbrindoTudo) ramo.forEach(function(x) { catAbertos[x.id] = true; });
+    var frag = document.createDocumentFragment();
+    _catAnexarLinhas(frag, ramo, 0);
+    tr.after(frag);
+    inseridas += ramo.length;
+  });
+  if (e._renderQtd) e._renderQtd += inseridas;   // as linhas novas ficam dentro do trecho já desenhado: a rolagem infinita continua de onde estava
+  catAplicarExpansao();
 }
 // Depois de mudar catAbertos: aplica nas linhas e anima só as que apareceram (design system: uiCascata)
 function catAplicarExpansao() {
@@ -19347,8 +19408,15 @@ function catExpandirUI() {
   b.setAttribute('data-title', rot); b.setAttribute('aria-label', rot);
   b.disabled = !_catLinhasExpansiveis().length;
 }
+// abrir ou fechar um item à mão encerra o "Expandir tudo" em curso: dali em diante, o que chegar respeita o que o usuário escolheu
+function catAlternar(id, abrir) {
+  catAbrindoTudo = false;
+  catAbertos[id] = abrir;
+  catAplicarExpansao();
+}
 function catExpandirTodos() {
   var abrir = !_catTudoAberto();
+  catAbrindoTudo = abrir;   // os usos que ainda vão chegar também abrem (_catUsosInserir)
   _catLinhasExpansiveis().forEach(function(tr) { catAbertos[tr.dataset.id] = abrir; });
   catAplicarExpansao();
 }
@@ -19364,7 +19432,7 @@ function catCliqueLinha(ev, id) {
   // Linha expansível (em qualquer largura): o toque expande/recolhe; só a linha comum abre o item
   var tr = ev.currentTarget.closest ? ev.currentTarget : null;
   if (tr && window.innerWidth <= 768 && tr.dataset.sub) { catGaveta(id); return; }   // celular: o filho não expande, o toque abre a gaveta
-  if (tr && tr.hasAttribute('aria-expanded')) { catAbertos[id] = !catAbertos[id]; catAplicarExpansao(); return; }
+  if (tr && tr.hasAttribute('aria-expanded')) { catAlternar(id, !catAbertos[id]); return; }
   // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
 }
 
@@ -19483,7 +19551,7 @@ function catDescontinuar(id, valor) {
 uiRegistrarAcoes('pages_catalogo_indicadores', {
   '28': function () { uiFerramentasAlternar(this); },
   '33': function () { catExpandirTodos(); },
-  '26': function () { var id = this.dataset.aclick0; catAbertos[id] = !catAbertos[id]; catAplicarExpansao(); },
+  '26': function () { var id = this.dataset.aclick0; catAlternar(id, !catAbertos[id]); },
   '27': function () { catAcaoAlerta(this.closest('tr').dataset.id); },
   '40': function () { catMenuFiltro(this, 'frequencia', CAT_FREQUENCIAS, 'Frequência'); },
   '41': function () { catFiltrar('frequencia', ''); },
