@@ -836,6 +836,8 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   .ds-tabela__ordenar-btn .material-symbols-outlined, .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ds-r-pill); background: var(--ds-color-surface-2); font-size: var(--ds-icon-md); }
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action { border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action .material-symbols-outlined { font-size: var(--ds-icon-md); }
+  .ds-tabela thead th.ds-tabela__cab-acoes .ds-exercicio { min-height: 0; height: 28px; padding: 0 4px 0 10px; gap: 0; border: 0; border-radius: var(--ds-r-pill); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }   /* exercício no celular: pílula da altura dos botões circulares, ano + seta discreta */
+  .ds-tabela thead th.ds-tabela__cab-acoes .ds-exercicio .material-symbols-outlined { font-size: var(--ds-icon-sm); }
   /* corpo: lista de linhas compactas (padrão Gmail), uma coluna: 1ª linha = badge do tipo à esquerda + vigência à direita (leve); 2ª = título; 3ª = badges, responsável e progresso; ⋮ centrado na altura.
      A caixa de seleção só aparece no modo de seleção (.ds-tabela--selecionando, ligado pelo toque longo), no lugar do ⋮: toque abre o item; com a seleção ligada, toque marca/desmarca. */
   .ds-tabela tbody { display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; margin-top: var(--ds-space-1); }
@@ -1589,6 +1591,12 @@ body.high-contrast .ds-info { color: var(--ds-color-text); }
 [data-ds-theme="dark"] .ds-modo[aria-pressed="true"] { color: var(--ds-color-action); }
 .ds-modo .material-symbols-outlined { font-size: var(--ds-icon-lg); }
 .ds-filtros__acoes { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+/* Filtro de exercício (ano): lista suspensa com a aparência da bandeja dos modos e do botão secundário (fundo, borda, raio, altura); abre as opções por abrirMenuSelecao
+   (lista na web, gaveta no celular). Web: em .ds-filtros__acoes, entre os modos e o botão secundário ou sozinho. Celular: no cabeçalho da lista (.ds-tabela__cab-acoes), em pílula como os botões circulares */
+.ds-exercicio { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 8px 0 14px; border-radius: var(--ds-r-lg); background: var(--ds-color-surface-2); border: var(--ds-borda) solid var(--ds-glass-border); color: var(--ds-color-text); font-family: var(--ds-font-sans); font-size: var(--ds-text-base); font-weight: var(--ds-weight-medium); line-height: 1; cursor: pointer; white-space: nowrap; }
+.ds-exercicio:hover { background: var(--ds-sidebar-item-hover); }
+.ds-exercicio:disabled { opacity: .45; cursor: not-allowed; }
+.ds-exercicio .material-symbols-outlined { font-size: var(--ds-icon-lg); color: var(--ds-color-text-muted); }
 
 /* Busca expansível: .ds-busca > [botão .ds-icon-action] + .ds-busca__caixa(.hidden) > __icone + input.ds-input.ds-busca__input + __limpar */
 .ds-busca { position: relative; display: inline-flex; align-items: center; }
@@ -5702,7 +5710,7 @@ function _plwSalvar(e) {
         esconderLoader();
         fecharModalPlano();
         const atualizarTelas = function() {
-          if (typeof atualizarListaPlanos === 'function') atualizarListaPlanos(); else if (typeof initPlanos === 'function') initPlanos();
+          if (typeof atualizarListaPlanos === 'function') atualizarListaPlanos(idEdicao); else if (typeof initPlanos === 'function') initPlanos();
           if (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.plano
               && String(dadosDetalhados.plano.id) === String(idEdicao) && typeof carregarDetalhesPlano === 'function') {
             carregarDetalhesPlano(idEdicao);
@@ -5717,11 +5725,11 @@ function _plwSalvar(e) {
       .apiAtualizarPlano(dadosPlano);
   } else {
     google.script.run
-      .withSuccessHandler(function() {
+      .withSuccessHandler(function(r) {
         esconderLoader();
         fecharModalPlano();
-        // A lista guarda cache local: sem invalidar, o plano novo só aparecia depois do botão de atualizar.
-        const depois = function() { if (typeof atualizarListaPlanos === 'function') atualizarListaPlanos(); else if (typeof initPlanos === 'function') initPlanos(); };
+        // A lista guarda cache local: sem invalidar, o plano novo só aparecia depois do botão de atualizar. O id leva a lista ao exercício do plano novo.
+        const depois = function() { if (typeof atualizarListaPlanos === 'function') atualizarListaPlanos(r && r.id); else if (typeof initPlanos === 'function') initPlanos(); };
         showMessage('success', 'Plano criado', 'O plano foi criado como ' + dadosPlano.visibilidade.toLowerCase() + '.', depois);
       })
       .withFailureHandler(function(err) {
@@ -13520,8 +13528,8 @@ uiRegistrarAcoes('pages_home', {
     <div class="ds-tabs-nav__scroll" id="planos-tabs" role="tablist" aria-label="Escopo da lista de planos"></div>
   </div>
 
-  <!-- Barra de filtros: busca (expansível), Nível/Ano/Status (viram chip + x ao serem
-       selecionados) e Limpar filtros; ↻/⬇ à direita. Vira barra de seleção em lote quando
+  <!-- Barra de filtros: busca (expansível), Nível/Status (viram chip + x ao serem
+       selecionados) e Limpar filtros; à direita, o filtro de exercício (no celular, no cabeçalho da lista). Vira barra de seleção em lote quando
        algum item é marcado (mesma posição — nunca as duas ao mesmo tempo). -->
   <div class="ds-filtros ds-pagina__filtros" id="pll-filtros-card">
 
@@ -13550,17 +13558,6 @@ uiRegistrarAcoes('pages_home', {
         </button>
         <button type="button" class="ds-filtro__x hidden" id="pll-filtro-x-tipo" data-on-click="pages_planos_lista.8"
                 data-title="Remover filtro de tipo" aria-label="Remover filtro de tipo">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </div>
-
-      <div class="ds-filtro" data-filtro="ano">
-        <button type="button" class="ds-filtro__btn" id="pll-filtro-btn-ano" data-on-click="pages_planos_lista.9"
-                aria-haspopup="menu" aria-expanded="false">
-          <span id="pll-filtro-label-ano">Ano</span><span class="material-symbols-outlined">expand_more</span>
-        </button>
-        <button type="button" class="ds-filtro__x hidden" id="pll-filtro-x-ano" data-on-click="pages_planos_lista.10"
-                data-title="Remover filtro de ano" aria-label="Remover filtro de ano">
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>
@@ -13598,6 +13595,11 @@ uiRegistrarAcoes('pages_home', {
       <div id="pll-selecao-acoes"></div>
     </div>
 
+    <!-- À direita (some no celular): o filtro de exercício -->
+    <div class="ds-filtros__acoes">
+      <button type="button" class="ds-exercicio" id="pll-exercicio-btn" data-on-click="ui.chamar" data-chamada-click="pllExercicioMenu('pll-exercicio-btn')" aria-haspopup="menu" data-title="Exercício"><span class="js-pll-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+    </div>
+
   </div>
 
   <!-- Cartão da tabela -->
@@ -13610,6 +13612,10 @@ uiRegistrarAcoes('pages_home', {
               <button type="button" class="ds-tabela__ordenar-btn" id="pll-ordenar-btn" data-on-click="ui.chamar" data-chamada-click="pllAbrirMenuOrdenar(null)" aria-haspopup="menu" aria-label="Ordenar">
                 <span id="pll-ord-rotulo">Nome</span><span class="material-symbols-outlined" id="pll-ord-seta" aria-hidden="true">arrow_upward</span>
               </button>
+            </th>
+            <!-- Celular: o filtro de exercício (pílula com o ano) -->
+            <th class="ds-tabela__cab-acoes">
+              <button type="button" class="ds-exercicio" id="pll-exercicio-btn-m" data-on-click="ui.chamar" data-chamada-click="pllExercicioMenu('pll-exercicio-btn-m')" aria-haspopup="menu" data-title="Exercício"><span class="js-pll-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
             </th>
             <th class="ds-tabela__check">
               <input type="checkbox" id="chk-select-all-planos"
@@ -13682,11 +13688,10 @@ const ABAS_BASE = [
 ];
 const ABA_LIXEIRA = { key: 'lixeira', label: 'Lixeira', icon: 'delete_sweep' };
 
-// Definição dos filtros Nível/Ano/Status: cada um vira um botão que, com valor
+// Definição dos filtros Nível/Status: cada um vira um botão que, com valor
 // selecionado, exibe o valor como chip + um "x" ao lado (limpa só aquele filtro).
 const PLL_FILTROS_DEF = {
   tipo:   { label: 'Nível',  getOpcoes: function() { return estadoPlanos._opcoesTipo   || []; } },
-  ano:    { label: 'Ano',    getOpcoes: function() { return estadoPlanos._opcoesAno    || []; } },
   status: { label: 'Status', getOpcoes: function() { return estadoPlanos._opcoesStatus || []; } }
 };
 
@@ -13701,7 +13706,8 @@ let estadoPlanos = {
   _ultimoClicado: null,
   abas: [],
   ordenacao: { coluna: 'nome', direcao: 'asc' },
-  filtros: { tipo: '', ano: '', status: '' },
+  filtros: { tipo: '', status: '' },
+  exercicio: String(new Date().getFullYear()),   // '' = todos os exercícios; o padrão é o ano corrente
   paginaAtual: 1,
   itensPorPagina: 10,
   _planosVisiveis: [],
@@ -13729,6 +13735,7 @@ function initPlanos() {
 }
 
 function _pllIniciar() {
+  pllExercicioUI();
   _pllMobilePreparar();
   _pllPrepararListenersTabela();
   if (estadoPlanos.dadosBrutos.length > 0) {
@@ -13742,6 +13749,7 @@ function _pllIniciar() {
   google.script.run
     .withSuccessHandler(function(dados) {
       estadoPlanos.dadosBrutos = dados || [];
+      _pllMostrarPlanoNoExercicio();
       _montarAbas();
       _inicializarFiltros();
       _renderizarAbas();
@@ -13767,7 +13775,9 @@ function _pllMostrarCarregando() {
 }
 
 uiPuxarParaAtualizar('page-planos', function() { atualizarListaPlanos(); });
-function atualizarListaPlanos() {
+// idPlano (opcional): o plano recém-criado ou editado; se ele não é do exercício escolhido, a lista passa ao exercício dele, para que não suma da vista
+function atualizarListaPlanos(idPlano) {
+  estadoPlanos._mostrarId = idPlano ? String(idPlano) : '';
   invalidarCacheListaPlanos();
   initPlanos();
 }
@@ -13837,6 +13847,7 @@ function _planoNaAba(p, abaKey) {
 function _contarPorAba() {
   var contagem = { todos: 0, meus: 0, unidade: 0, outras: 0, lixeira: 0 };
   estadoPlanos.dadosBrutos.forEach(function(p) {
+    if (!_pllNoExercicio(p)) return;   // o exercício é o contexto da página: a contagem é a do ano
     var key = _classificarPlano(p);
     if (contagem[key] !== undefined) contagem[key]++;
     if (key !== 'lixeira') contagem.todos++;
@@ -13951,21 +13962,18 @@ function _pllMobilePreparar() {
 }
 
 // ---- Filtros -------------------------------------------------------------
-// Menu de filtro (Nível/Ano/Status) usa abrirMenuSelecao()/fecharMenuSelecao() —
+// Menu de filtro (Nível/Status) usa abrirMenuSelecao()/fecharMenuSelecao() —
 // componente compartilhado em components_acoes_linha.html (lista com "check" no item
 // ativo, estilo Google Drive). Ver também "Menu Ordenar" mais abaixo, mesmo componente.
 
 function _inicializarFiltros() {
   var dados = estadoPlanos.dadosBrutos;
-  var anos = {}, tipos = {}, status = {};
+  var tipos = {}, status = {};
   dados.forEach(function(p) {
-    if (p.anoInicio) anos[String(p.anoInicio)] = true;
-    if (p.anoFim)    anos[String(p.anoFim)]    = true;
     if (p.tipo) tipos[p.tipo] = true;
     // "Excluído" não é filtrável aqui: é a própria aba Lixeira
     if (p.status && p.status !== 'Excluído') status[p.status] = true;
   });
-  estadoPlanos._opcoesAno    = Object.keys(anos).sort();
   estadoPlanos._opcoesTipo   = Object.keys(tipos).sort();
   estadoPlanos._opcoesStatus = Object.keys(status).sort(function(a, b) { return a.localeCompare(b, 'pt'); });
 }
@@ -14010,8 +14018,8 @@ function _pllAtualizarBotaoFiltro(campo) {
 
 function limparTodosFiltros() {
   document.getElementById('filtro-busca').value = '';
-  estadoPlanos.filtros = { tipo: '', ano: '', status: '' };
-  ['tipo', 'ano', 'status'].forEach(_pllAtualizarBotaoFiltro);
+  estadoPlanos.filtros = { tipo: '', status: '' };
+  ['tipo', 'status'].forEach(_pllAtualizarBotaoFiltro);
   aplicarFiltros();
 }
 
@@ -14023,7 +14031,7 @@ function aplicarFiltros() {
   var filtrados = estadoPlanos.dadosBrutos.filter(function(p) {
     if (!_planoNaAba(p, abaAtual)) return false;
     if (busca && !((p.nome || '') + ' ' + (p.sigla || '')).toLowerCase().includes(busca)) return false;
-    if (f.ano && String(p.anoInicio) !== f.ano && String(p.anoFim) !== f.ano) return false;
+    if (!_pllNoExercicio(p)) return false;
     if (f.tipo && p.tipo !== f.tipo) return false;
     if (f.status && p.status !== f.status) return false;
     return true;
@@ -14158,11 +14166,51 @@ function mudarPaginaPlanos(dir) {
   _renderizarPagina();
 }
 
+// ---- Filtro de exercício ---------------------------------------------------
+// Lista suspensa do ano (web) e pílula no cabeçalho (celular); as opções abrem por abrirMenuSelecao (gaveta no celular). O plano é do exercício X quando a
+// vigência efetiva (com prorrogação) cruza X (apiGetPlanos devolve `exercicios`; spec indicadores_entre_planos §20.3). A lixeira não tem exercício: tudo dela aparece.
+function _pllNoExercicio(p) {
+  var ex = estadoPlanos.exercicio;
+  return !ex || p.status === 'Excluído' || (p.exercicios || []).indexOf(ex) > -1;
+}
+// opções: os anos dos planos fora da lixeira e o corrente, do mais novo ao mais antigo, e "Todos os exercícios"
+function _pllExercicios() {
+  var anos = {};
+  anos[new Date().getFullYear()] = true;
+  estadoPlanos.dadosBrutos.forEach(function(p) { if (p.status !== 'Excluído') (p.exercicios || []).forEach(function(a) { anos[a] = true; }); });
+  return Object.keys(anos).sort().reverse();
+}
+function pllExercicioUI() {
+  var ex = estadoPlanos.exercicio, rot = ex || 'Todos';
+  Array.prototype.forEach.call(document.querySelectorAll('#page-planos .js-pll-exercicio-rotulo'), function(s) { s.textContent = rot; });
+  ['pll-exercicio-btn', 'pll-exercicio-btn-m'].forEach(function(id) { document.getElementById(id).setAttribute('aria-label', 'Exercício: ' + (ex || 'todos os exercícios')); });
+}
+function pllExercicioMenu(idGatilho) {
+  var ex = estadoPlanos.exercicio;
+  var itens = _pllExercicios().map(function(a) { return { label: a, ativo: ex === a, onclick: "pllExercicio('" + a + "')" }; });
+  abrirMenuSelecao(document.getElementById(idGatilho), [{ itens: itens }, { itens: [{ label: 'Todos os exercícios', ativo: !ex, onclick: "pllExercicio('')" }] }], { titulo: 'Exercício' });
+}
+function pllExercicio(ano) {
+  estadoPlanos.exercicio = ano;
+  pllExercicioUI();
+  _renderizarAbas();
+  aplicarFiltros();
+}
+// o plano recém-criado ou editado fora do exercício escolhido: a lista passa ao exercício em que ele começa
+function _pllMostrarPlanoNoExercicio() {
+  var id = estadoPlanos._mostrarId;
+  estadoPlanos._mostrarId = '';
+  var p = id && estadoPlanos.dadosBrutos.find(function(x) { return String(x.id) === id; });
+  if (!p || _pllNoExercicio(p)) return;
+  estadoPlanos.exercicio = (p.exercicios || [])[0] || '';
+  pllExercicioUI();
+}
+
 // ---- Botão limpar filtros ------------------------------------------------
 
 function _pllTemFiltroAtivo() {
   var f = estadoPlanos.filtros;
-  return !!(document.getElementById('filtro-busca').value || '').trim() || !!f.tipo || !!f.ano || !!f.status;
+  return !!(document.getElementById('filtro-busca').value || '').trim() || !!f.tipo || !!f.status;
 }
 
 function _atualizarBotaoLimpar() {
@@ -14663,8 +14711,6 @@ uiRegistrarAcoes('pages_planos_lista', {
   '6': function (event) { pllLimparBusca(); },
   '7': function (event) { pllAbrirFiltro('tipo', event, this); },
   '8': function (event) { pllLimparUmFiltro('tipo'); },
-  '9': function (event) { pllAbrirFiltro('ano', event, this); },
-  '10': function (event) { pllLimparUmFiltro('ano'); },
   '11': function (event) { pllAbrirFiltro('status', event, this); },
   '12': function (event) { pllLimparUmFiltro('status'); },
   '13': function (event) { limparTodosFiltros(); },
@@ -15666,7 +15712,7 @@ uiRegistrarAcoes('pages_calendario', {
        1. HERO ............ Voltar de rota fixa + título (+ selo de situação; sem (i) no título)
        2. AÇÕES ........... botão principal dividido (uiAcoesPaginaMontar; no celular vira FAB) e, ao lado, o botão que abre o painel de detalhes
        3. ABAS ............ .ds-tabs-nav (sublinhado; no celular a faixa fica colada abaixo da barra do topo, some ao rolar para baixo e fica à vista; a lupa abre os filtros abaixo dela; o botão em pilha acima do flutuante abre a grade de submenus do módulo)
-       4. FILTROS ......... busca expansível, filtros em lista suspensa, "Limpar filtros", barra de seleção em lote e, à direita, o botão secundário e os modos de visualização
+       4. FILTROS ......... busca expansível, filtros em lista suspensa, "Limpar filtros", barra de seleção em lote e, à direita, os modos de visualização, o filtro de exercício e o botão secundário
        5. TABELA .......... seleção, cabeçalho ordenável, linha com ações sobrepostas no hover, estados de carregando e vazio.
                             REGRA DA LINHA DO ITEM (web): a coluna do nome tem UMA linha principal (o nome, com o tipo e o código) e, abaixo, no máximo um aviso (.ds-aviso-item: texto pequeno, sem selo, sem botão, sem ícone). Selo/badge nunca entra na 2ª linha. Situação do item (Novo, Alterado nesta revisão, Venceu há n dias, Apaga em n dias…) é aviso; no celular o aviso toma o lugar do prazo.
                             ITEM NO CELULAR (4 linhas): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª badges e responsável · 4ª progresso (ou a ação da revisão).
@@ -15781,7 +15827,7 @@ uiRegistrarAcoes('pages_calendario', {
     <!-- [/bloco] -->
 
     <!-- À direita (some no celular): modos de visualização e botão secundário dividido (ação alternativa à principal da página + menu) -->
-    <!-- [bloco:modos|botao-secundario] -->
+    <!-- [bloco:modos|exercicio|botao-secundario] -->
     <div class="ds-filtros__acoes">
       <!-- [bloco:modos] -->
       <div class="ds-modos" role="group" aria-label="Modo de visualização">
@@ -15789,6 +15835,8 @@ uiRegistrarAcoes('pages_calendario', {
         <button type="button" class="ds-modo" aria-pressed="false" data-on-click="pages_modelo.23" data-title="Quadro" aria-label="Quadro"><span class="material-symbols-outlined">list_alt</span></button>
       </div>
       <!-- [/bloco] -->
+      <!-- Filtro de exercício: lista suspensa do ano (o rótulo é posto por mdlExercicioUI) -->
+      <button type="button" class="ds-exercicio" id="mdl-exercicio-btn" data-on-click="ui.chamar" data-chamada-click="mdlExercicioMenu('mdl-exercicio-btn')" aria-haspopup="menu" data-title="Exercício"><span class="js-mdl-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button> <!-- [bloco:exercicio] -->
       <!-- [bloco:botao-secundario] -->
       <div class="ds-split">
         <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal" data-on-click="pages_modelo.1"><span class="material-symbols-outlined" aria-hidden="true">add</span>Botão secundário</button>
@@ -15812,6 +15860,7 @@ uiRegistrarAcoes('pages_calendario', {
           </th>
           <!-- Celular: modo de visualização (botão circular que abre os modos; mostra o ícone do modo atual) e ⋮ das opções da lista -->
           <th class="ds-tabela__cab-acoes">
+            <button type="button" class="ds-exercicio" id="mdl-exercicio-btn-m" data-on-click="ui.chamar" data-chamada-click="mdlExercicioMenu('mdl-exercicio-btn-m')" aria-haspopup="menu" data-title="Exercício"><span class="js-mdl-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button> <!-- [bloco:exercicio] -->
             <button type="button" id="mdl-modo-btn" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="mdlModoMenu()" aria-haspopup="menu" data-title="Modo de visualização" aria-label="Modo de visualização"><span class="material-symbols-outlined" id="mdl-modo-icone">view_list</span></button> <!-- [bloco:modos] -->
             <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="mdlListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined">more_vert</span></button> <!-- [bloco:ferramenta-atualizar|reorganizar|expandir-tudo|ferramenta-baixar|ferramenta-imprimir] -->
           </th>
@@ -15891,6 +15940,7 @@ var estadoModelo = {
   busca: '',   // [bloco:busca]
   tipo: '', status: '',   // [bloco:filtros]
   decisao: '',   // [bloco:revisao]
+  exercicio: String(new Date().getFullYear()),   // [bloco:exercicio]   ('' = todos os exercícios; o padrão é o ano corrente)
   ordem: 'nome', dir: 'asc',
   paginaAtual: 1, itensPorPagina: 10,   // [bloco:!expansao-arvore]
   qtdMobile: 20
@@ -15930,11 +15980,11 @@ function mdlCampoRotulo(k) { return MDL_CAMPOS.filter(function(c) { return c.k =
 // [/bloco]
 // Dados de exemplo: troque pela chamada apiX da tela (os campos de cada componente que a tela não usa saem junto)
 function _mdlDados() {
-  var lista = [], resp = [['Maria da Silva Souza', 'USER'], ['PROPLAN', 'UNIDADE'], ['João Pereira Lima', 'USER'], ['Pró-Reitoria de Administração', 'UNIDADE']];
+  var lista = [], ano = new Date().getFullYear(), resp = [['Maria da Silva Souza', 'USER'], ['PROPLAN', 'UNIDADE'], ['João Pereira Lima', 'USER'], ['Pró-Reitoria de Administração', 'UNIDADE']];
   for (var i = 1; i <= 27; i++) {
     var r = resp[i % resp.length];
     lista.push({ id: String(i), nome: 'Item de exemplo número ' + i + (i % 5 === 0 ? ' com um nome bem longo para testar as reticências na coluna principal' : ''), codigo: i % 3 ? 'IT-' + (100 + i) : '',
-      tipo: MDL_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDL_STATUS[i % MDL_STATUS.length], resp: r[0], respTipo: r[1], progresso: (i * 13) % 101, prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/2026',
+      tipo: MDL_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDL_STATUS[i % MDL_STATUS.length], resp: r[0], respTipo: r[1], progresso: (i * 13) % 101, exercicio: String(ano - 1 + i % 3), prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/' + (ano - 1 + i % 3),
       atrasado: i % 4 === 0, extra: 'x' + (1 + i % 8), avisos: i === 6 || i === 9 ? { nome: { tom: 'warning', texto: 'Aviso de exemplo' } } : {}, alerta: i === 2 ? { tom: 'danger', texto: 'Prazo vencido sem registro', acao: 'Registrar', icone: 'edit_note' } : i === 3 ? { tom: 'warning', texto: 'Aguardando sua análise', acao: 'Analisar', icone: 'fact_check' } : i === 5 ? { tom: 'info', texto: 'Novo comentário', acao: 'Ver', icone: 'visibility' } : null, aba: i % 3 === 0 ? 'meus' : (i % 3 === 1 ? 'unidade' : '') });
   }
   return lista;
@@ -16042,7 +16092,7 @@ function initModelo() {
     if (mdlExpansao !== 'arvore') if (window.innerWidth > 768 || estadoModelo.qtdMobile >= itens.length) return;   // [variante:!expansao-arvore]
     if (mdlExpansao === 'arvore') if (window.innerWidth > 768 || _mdlLoteArvore(itens, estadoModelo.qtdMobile).length >= itens.length) return;   // [variante:expansao-arvore]
     estadoModelo.qtdMobile += 20;
-    mdlRender();
+    mdlRender(true);
   });
   // Dados de exemplo: troque pela chamada apiX da tela
   if (!mdlCenarioVazio) {   // [guarda:demo]   (o cenário 'nada cadastrado' do modelo não recarrega os exemplos)
@@ -16058,10 +16108,11 @@ function initModelo() {
     corpo: document.getElementById('mdl-tbody'),
     busca: document.getElementById('mdl-search-wrap'),   // [bloco:busca]
     sel: mdlSel,   // [bloco:selecao]
-    aoExpandir: function(id, abrir) { mdlAbertos[id] = abrir; mdlRenderAnimado(); },   // [bloco:expansao-area|expansao-arvore]
+    aoExpandir: function(id, abrir) { mdlAbertos[id] = abrir; mdlAplicarExpansao(); },   // [bloco:expansao-area|expansao-arvore]
     aoAbrir: function(id) { showMessage('info', 'Modelo', 'Abrir o item ' + id); }
   });
   mdlRenderAbas();   // [bloco:abas]
+  mdlExercicioUI();   // [bloco:exercicio]
   mdlRender();
 }
 uiPuxarParaAtualizar('page-modelo', function() { mdlRender(); });
@@ -16075,11 +16126,13 @@ function mdlConjunto() {
   chave.push(e.aba);   // [bloco:abas]
   chave.push(e.busca);   // [bloco:busca]
   chave.push(e.tipo, e.status);   // [bloco:filtros]
+  chave.push(e.exercicio);   // [bloco:exercicio]
   chave.push(e.decisao);   // [bloco:revisao]
   chave.push(mdlReorg);   // [bloco:reorganizar]
   chave.push(mdlExpansao);   // [bloco:demo]
   return { itens: itens, ids: itens.map(function(i) { return i.id; }), chave: chave.join('|') };
 }
+function _mdlNoExercicio(i) { return !estadoModelo.exercicio || i.exercicio === estadoModelo.exercicio; }   // [bloco:exercicio]
 function _mdlNaAba(i) { return estadoModelo.aba === 'todos' || i.aba === estadoModelo.aba || i.extra === estadoModelo.aba; }   // [bloco:abas]
 // o item passa na aba, na busca e nos filtros aplicados?
 function _mdlPassa(i) {
@@ -16089,6 +16142,7 @@ function _mdlPassa(i) {
     _mdlNaAba(i),   // [bloco:abas]
     !termo || i.nome.toLowerCase().indexOf(termo) > -1,   // [bloco:busca]
     !e.tipo || i.tipo === e.tipo, !e.status || i.status === e.status,   // [bloco:filtros]
+    _mdlNoExercicio(i),   // [bloco:exercicio]
     mdlRevPassa(i)   // [bloco:revisao]
   ].every(Boolean);
 }
@@ -16119,8 +16173,8 @@ function _mdlFiltrando() {
   ].some(Boolean);
 }
 // [/bloco]
-// [bloco:abas|busca|filtros|revisao|!expansao-arvore]
-// volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca ou filtro passa por aqui
+// [bloco:abas|busca|filtros|exercicio|revisao|!expansao-arvore]
+// volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca, filtro ou exercício passa por aqui
 function _mdlVoltarAoInicio() {
   estadoModelo.paginaAtual = 1;   // [bloco:!expansao-arvore]
   estadoModelo.qtdMobile = 20;
@@ -16140,7 +16194,8 @@ function _mdlLoteArvore(itens, n) {
 function mdlRenderAbas() {
   document.getElementById('mdl-tabs').innerHTML = MDL_ABAS.map(function(a) {
     var ativa = a.key === estadoModelo.aba;
-    var n = estadoModelo.itens.filter(function(i) { return a.key === 'todos' || i.aba === a.key || i.extra === a.key; }).length;   // [bloco:abas-contador]
+    var n = estadoModelo.itens.filter(function(i) { return a.key === 'todos' || i.aba === a.key || i.extra === a.key; }).length;   // [bloco:abas-contador&!exercicio]
+    var n = estadoModelo.itens.filter(function(i) { return _mdlNoExercicio(i) && (a.key === 'todos' || i.aba === a.key || i.extra === a.key); }).length;   // [bloco:abas-contador&exercicio]   (o exercício é o contexto da página: a contagem é a do ano)
     return '<button type="button" role="tab" aria-selected="' + ativa + '" class="ds-tabs-nav__item' + (ativa ? ' active' : '') + '" data-on-click="pages_modelo.18" data-aclick0="' + a.key + '">'
       + '<span class="material-symbols-outlined">' + a.icon + '</span><span>' + escapeHtml(a.label) + '</span>'
       + '<span class="ds-tab-count">' + n + '</span>'   // [bloco:abas-contador]
@@ -16152,7 +16207,8 @@ function mdlRenderAbas() {
 // [/bloco]
 
 // ---- Lista ----
-function mdlRender() {
+// anexar (rolagem infinita do celular): só acrescenta o lote novo ao fim do tbody; redesenhá-lo apagaria as linhas à vista e jogaria a rolagem para o início
+function mdlRender(anexar) {
   var e = estadoModelo, tbody = document.getElementById('mdl-tbody');
   mdlRevPagina();   // [bloco:revisao]   (situação, faixa, pílulas e decisões em lote)
   var todos = mdlConjunto().itens, nada = !e.itens.length;
@@ -16164,6 +16220,10 @@ function mdlRender() {
   if (mdlExpansao !== 'arvore') pag = mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);   // [variante:!expansao-arvore]
   if (mdlExpansao === 'arvore') pag = mobile ? _mdlLoteArvore(todos, e.qtdMobile) : todos;   // [variante:expansao-arvore]
   if (mdlReorg) pag = todos;   // [bloco:reorganizar]
+  if (anexar && e._renderQtd) {
+    if (pag.length > e._renderQtd) { _mdlAnexarLinhas(tbody, pag, e._renderQtd, colunas); e._renderQtd = pag.length; _mdlDepoisDeDesenhar(); }
+    return;
+  }
   // [bloco:!expansao-arvore]
   if (!document.getElementById('mdl-pag')) document.getElementById('mdl-paginador').innerHTML = uiPaginadorRodapeHTML('mdl-pag', { tamanho: 'pages_modelo.13', anterior: 'pages_modelo.14', pagina: 'pages_modelo.20', proximo: 'pages_modelo.21' });
   uiPaginadorRodapeAtualizar('mdl-pag', e, total);
@@ -16221,18 +16281,31 @@ function mdlRender() {
     tbody._mdlContornos = {};
     // [/bloco]
     tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
+    e._renderQtd = 0;
     mdlSel.atualizar();   // [bloco:selecao]
     mdlExpandirUI();   // [bloco:expandir-tudo]
     return;
   }
   tbody.innerHTML = '';
-  var pilha = [];   // [bloco:expansao-arvore]   (pilha[n] = o ancestral de nível n está aberto e visível)
-  pag.forEach(function(i, k) {
+  _mdlAnexarLinhas(tbody, pag, 0, colunas);
+  e._renderQtd = pag.length;
+  _mdlDepoisDeDesenhar();
+}
+function _mdlDepoisDeDesenhar() {
+  mdlSel.atualizar();   // [bloco:selecao]
+  _mdlAplicarAbertos();   // [bloco:expansao-area|expansao-arvore]   (as linhas nascem fechadas; aqui cada uma toma o estado de mdlAbertos)
+  mdlContornos();   // [bloco:expansao-area|expansao-arvore]
+  mdlReorgUI();   // [bloco:reorganizar]
+  mdlExpandirUI();   // [bloco:expandir-tudo]
+}
+// Monta as linhas de pag a partir de inicio e as acrescenta ao fim do tbody
+function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
+  pag.slice(inicio).forEach(function(i, k) {
+    k += inicio;
     // [bloco:expansao-arvore]
     var nivel = i.nivel || 0, temFilhos = !!pag[k + 1] && pag[k + 1].nivel > nivel;
     var comSubtabela = nivel > 0;   // [bloco:arvore-subtabela]   (o filho expande a subtabela)
     if (!mdlSubtabela) comSubtabela = false;   // [bloco:demo]
-    var visivel = nivel === 0 || !!pilha[nivel - 1];
     // [/bloco]
     var sel = mdlSel.tem(i.id);   // [bloco:selecao]
     // [bloco:acoes-linha]
@@ -16298,28 +16371,22 @@ function mdlRender() {
     if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
       tr.dataset.level = String(nivel); tr.dataset.pai = i.pai || '';
       tr.dataset.cor = MDL_COR_TIPO[i.tipo];   // [bloco:cor-tipo-arvore]
-      if (nivel > 0) { tr.classList.add('ds-linha-filha'); if (visivel) tr.classList.add('is-aberta'); }
+      if (nivel > 0) tr.classList.add('ds-linha-filha');   // à vista ou não: _mdlAplicarAbertos
     }   // [/variante]
     if (sel) tr.classList.add('is-selecionada');   // [bloco:selecao]
     if (i.alerta) tr.classList.add('ds-linha--' + i.alerta.tom);   // [bloco:alerta-linha]
     if (mdlRev && mdlRev.status !== 'Em Execução' && mdlRevEstado(i.id).st === 'RECUSADO') tr.classList.add('ds-linha--danger', 'ds-linha--recusada');   // [bloco:revisao]   (só o recusado é preenchido)
-    var aberto = !!mdlAbertos[i.id];   // [bloco:expansao-area|expansao-arvore]
+    // Quem expande nasce fechado; aberto ou não, quem decide é _mdlAplicarAbertos
+    if (mdlExpansao === 'area') tr.setAttribute('aria-expanded', 'false');   // [variante:expansao-area]   (todo item expande a área)
     if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
-      if (_mdlFiltrando()) aberto = true;   // [bloco:busca|filtros]   (filtrando, a árvore abre o caminho até o que achou)
-    }   // [/variante]
-    if (mdlReorg) aberto = false;   // [bloco:reorganizar&expansao-area|reorganizar&expansao-arvore]   (reorganizando, a árvore abre inteira e sem área de detalhe)
-    if (mdlExpansao === 'area') tr.setAttribute('aria-expanded', String(aberto));   // [variante:expansao-area]   (todo item expande a área)
-    if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
-      if (temFilhos) tr.setAttribute('aria-expanded', String(aberto));   // só quem tem filhos expande
-      if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', String(aberto)); }   // [bloco:arvore-subtabela]   (celular: abre na gaveta, sem expandir na lista)
-      pilha[nivel] = visivel && temFilhos && aberto;
-      if (mdlReorg) pilha[nivel] = visivel && temFilhos;   // [bloco:reorganizar]
+      if (temFilhos) tr.setAttribute('aria-expanded', 'false');   // só quem tem filhos expande
+      if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', 'false'); }   // [bloco:arvore-subtabela]   (celular: abre na gaveta, sem expandir na lista)
     }   // [/variante]
     if (!mdlReorg) { tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "mdlCliqueLinha(event, '" + i.id + "')"); }   // [guarda:reorganizar]
     var celCheck = '<td class="ds-tabela__check"><input type="checkbox" class="js-mdl-chk" data-id="' + i.id + '" data-on-change="pages_modelo.19" data-achange0="' + i.id + '" aria-label="Selecionar item"' + (sel ? ' checked' : '') + '></td>';   // [bloco:selecao]
     if (mdlReorg) celCheck = '<td class="ds-tabela__check"><span class="material-symbols-outlined ds-item-alca" data-title="Arrastar para reorganizar">drag_indicator</span></td>';   // [bloco:reorganizar]
     // [bloco:expansao-area|expansao-arvore]
-    var seta = '<button type="button" class="ds-item-seta' + (aberto ? ' is-aberto' : '') + '" data-on-click="pages_modelo.26" data-aclick0="' + i.id + '" aria-label="Expandir"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>';
+    var seta = '<button type="button" class="ds-item-seta" data-on-click="pages_modelo.26" data-aclick0="' + i.id + '" aria-label="Expandir"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>';
     var celSeta = '<td class="ds-tabela__expandir"></td>';
     if (mdlExpansao === 'area') celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';   // [variante:expansao-area]
     if (mdlExpansao === 'arvore') { if (temFilhos) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>'; }   // [variante:expansao-arvore]
@@ -16350,23 +16417,6 @@ function mdlRender() {
     if (mdlExpansao === 'arvore') { if (nivel >= 2 && codigo) codigo.style.setProperty('color', tr.dataset.cor); }   // [variante:expansao-arvore]   (do 3.º nível em diante o código também leva a cor do tipo)
     // [/bloco]
     tbody.appendChild(tr);
-    if (mdlExpansao === 'area') {   // [variante:expansao-area]
-      if (aberto) {
-        var det = document.createElement('tr');
-        det.className = 'ds-linha-detalhe';
-        det.innerHTML = '<td colspan="' + colunas + '"></td>';   // área de detalhe vazia: cada página decide o que mostrar aqui
-        tbody.appendChild(det);
-      }
-    }   // [/variante]
-    // [bloco:arvore-subtabela]
-    if (comSubtabela && aberto && visivel && window.innerWidth > 768) {   // celular: o toque abre a gaveta, a área não se desenha na lista
-      var detSub = document.createElement('tr');
-      detSub.className = 'ds-linha-detalhe ds-linha-detalhe--subtabela';
-      detSub.dataset.recuo = String(nivel);
-      detSub.innerHTML = '<td colspan="' + colunas + '">' + _mdlSubtabelaHTML(i) + '</td>';
-      tbody.appendChild(detSub);
-    }
-    // [/bloco]
     // 3ª linha do celular: badges em ordem de importância (situação colorida, cinza neutro, tons de estado, responsável)
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + MDL_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');   // [bloco:alerta-linha]
@@ -16377,29 +16427,63 @@ function mdlRender() {
     if (mdlRev && mdlRev.status !== 'Em Execução') metaItens = mdlRevMeta(i.id, metaItens);   // [bloco:revisao]
     uiMetaPreencher(tr, metaItens);
   });
-  mdlSel.atualizar();   // [bloco:selecao]
-  mdlContornos();   // [bloco:expansao-area|expansao-arvore]
-  mdlReorgUI();   // [bloco:reorganizar]
-  mdlExpandirUI();   // [bloco:expandir-tudo]
 }
 
 // [bloco:expansao-area|expansao-arvore]
-// ---- Cascata ao expandir (design system: uiCascata): redesenha e anima só as linhas que não estavam à vista (filhos, área de detalhe) ----
-function _mdlChavesVisiveis() {
-  var chaves = {};
-  Array.prototype.forEach.call(document.querySelectorAll('#mdl-tbody tr'), function(tr) {
-    if (tr.classList.contains('ds-linha-detalhe')) { var p = tr.previousElementSibling; if (p) chaves['d' + p.dataset.id] = true; return; }   // [bloco:expansao-area|arvore-subtabela]
-    if (tr.dataset.id && _uiLinhaVisivel(tr)) chaves[tr.dataset.id] = true;
+// ---- Expandir/recolher: muda só as linhas que já estão no tbody (seta, filhos à vista, área de detalhe), nunca o redesenha ----
+// Redesenhar o tbody para abrir um item apagaria as linhas à vista e, no celular, jogaria a rolagem para o início.
+// Põe cada linha no estado de mdlAbertos e devolve as que acabaram de aparecer (para a cascata).
+function _mdlAplicarAbertos() {
+  var colunas = document.querySelectorAll('#mdl-tabela thead th').length, novas = [];
+  var pilha = [];   // [bloco:expansao-arvore]   (pilha[n] = o item de nível n está aberto e à vista)
+  Array.prototype.forEach.call(document.querySelectorAll('#mdl-tbody tr.ds-linha-lista'), function(tr) {
+    var aberto = !!mdlAbertos[tr.dataset.id], visivel = true;
+    if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
+      var nivel = Number(tr.dataset.level);
+      visivel = nivel === 0 || !!pilha[nivel - 1];
+      if (_mdlFiltrando()) aberto = true;   // [bloco:busca|filtros]   (filtrando, a árvore abre o caminho até o que achou)
+    }   // [/variante]
+    if (mdlReorg) aberto = false;   // [bloco:reorganizar]   (reorganizando, a árvore abre inteira e sem área de detalhe)
+    if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
+      pilha[nivel] = visivel && aberto;
+      if (mdlReorg) pilha[nivel] = visivel;   // [bloco:reorganizar]
+      if (nivel > 0) { if (visivel && !tr.classList.contains('is-aberta')) novas.push(tr); tr.classList.toggle('is-aberta', visivel); }
+    }   // [/variante]
+    if (!tr.hasAttribute('aria-expanded')) return;
+    tr.setAttribute('aria-expanded', String(aberto));
+    tr.querySelector('.ds-item-seta').classList.toggle('is-aberto', aberto);
+    // [bloco:expansao-area|arvore-subtabela]
+    var det = tr.nextElementSibling && tr.nextElementSibling.classList.contains('ds-linha-detalhe') ? tr.nextElementSibling : null;
+    var querDetalhe = aberto && visivel;
+    if (mdlExpansao === 'arvore') querDetalhe = querDetalhe && !!tr.dataset.sub;   // [variante:expansao-arvore]   (na árvore, só o filho com subtabela tem área)
+    if (querDetalhe && !det) { det = _mdlLinhaDetalhe(tr, colunas); tr.after(det); novas.push(det); }
+    if (!querDetalhe && det) det.remove();
+    // [/bloco]
   });
-  return chaves;
+  return novas;
 }
-function mdlRenderAnimado() {
-  var antes = _mdlChavesVisiveis();
-  mdlRender();
-  uiCascata(Array.prototype.filter.call(document.querySelectorAll('#mdl-tbody tr'), function(tr) {
-    if (tr.classList.contains('ds-linha-detalhe')) { var p = tr.previousElementSibling; return !!p && !antes['d' + p.dataset.id]; }   // [bloco:expansao-area|arvore-subtabela]
-    return tr.dataset.id && _uiLinhaVisivel(tr) && !antes[tr.dataset.id];
-  }));
+// [bloco:expansao-area|arvore-subtabela]
+// A área abaixo do item aberto. Área: vazia, cada página decide o que mostrar; filho com subtabela: a grade de metas (só na web; no celular ela abre na gaveta)
+function _mdlLinhaDetalhe(tr, colunas) {
+  var det = document.createElement('tr'), conteudo = '';
+  det.className = 'ds-linha-detalhe';
+  // [bloco:arvore-subtabela]
+  if (tr.dataset.sub) {
+    det.classList.add('ds-linha-detalhe--subtabela');
+    det.dataset.recuo = tr.dataset.level;
+    conteudo = _mdlSubtabelaHTML(estadoModelo.itens.filter(function(x) { return String(x.id) === tr.dataset.id; })[0]);
+  }
+  // [/bloco]
+  det.innerHTML = '<td colspan="' + colunas + '">' + conteudo + '</td>';
+  return det;
+}
+// [/bloco]
+// Depois de mudar mdlAbertos: aplica nas linhas e anima só as que apareceram (design system: uiCascata)
+function mdlAplicarExpansao() {
+  var novas = _mdlAplicarAbertos();
+  mdlContornos();
+  mdlExpandirUI();   // [bloco:expandir-tudo]
+  uiCascata(novas);
 }
 // [/bloco]
 
@@ -16417,7 +16501,7 @@ function mdlExpandirUI() {
 function mdlExpandirTodos() {
   var abrir = !_mdlTudoAberto();
   _mdlLinhasExpansiveis().forEach(function(tr) { mdlAbertos[tr.dataset.id] = abrir; });
-  mdlRenderAnimado();
+  mdlAplicarExpansao();
 }
 // [/bloco]
 
@@ -16513,7 +16597,7 @@ function mdlCliqueLinha(ev, id) {
   // Linha expansível (em qualquer largura): o toque expande/recolhe; só a linha comum abre o item
   var tr = ev.currentTarget.closest ? ev.currentTarget : null;
   if (tr && window.innerWidth <= 768 && tr.dataset.sub) { mdlGaveta(id); return; }   // [bloco:arvore-subtabela]   (celular: o filho não expande, o toque abre a gaveta)
-  if (tr && tr.hasAttribute('aria-expanded')) { mdlAbertos[id] = !mdlAbertos[id]; mdlRenderAnimado(); return; }
+  if (tr && tr.hasAttribute('aria-expanded')) { mdlAbertos[id] = !mdlAbertos[id]; mdlAplicarExpansao(); return; }
   // [/bloco]
   if (window.innerWidth <= 768) { mdlSel.cliqueMobile(id, function() { showMessage('info', 'Modelo', 'Abrir o item ' + id); }); return; }   // [bloco:selecao]   (celular: toque abre; toque longo seleciona)
   // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
@@ -16886,6 +16970,34 @@ function mdlModo(k) {
   document.getElementById('mdl-modo-icone').textContent = MDL_MODOS[k].icone;
 }
 // [/bloco]
+
+// [bloco:exercicio]
+// ---- Filtro de exercício: lista suspensa do ano (web) e pílula no cabeçalho (celular); as opções abrem por abrirMenuSelecao (gaveta no celular) ----
+// Opções: os anos que têm itens (do mais novo ao mais antigo; o corrente sempre entra) e "Todos os exercícios". O item passa se o exercício dele é o escolhido (_mdlPassa).
+function _mdlExercicios() {
+  var anos = {};
+  anos[new Date().getFullYear()] = true;
+  estadoModelo.itens.forEach(function(i) { if (i.exercicio) anos[i.exercicio] = true; });
+  return Object.keys(anos).sort().reverse();
+}
+function mdlExercicioUI() {
+  var ex = estadoModelo.exercicio, rot = ex || 'Todos';
+  Array.prototype.forEach.call(document.querySelectorAll('#page-modelo .js-mdl-exercicio-rotulo'), function(s) { s.textContent = rot; });
+  ['mdl-exercicio-btn', 'mdl-exercicio-btn-m'].forEach(function(id) { document.getElementById(id).setAttribute('aria-label', 'Exercício: ' + (ex || 'todos os exercícios')); });
+}
+function mdlExercicioMenu(idGatilho) {
+  var ex = estadoModelo.exercicio;
+  var itens = _mdlExercicios().map(function(a) { return { label: a, ativo: ex === a, onclick: "mdlExercicio('" + a + "')" }; });
+  abrirMenuSelecao(document.getElementById(idGatilho), [{ itens: itens }, { itens: [{ label: 'Todos os exercícios', ativo: !ex, onclick: "mdlExercicio('')" }] }], { titulo: 'Exercício' });
+}
+function mdlExercicio(ano) {
+  estadoModelo.exercicio = ano;
+  mdlExercicioUI();
+  mdlRenderAbas();   // [bloco:abas]
+  _mdlVoltarAoInicio();
+  mdlRender();
+}
+// [/bloco]
 // [bloco:ferramenta-atualizar|reorganizar|expandir-tudo|ferramenta-baixar|ferramenta-imprimir]
 // ⋮ do cabeçalho no celular: as mesmas ferramentas da última coluna do desktop
 function mdlListaMenu() {
@@ -16910,7 +17022,7 @@ uiRegistrarAcoes('pages_modelo', {
   '31': function () { mdlReorgSair(true); },   // [bloco:reorganizar]
   '32': function () { mdlReorgRestaurar(); },   // [bloco:reorganizar]
   '33': function () { mdlExpandirTodos(); },   // [bloco:expandir-tudo]
-  '26': function () { var id = this.dataset.aclick0; mdlAbertos[id] = !mdlAbertos[id]; mdlRenderAnimado(); },   // [bloco:expansao-area|expansao-arvore]
+  '26': function () { var id = this.dataset.aclick0; mdlAbertos[id] = !mdlAbertos[id]; mdlAplicarExpansao(); },   // [bloco:expansao-area|expansao-arvore]
   '27': function () { showMessage('info', 'Modelo', 'Ação necessária: ' + this.dataset.aclick0); },   // [bloco:alerta-linha]
   '24': function () { showMessage('info', 'Modelo', 'Abriria o painel lateral de detalhes'); },   // [bloco:botao-detalhes]
   '2': function () { mdlRender(); },   // [bloco:ferramenta-atualizar]
@@ -18550,7 +18662,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
 </script>
 <!-- SCRATCH temporário -->
        <!-- ARQUIVO: pages_catalogo_indicadores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,exercicio,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-catalogo-indicadores" class="js-pagina ds-pagina hidden">
@@ -18631,6 +18743,12 @@ uiRegistrarAcoes('pages_modelo_scratch', {
       <button type="button" id="cat-limpar-filtros" class="ds-link hidden" data-on-click="pages_catalogo_indicadores.10">Limpar filtros</button>
     </div>
 
+    <!-- À direita (some no celular): o filtro de exercício -->
+    <div class="ds-filtros__acoes">
+      <!-- Filtro de exercício: lista suspensa do ano (o rótulo é posto por catExercicioUI) -->
+      <button type="button" class="ds-exercicio" id="cat-exercicio-btn" data-on-click="ui.chamar" data-chamada-click="catExercicioMenu('cat-exercicio-btn')" aria-haspopup="menu" data-title="Exercício"><span class="js-cat-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+    </div>
+
   </div>
 
   <!-- TABELA (as classes de seleção e de expansão entram por initCatalogoIndicadores, conforme os componentes da página) -->
@@ -18646,6 +18764,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
           </th>
           <!-- Celular: modo de visualização (botão circular que abre os modos; mostra o ícone do modo atual) e ⋮ das opções da lista -->
           <th class="ds-tabela__cab-acoes">
+            <button type="button" class="ds-exercicio" id="cat-exercicio-btn-m" data-on-click="ui.chamar" data-chamada-click="catExercicioMenu('cat-exercicio-btn-m')" aria-haspopup="menu" data-title="Exercício"><span class="js-cat-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
             <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="catListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined">more_vert</span></button>
           </th>
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th>
@@ -18698,6 +18817,7 @@ var estadoCatalogoIndicadores = {
   aba: 'todos',
   busca: '',
   tipo: '', status: '', frequencia: '', atribuicao: '', alerta: '',
+  exercicio: String(new Date().getFullYear()),   // '' = todos os exercícios; o padrão é o ano corrente
   ordem: 'nome', dir: 'asc',
   qtdMobile: 20
 };
@@ -18776,24 +18896,28 @@ function _catValorTxt(v, unidade) {
 }
 
 // Itens da lista em 2 níveis: nível 0 = definição (com total de usos recursivo); nível 1 = todos os usos empilhados na ordem da cadeia com código hierárquico (1, 1.1, 1.1.1…).
+// Com um exercício escolhido, a definição mostra a versão em vigor naquele ano (número e frequência); exercício passado mostra a versão usada, sem aviso de versão
+// anterior nem alerta (§20.3), e uso em plano Finalizado também não alarma.
 function _catItens() {
   var e = estadoCatalogoIndicadores, f = e.dir === 'asc' ? 1 : -1;
+  var passado = !!e.exercicio && Number(e.exercicio) < new Date().getFullYear();
   var pais = e.brutos.map(function(i) {
     var lx = i.lixeira, dias = lx && lx.diasRestantes != null ? Math.max(0, Number(lx.diasRestantes)) : null;
+    var doAno = (e.exercicio && i.versaoPorExercicio && i.versaoPorExercicio[e.exercicio]) || { numero: i.numeroVersao, frequencia: i.frequencia };
     var avisos = {};
     if (dias !== null) avisos.nome = { tom: 'danger', texto: dias === 0 ? 'Apaga hoje' : 'Apaga em ' + dias + (dias === 1 ? ' dia' : ' dias') };
     else if (i.descontinuada) avisos.nome = { tom: 'danger', texto: 'Descontinuado' };
     else if (!i.usosEmPlano) avisos.nome = { tom: 'warning', texto: 'Sem uso em plano' };
-    var defasados = i.usos.filter(function(u) { return u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao); }).length;
+    var defasados = passado ? 0 : i.usos.filter(function(u) { return u.statusPlano !== 'Finalizado' && u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao); }).length;
     if (defasados > 0) avisos.prazo = { tom: 'info', texto: defasados + (defasados === 1 ? ' uso em versão anterior' : ' usos em versão anterior') };
-    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: i.frequencia, qtdUso: i.usos.length, criador: i.criadoPor || '—',
-      status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(i.numeroVersao || ''), prazoTxt: i.numeroVersao ? 'v' + i.numeroVersao : '—',
-      avisos: avisos, alerta: lx ? null : _catAlerta(i), classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
+    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: doAno.frequencia, qtdUso: i.usos.filter(function(u) { return !e.exercicio || (u.exercicios || []).indexOf(e.exercicio) > -1; }).length, criador: i.criadoPor || '—',
+      status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(doAno.numero || ''), prazoTxt: doAno.numero ? 'v' + doAno.numero : '—',
+      avisos: avisos, alerta: lx || passado ? null : _catAlerta(i), usosPorExercicio: i.usosPorExercicio || {}, classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
       idPlanoEdicao: i.idPlanoRaiz || '', idUsoDono: i.idUsoDono || '', usos: i.usos.length };
     var presentes = {};
     i.usos.forEach(function(u) { presentes[u.idIndicador] = true; });
     var filhos = i.usos.map(function(u) {
-      var defasada = !!(u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao));
+      var defasada = !passado && u.statusPlano !== 'Finalizado' && !!(u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao));
       var avisosUso = {}, alertaUso = null;
       if (defasada) {
         if (pai.cons) {
@@ -18807,7 +18931,7 @@ function _catItens() {
           avisosUso.prazo = { tom: 'info', texto: 'Vigente: v' + i.numeroVersao + ' · ' + (u.comparavelComVigente !== false ? 'comparável' : 'não comparável') };
         }
       }
-      return { id: 'u' + u.idIndicador, idUso: u.idIndicador, idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, codigo: '', nome: u.nomePlano || u.siglaPlano, siglaPlano: u.siglaPlano,
+      return { id: 'u' + u.idIndicador, idUso: u.idIndicador, exercicios: u.exercicios || [], idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, codigo: '', nome: u.nomePlano || u.siglaPlano, siglaPlano: u.siglaPlano,
         tipo: u.tipoPlano || '', qtdUso: pai.cons ? 0 : null, criador: u.criadoPor || '—', status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
         prazo: String(u.numeroVersao || ''), prazoTxt: u.numeroVersao ? 'v' + u.numeroVersao : '—', avisos: avisosUso, alerta: alertaUso, defasadaComum: defasada && !pai.cons, idPlano: u.idPlano, nomeIndicador: i.nome, nomePlano: u.nomePlano, frequencia: u.frequencia, interpretacao: u.interpretacao, unidade: u.unidade };
     });
@@ -18887,13 +19011,14 @@ function initCatalogoIndicadores() {
     estadoCatalogoIndicadores.qtdMobile += 20;
     catRender(true);
   });
+  catExercicioUI();
   catCarregar();
   uiAtalhosLista({
     pagina: document.getElementById('page-catalogo-indicadores'),
     corpo: document.getElementById('cat-tbody'),
     busca: document.getElementById('cat-search-wrap'),
-    aoExpandir: function(id, abrir) { catAbertos[id] = abrir; catRenderAnimado(); },
-    aoAbrir: function(id) { catAbertos[id] = !catAbertos[id]; catRenderAnimado(); }
+    aoExpandir: function(id, abrir) { catAbertos[id] = abrir; catAplicarExpansao(); },
+    aoAbrir: function(id) { catAbertos[id] = !catAbertos[id]; catAplicarExpansao(); }
   });
 }
 uiPuxarParaAtualizar('page-catalogo-indicadores', function() { catCarregar(); });
@@ -18923,7 +19048,15 @@ function catConjunto() {
   chave.push(e.aba);
   chave.push(e.busca);
   chave.push(e.tipo, e.status, e.frequencia, e.atribuicao, e.alerta);
+  chave.push(e.exercicio);
   return { itens: itens, ids: itens.map(function(i) { return i.id; }), chave: chave.join('|') };
+}
+// o item é do exercício escolhido? O uso, se a vigência efetiva do plano cruza o ano; a definição, se tem uso vivo no ano (inclusive em planos que o usuário não vê).
+// A lixeira não tem exercício: tudo dela aparece em qualquer ano
+function _catNoExercicio(i) {
+  var ex = estadoCatalogoIndicadores.exercicio, b = i.doPai || i;
+  if (!ex || b.lixeira) return true;
+  return i.doPai ? i.exercicios.indexOf(ex) > -1 : (i.usosPorExercicio[ex] || 0) > 0;
 }
 function _catNaAba(i) { return _catNaAbaChave(i, estadoCatalogoIndicadores.aba); }
 // o item passa na aba, na busca e nos filtros aplicados? O uso vale pela definição, e a busca também encontra pelo nome do plano
@@ -18932,6 +19065,7 @@ function _catPassa(i) {
   var termo = e.busca.trim().toLowerCase();
   return [
     _catNaAba(b),
+    _catNoExercicio(i),
     !termo || b.nome.toLowerCase().indexOf(termo) > -1 || i.nome.toLowerCase().indexOf(termo) > -1,
     !e.tipo || b.tipo === e.tipo, !e.status || b.status === e.status, !e.frequencia || b.freq === e.frequencia,
     !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta || !!i.alerta
@@ -18967,12 +19101,38 @@ function _catLoteArvore(itens, n) {
   return itens;
 }
 
+// ---- Filtro de exercício: lista suspensa do ano (web) e pílula no cabeçalho (celular); as opções abrem por abrirMenuSelecao (gaveta no celular) ----
+// Opções: os anos com uso em plano vivo, o corrente e o próximo (do mais novo ao mais antigo), e "Todos os exercícios" (spec indicadores_entre_planos §20.3)
+function _catExercicios() {
+  var ano = new Date().getFullYear(), anos = {};
+  anos[ano] = true; anos[ano + 1] = true;
+  estadoCatalogoIndicadores.brutos.forEach(function(i) { Object.keys(i.usosPorExercicio || {}).forEach(function(a) { anos[a] = true; }); });
+  return Object.keys(anos).sort().reverse();
+}
+function catExercicioUI() {
+  var ex = estadoCatalogoIndicadores.exercicio, rot = ex || 'Todos';
+  Array.prototype.forEach.call(document.querySelectorAll('#page-catalogo-indicadores .js-cat-exercicio-rotulo'), function(s) { s.textContent = rot; });
+  ['cat-exercicio-btn', 'cat-exercicio-btn-m'].forEach(function(id) { document.getElementById(id).setAttribute('aria-label', 'Exercício: ' + (ex || 'todos os exercícios')); });
+}
+function catExercicioMenu(idGatilho) {
+  var ex = estadoCatalogoIndicadores.exercicio;
+  var itens = _catExercicios().map(function(a) { return { label: a, ativo: ex === a, onclick: "catExercicio('" + a + "')" }; });
+  abrirMenuSelecao(document.getElementById(idGatilho), [{ itens: itens }, { itens: [{ label: 'Todos os exercícios', ativo: !ex, onclick: "catExercicio('')" }] }], { titulo: 'Exercício' });
+}
+function catExercicio(ano) {
+  estadoCatalogoIndicadores.exercicio = ano;
+  catExercicioUI();
+  catRenderAbas();
+  _catVoltarAoInicio();
+  catRender();
+}
+
 // ---- Abas ----
 function catRenderAbas() {
   var pais = _catItens().filter(function(i) { return !i.doPai; });
   document.getElementById('cat-tabs').innerHTML = _catAbas().map(function(a) {
     var ativa = a.key === estadoCatalogoIndicadores.aba;
-    var n = pais.filter(function(i) { return _catNaAbaChave(i, a.key); }).length;
+    var n = pais.filter(function(i) { return _catNoExercicio(i) && _catNaAbaChave(i, a.key); }).length;   // o exercício é o contexto da página: a contagem é a do ano
     return '<button type="button" role="tab" aria-selected="' + ativa + '" class="ds-tabs-nav__item' + (ativa ? ' active' : '') + '" data-on-click="pages_catalogo_indicadores.18" data-aclick0="' + a.key + '">'
       + '<span class="material-symbols-outlined">' + a.icon + '</span><span>' + escapeHtml(a.label) + '</span>'
       + '<span class="ds-tab-count">' + n + '</span>'
@@ -18983,6 +19143,7 @@ function catRenderAbas() {
 }
 
 // ---- Lista ----
+// anexar (rolagem infinita do celular): só acrescenta o lote novo ao fim do tbody; redesenhá-lo apagaria as linhas à vista e jogaria a rolagem para o início
 function catRender(anexar) {
   var e = estadoCatalogoIndicadores, tbody = document.getElementById('cat-tbody');
   var todos = catConjunto().itens, nada = !e.itens.length;
@@ -18990,11 +19151,8 @@ function catRender(anexar) {
   var mobile = window.innerWidth <= 768;
   var pag;
   pag = mobile ? _catLoteArvore(todos, e.qtdMobile) : todos;
-  if (anexar && mobile && e._renderQtd > 0 && pag.length > e._renderQtd) {
-    _catAnexarLinhas(tbody, pag, e._renderQtd, colunas);
-    e._renderQtd = pag.length;
-    catContornos();
-    catExpandirUI();
+  if (anexar && e._renderQtd) {
+    if (pag.length > e._renderQtd) { _catAnexarLinhas(tbody, pag, e._renderQtd); e._renderQtd = pag.length; _catDepoisDeDesenhar(); }
     return;
   }
   Array.prototype.forEach.call(document.querySelectorAll('#cat-tabela [data-achave]'), function(th) {
@@ -19045,19 +19203,22 @@ function catRender(anexar) {
     return;
   }
   tbody.innerHTML = '';
-  _catAnexarLinhas(tbody, pag, 0, colunas);
+  _catAnexarLinhas(tbody, pag, 0);
   e._renderQtd = pag.length;
+  _catDepoisDeDesenhar();
+}
+function _catDepoisDeDesenhar() {
+  _catAplicarAbertos();   // as linhas nascem fechadas; aqui cada uma toma o estado de catAbertos
   catContornos();
   catExpandirUI();
 }
 
-function _catAnexarLinhas(tbody, pag, inicio, colunas) {
-  var pilha = [];   // pilha[n] = o ancestral de nível n está aberto e visível (lote corta sempre antes de nível 0)
+// Monta as linhas de pag a partir de inicio e as acrescenta ao fim do tbody
+function _catAnexarLinhas(tbody, pag, inicio) {
   for (var k = inicio; k < pag.length; k++) {
     var i = pag[k];
     var nivel = i.nivel || 0, temFilhos = !!pag[k + 1] && pag[k + 1].nivel > nivel;
     var comSubtabela = nivel > 0;   // o filho expande a subtabela
-    var visivel = nivel === 0 || !!pilha[nivel - 1];
     // o indicador (pai) tem as ações da definição; o uso (filho) só leva ao plano onde se edita
     var itensAcoes = i.doPai ? [
       { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlano + "')", principal: true }
@@ -19097,15 +19258,13 @@ function _catAnexarLinhas(tbody, pag, inicio, colunas) {
     tr.classList.add('ds-linha-lista', 'ds-linha-clicavel');
     tr.dataset.id = i.id; tr.tabIndex = 0;
     tr.dataset.level = String(nivel); tr.dataset.pai = i.doPai ? i.doPai.id : '';
-    if (nivel > 0) { tr.classList.add('ds-linha-filha'); if (visivel) tr.classList.add('is-aberta'); }
+    if (nivel > 0) tr.classList.add('ds-linha-filha');   // à vista ou não: _catAplicarAbertos
     if (i.alerta) tr.classList.add('ds-linha--' + i.alerta.tom);
-    var aberto = !!catAbertos[i.id];
-    if (_catFiltrando() && !comSubtabela) aberto = true;   // filtrando, a árvore abre os usos da definição que passou
-    if (temFilhos) tr.setAttribute('aria-expanded', String(aberto));   // só quem tem filhos expande
-    if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', String(aberto)); }   // celular: abre na gaveta, sem expandir na lista
-    pilha[nivel] = visivel && temFilhos && aberto;
+    // Quem expande nasce fechado; aberto ou não, quem decide é _catAplicarAbertos
+    if (temFilhos) tr.setAttribute('aria-expanded', 'false');   // só quem tem filhos expande
+    if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', 'false'); }   // celular: abre na gaveta, sem expandir na lista
     { tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "catCliqueLinha(event, '" + i.id + "')"); }
-    var seta = '<button type="button" class="ds-item-seta' + (aberto ? ' is-aberto' : '') + '" data-on-click="pages_catalogo_indicadores.26" data-aclick0="' + i.id + '" aria-label="Expandir"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>';
+    var seta = '<button type="button" class="ds-item-seta" data-on-click="pages_catalogo_indicadores.26" data-aclick0="' + i.id + '" aria-label="Expandir"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>';
     var celSeta = '<td class="ds-tabela__expandir"></td>';
     { if (temFilhos) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>'; }
     if (comSubtabela && window.innerWidth > 768) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';
@@ -19128,13 +19287,6 @@ function _catAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
       + '</td>';
     tbody.appendChild(tr);
-    if (comSubtabela && aberto && visivel && window.innerWidth > 768) {   // celular: o toque abre a gaveta, a área não se desenha na lista
-      var detSub = document.createElement('tr');
-      detSub.className = 'ds-linha-detalhe ds-linha-detalhe--subtabela';
-      detSub.dataset.recuo = String(nivel);
-      detSub.innerHTML = '<td colspan="' + colunas + '">' + _catSubtabelaHTML(i) + '</td>';
-      tbody.appendChild(detSub);
-    }
     // 3ª linha do celular: badges em ordem de importância (alerta, situação, qtd uso, compartilhado, criado por, responsável)
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + CAT_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
@@ -19149,22 +19301,41 @@ function _catAnexarLinhas(tbody, pag, inicio, colunas) {
   }
 }
 
-// ---- Cascata ao expandir (design system: uiCascata): redesenha e anima só as linhas que não estavam à vista (filhos, área de detalhe) ----
-function _catChavesVisiveis() {
-  var chaves = {};
-  Array.prototype.forEach.call(document.querySelectorAll('#cat-tbody tr'), function(tr) {
-    if (tr.classList.contains('ds-linha-detalhe')) { var p = tr.previousElementSibling; if (p) chaves['d' + p.dataset.id] = true; return; }
-    if (tr.dataset.id && _uiLinhaVisivel(tr)) chaves[tr.dataset.id] = true;
+// ---- Expandir/recolher: muda só as linhas que já estão no tbody (seta, usos à vista, subtabela), nunca o redesenha ----
+// Redesenhar o tbody para abrir um item apagaria as linhas à vista e, no celular, jogaria a rolagem para o início.
+// Põe cada linha no estado de catAbertos e devolve as que acabaram de aparecer (para a cascata).
+function _catAplicarAbertos() {
+  var colunas = document.querySelectorAll('#cat-tabela thead th').length, novas = [];
+  var pilha = [];   // pilha[n] = o item de nível n está aberto e à vista
+  Array.prototype.forEach.call(document.querySelectorAll('#cat-tbody tr.ds-linha-lista'), function(tr) {
+    var nivel = Number(tr.dataset.level), aberto = !!catAbertos[tr.dataset.id];
+    var visivel = nivel === 0 || !!pilha[nivel - 1];
+    if (_catFiltrando() && !tr.dataset.sub) aberto = true;   // filtrando, a árvore abre os usos da definição que passou
+    pilha[nivel] = visivel && aberto;
+    if (nivel > 0) { if (visivel && !tr.classList.contains('is-aberta')) novas.push(tr); tr.classList.toggle('is-aberta', visivel); }
+    if (!tr.hasAttribute('aria-expanded')) return;
+    tr.setAttribute('aria-expanded', String(aberto));
+    tr.querySelector('.ds-item-seta').classList.toggle('is-aberto', aberto);
+    // subtabela do uso (só na web: no celular o uso não expande, a grade abre na gaveta)
+    var det = tr.nextElementSibling && tr.nextElementSibling.classList.contains('ds-linha-detalhe') ? tr.nextElementSibling : null;
+    var querDetalhe = aberto && visivel && !!tr.dataset.sub;
+    if (querDetalhe && !det) {
+      det = document.createElement('tr');
+      det.className = 'ds-linha-detalhe ds-linha-detalhe--subtabela';
+      det.dataset.recuo = tr.dataset.level;
+      det.innerHTML = '<td colspan="' + colunas + '">' + _catSubtabelaHTML(estadoCatalogoIndicadores.itens.filter(function(x) { return String(x.id) === tr.dataset.id; })[0]) + '</td>';
+      tr.after(det); novas.push(det);
+    }
+    if (!querDetalhe && det) det.remove();
   });
-  return chaves;
+  return novas;
 }
-function catRenderAnimado() {
-  var antes = _catChavesVisiveis();
-  catRender();
-  uiCascata(Array.prototype.filter.call(document.querySelectorAll('#cat-tbody tr'), function(tr) {
-    if (tr.classList.contains('ds-linha-detalhe')) { var p = tr.previousElementSibling; return !!p && !antes['d' + p.dataset.id]; }
-    return tr.dataset.id && _uiLinhaVisivel(tr) && !antes[tr.dataset.id];
-  }));
+// Depois de mudar catAbertos: aplica nas linhas e anima só as que apareceram (design system: uiCascata)
+function catAplicarExpansao() {
+  var novas = _catAplicarAbertos();
+  catContornos();
+  catExpandirUI();
+  uiCascata(novas);
 }
 
 // ---- Expandir/recolher tudo (vai junto com itens expansíveis): abre todos os itens expansíveis da página; se já estão todos abertos, recolhe ----
@@ -19179,7 +19350,7 @@ function catExpandirUI() {
 function catExpandirTodos() {
   var abrir = !_catTudoAberto();
   _catLinhasExpansiveis().forEach(function(tr) { catAbertos[tr.dataset.id] = abrir; });
-  catRenderAnimado();
+  catAplicarExpansao();
 }
 
 // Contorno do item aberto. Árvore: uiArvoreAtualizar (contorno do bloco e recuo por nível). Área (celular): o item aberto e a área de detalhe viram um bloco com contorno colorido
@@ -19193,7 +19364,7 @@ function catCliqueLinha(ev, id) {
   // Linha expansível (em qualquer largura): o toque expande/recolhe; só a linha comum abre o item
   var tr = ev.currentTarget.closest ? ev.currentTarget : null;
   if (tr && window.innerWidth <= 768 && tr.dataset.sub) { catGaveta(id); return; }   // celular: o filho não expande, o toque abre a gaveta
-  if (tr && tr.hasAttribute('aria-expanded')) { catAbertos[id] = !catAbertos[id]; catRenderAnimado(); return; }
+  if (tr && tr.hasAttribute('aria-expanded')) { catAbertos[id] = !catAbertos[id]; catAplicarExpansao(); return; }
   // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
 }
 
@@ -19312,7 +19483,7 @@ function catDescontinuar(id, valor) {
 uiRegistrarAcoes('pages_catalogo_indicadores', {
   '28': function () { uiFerramentasAlternar(this); },
   '33': function () { catExpandirTodos(); },
-  '26': function () { var id = this.dataset.aclick0; catAbertos[id] = !catAbertos[id]; catRenderAnimado(); },
+  '26': function () { var id = this.dataset.aclick0; catAbertos[id] = !catAbertos[id]; catAplicarExpansao(); },
   '27': function () { catAcaoAlerta(this.closest('tr').dataset.id); },
   '40': function () { catMenuFiltro(this, 'frequencia', CAT_FREQUENCIAS, 'Frequência'); },
   '41': function () { catFiltrar('frequencia', ''); },
