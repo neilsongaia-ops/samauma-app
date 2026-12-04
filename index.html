@@ -18997,7 +18997,7 @@ var catUsos = {};     // usos (linhas filhas) por definição: { carregando } | 
 var catAbrindoTudo = false;   // "Expandir tudo" em curso: os usos que chegarem depois entram abertos, como os já à vista
 var CAT_TIPOS = ['Comum', 'Consolidado'];
 var CAT_FREQUENCIAS = ['Anual', 'Semestral', 'Quadrimestral', 'Trimestral', 'Bimestral', 'Mensal', 'Personalizada'];
-var CAT_STATUS = ['Ativo', 'Descontinuado', 'Cumprida', 'Pendente', 'Aguardando', 'Caducada'];
+var CAT_STATUS = ['Ativo', 'Descontinuado'];
 var CAT_ATRIBUICAO = 'Atribuídos a mim';
 var CAT_ALERTA = 'Com alerta';
 var CAT_ABAS = [
@@ -19014,22 +19014,25 @@ function _catAbas() {
 // o indicador está na aba? "Todos" não traz a lixeira
 function _catNaAbaChave(i, aba) { return aba === 'todos' ? i.classe !== 'lixeira' : i.classe === aba; }
 
-// os responsáveis do consolidado que o usuário enxerga: todos, se gerencia a unidade dona; senão, só as próprias obrigações
-function _catAlvos(i) { return i.tipo !== 'CONSOLIDADO' ? [] : ((i.podeGerir ? i.obrigadas : i.meusAlvos) || []); }
-// Situação do indicador: lixeira não tem; descontinuado vale por si; o comum está Ativo; o consolidado vale a situação geral das obrigações
+// Situação do indicador (spec §20.2): só a vida da definição. A versão vai na coluna Versão; a obrigação do consolidado, no selo de cobertura e no alerta; o uso mostra a situação do plano.
 function _catSituacao(i) {
-  if (i.lixeira) return '';
-  if (i.descontinuada) return 'Descontinuado';
-  if (i.tipo !== 'CONSOLIDADO') return 'Ativo';
-  var alvos = _catAlvos(i);
-  if (!alvos.length && !i.podeGerir) return 'Ativo';
-  if (alvos.some(function(a) { return a.situacao === 'PENDENTE'; })) return 'Pendente';
-  if (alvos.length && alvos.every(function(a) { return a.situacao === 'CUMPRIDA'; })) return 'Cumprida';
-  if (alvos.some(function(a) { return a.situacao === 'CADUCADA'; })) return 'Caducada';
-  return alvos.length ? 'Aguardando' : 'Ativo';
+  if (i.lixeira) return 'Na lixeira';
+  return i.descontinuada ? 'Descontinuado' : 'Ativo';
 }
 // a bolinha reaproveita as cores da situação do plano
-var CAT_SIT_TOM = { Ativo: 'execucao', Descontinuado: 'finalizado', Cumprida: 'execucao', Pendente: 'elaboracao', Aguardando: 'analise', Caducada: 'cancelado' };
+var CAT_SIT_TOM = { Ativo: 'execucao', Descontinuado: 'finalizado', 'Na lixeira': 'cancelado' };
+// Cobertura do consolidado ("N de M", só para quem gerencia): responsáveis diretos que já têm o indicador em plano aprovado e ligado, das raízes do topo no exercício
+// escolhido (em "Todos", a do exercício mais recente). Sem obrigação começada, não há selo (a espera não é falta).
+function _catCobertura(i, exercicio) {
+  var raizes = i.cobertura || [];
+  if (!exercicio) {
+    var ultimo = raizes.reduce(function(m, r) { return Math.max(m, Number(r.exercicios[r.exercicios.length - 1] || 0)); }, 0);
+    exercicio = String(ultimo);
+  }
+  raizes = raizes.filter(function(r) { return r.exercicios.indexOf(exercicio) >= 0 && r.iniciada; });
+  if (!raizes.length) return null;
+  return raizes.reduce(function(c, r) { return { cumpridas: c.cumpridas + r.cumpridas, total: c.total + r.total }; }, { cumpridas: 0, total: 0 });
+}
 // Alerta do indicador: pendência que pede uma ação do usuário (a Situação diz o estado; o alerta diz o que fazer). Só o consolidado tem.
 function _catAlerta(i) {
   if (i.tipo !== 'CONSOLIDADO') return null;
@@ -19078,15 +19081,14 @@ function _catItens() {
     var doAno = (e.exercicio && i.versaoPorExercicio && i.versaoPorExercicio[e.exercicio]) || { numero: i.numeroVersao, frequencia: i.frequencia };
     var avisos = {};
     if (dias !== null) avisos.nome = { tom: 'danger', texto: dias === 0 ? 'Apaga hoje' : 'Apaga em ' + dias + (dias === 1 ? ' dia' : ' dias') };
-    else if (i.descontinuada) avisos.nome = { tom: 'danger', texto: 'Descontinuado' };
-    else if (!i.usosEmPlano) avisos.nome = { tom: 'warning', texto: 'Sem uso em plano' };
+    else if (!i.usosEmPlano && !i.descontinuada) avisos.nome = { tom: 'warning', texto: 'Sem uso em plano' };
     // a lista traz o resumo dos usos; as linhas deles só existem depois de carregadas (catUsos)
     var usos = (catUsos[i.idDefinicao] && catUsos[i.idDefinicao].dados) || [];
     var qtdVisiveis = e.exercicio ? (i.usosVisiveisPorExercicio[e.exercicio] || 0) : i.qtdUsosVisiveis;
     var defasados = passado ? 0 : i.usosDefasados;
     if (defasados > 0) avisos.prazo = { tom: 'info', texto: defasados + (defasados === 1 ? ' uso em versão anterior' : ' usos em versão anterior') };
     var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: doAno.frequencia, qtdUso: qtdVisiveis, temUsos: qtdVisiveis > 0, nomesPlanos: i.nomesPlanos || [], usosAMigrar: passado ? 0 : i.usosAMigrar, criador: i.criadoPor || '—',
-      status: _catSituacao(i), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(doAno.numero || ''), prazoTxt: doAno.numero ? 'v' + doAno.numero : '—',
+      status: _catSituacao(i), cobertura: _catCobertura(i, e.exercicio), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(doAno.numero || ''), prazoTxt: doAno.numero ? 'v' + doAno.numero : '—',
       avisos: avisos, alerta: lx || passado ? null : _catAlerta(i), usosPorExercicio: i.usosPorExercicio || {}, classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
       idPlanoEdicao: i.idPlanoRaiz || '', idUsoDono: i.idUsoDono || '', temUso: !!i.temUso };
     var presentes = {};
@@ -19094,7 +19096,8 @@ function _catItens() {
     var filhos = usos.map(function(u) {
       var defasada = !passado && u.statusPlano !== 'Finalizado' && !!(u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao));
       var avisosUso = {}, alertaUso = null;
-      if (defasada) {
+      if (u.versaoDescontinuada && !passado && u.statusPlano !== 'Finalizado') avisosUso.prazo = { tom: 'warning', texto: 'Versão descontinuada' };
+      else if (defasada) {
         if (pai.cons) {
           if (u.podeGerir) {
             alertaUso = { tom: 'warning', texto: 'Versão v' + u.numeroVersao + ' (vigente é v' + i.numeroVersao + ')', acao: 'Migrar', icone: 'speed',
@@ -19421,10 +19424,10 @@ function _catAnexarLinhas(tbody, pag, inicio) {
       { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlano + "')", principal: true }
     ] : [
       { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "catDetalhes('" + i.id + "')", principal: true },
-      { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlanoEdicao + "')", principal: true, oculto: !i.idPlanoEdicao || i.lixeira },
+      { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlanoEdicao + "')", principal: true, oculto: !i.idPlanoEdicao || i.lixeira || i.descontinuada },
       { icone: i.compartilhado ? 'public_off' : 'share', rotulo: i.compartilhado ? 'Parar de compartilhar' : 'Compartilhar', onclick: "catCompartilhar('" + i.id + "', " + !i.compartilhado + ")", oculto: !i.podeGerir || i.descontinuada || i.lixeira || (!i.cons && !i.idUsoDono) },
       { icone: i.descontinuada ? 'play_circle' : 'block', rotulo: i.descontinuada ? 'Reativar' : 'Descontinuar', onclick: "catDescontinuar('" + i.id + "', " + !i.descontinuada + ")", oculto: !i.podeGerir || i.lixeira || (!i.cons && !i.idUsoDono) },
-      { icone: 'delete', rotulo: 'Excluir', onclick: "catExcluir('" + i.id + "')", perigo: true, oculto: !i.cons || !i.podeGerir || i.lixeira || i.temUso },
+      { icone: 'delete', rotulo: 'Excluir', onclick: "catExcluir('" + i.id + "')", perigo: true, oculto: !i.podeGerir || i.lixeira || i.temUso },
       { icone: 'restore', rotulo: 'Restaurar', onclick: "catRestaurar('" + i.id + "')", oculto: !i.lixeira },
       { icone: 'delete_forever', rotulo: 'Excluir definitivamente', onclick: "catExcluirDefinitivo('" + i.id + "')", perigo: true, oculto: !i.lixeira }
     ];
@@ -19439,6 +19442,10 @@ function _catAnexarLinhas(tbody, pag, inicio) {
     var traco = '<span class="ds-texto-leve">—</span>';
     var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, []) : traco;
     var stBadge = i.status ? uiBadgeHTML(i.status, CAT_SIT_TOM[i.status] || uiStatusPlanoTom(i.status)) : traco;   // o indicador tem a situação da tela; o uso, a do plano
+    if (i.doPai && i.status) stBadge = '<span data-title="Situação do plano">' + stBadge + '</span>';
+    // selo de cobertura do consolidado, ao lado da situação e separado dela (outra dimensão): completo em verde; faltando, em amarelo; exercício passado, neutro
+    if (i.cobertura) stBadge += ' <span data-title="Responsáveis com o indicador em plano aprovado">' + uiBadgeHTML(i.cobertura.cumpridas + ' de ' + i.cobertura.total,
+      estadoCatalogoIndicadores.exercicio && Number(estadoCatalogoIndicadores.exercicio) < new Date().getFullYear() ? 'neutral' : (i.cobertura.cumpridas >= i.cobertura.total ? 'success' : 'warning')) + '</span>';
     var tipoHtml = i.tipo ? '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>' : '';
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
     // Última coluna: versão (desktop) + ações da linha sobrepostas no hover
@@ -19704,6 +19711,7 @@ function catLimparFiltros() {
 // A lista não carrega a medida: os detalhes chegam ao abrir, por apiGetDetalhesIndicador (guardados até a próxima carga da lista).
 var catPainelId = null;
 var catDetalhesDados = {};   // por definição: { carregando } | { dados } | { erro }
+var CAT_OBRIGACAO_ROTULO = { CUMPRIDA: 'Cumprida', PENDENTE: 'Pendente', AGUARDANDO: 'Aguardando', CADUCADA: 'Caducada' };
 var CAT_REGRA_ROTULO = { ULTIMO: 'Último valor do período', SOMA: 'Soma do período', MEDIA: 'Média do período' };
 function catDetalhes(id) {
   catPainelId = String(id);
@@ -19745,6 +19753,11 @@ function _catDetalhesHTML(d) {
     + secao('Medida', texto('Fórmula', v.formula) + linha('Unidade', v.unidade) + linha('Interpretação', v.interpretacao) + linha('Frequência', freq)
       + linha('Agregação', CAT_REGRA_ROTULO[v.regraAgregacao] || v.regraAgregacao) + texto('Fonte dos dados', v.fonteDados))
     + secao('Variáveis', (v.variaveis || []).map(function(x) { return linha(x.nome, x.rotulo || x.nome); }).join(''))
+    // responsáveis do consolidado (só para quem gerencia): cada um com a situação da obrigação e, pendente, o motivo
+    + secao('Responsáveis', (d.obrigadas || []).map(function(o) {
+      var nome = o.tipo === 'USER' ? nomeRespExibicao(o.nome, 'USER') + (o.unidadeVinculo ? ' (' + o.unidadeVinculo + ')' : '') : (o.sigla || o.nome);
+      return linha(nome, (CAT_OBRIGACAO_ROTULO[o.situacao] || o.situacao) + (o.motivo ? ' · ' + o.motivo : ''));
+    }).join(''))
     + secao('Versões', (d.versoes || []).map(function(x) { return linha('v' + x.numero, (x.descontinuada ? 'Descontinuada · ' : '') + 'criada em ' + _catDataBR(x.criadaEm)); }).join(''))
     + secao('Registro', linha('Criado por', d.criadoPor) + linha('Criado em', _catDataBR(d.criadoEm)) + linha('Atualizado em', _catDataBR(d.atualizadoEm)));
 }
@@ -19788,7 +19801,7 @@ function catListaMenu() {
 }
 
 function _catAchar(id) { return estadoCatalogoIndicadores.brutos.find(function(i) { return i.idDefinicao === String(id); }); }
-// ---- Ações da linha: o consolidado usa as rotas próprias; o comum, as da definição, pelo uso que o dono tem ----
+// ---- Ações da linha: lixeira pelas rotas da definição (comum e consolidado); compartilhar e descontinuar, o consolidado pelas rotas próprias e o comum pelas do uso que o dono tem ----
 function _catChamar(rota, dados, titulo, texto) {
   mostrarLoader();
   var exec = google.script.run
@@ -19799,20 +19812,20 @@ function _catChamar(rota, dados, titulo, texto) {
 function catAbrirPlano(idPlano) { carregarDetalhesPlano(idPlano, undefined, 'metas'); }
 function catExcluir(id) {
   var i = _catAchar(id); if (!i) return;
-  showConfirm('Excluir indicador?', 'O indicador consolidado <strong>' + escapeHtml(i.nome) + '</strong> vai para a lixeira e some das outras unidades. Dá para restaurar por ' + i.retencaoDias + ' dias.', function() {
-    _catChamar('apiExcluirConsolidado', { idDefinicao: id });
+  showConfirm('Excluir indicador?', 'O indicador <strong>' + escapeHtml(i.nome) + '</strong> vai para a lixeira e some das outras unidades. Dá para restaurar por ' + i.retencaoDias + ' dias.', function() {
+    _catChamar('apiExcluirDefinicaoIndicador', { idDefinicao: id });
   });
 }
 function catRestaurar(id) {
   var i = _catAchar(id); if (!i) return;
   showConfirm('Restaurar indicador?', 'Restaurar <strong>' + escapeHtml(i.nome) + '</strong>? Ele volta sem compartilhamento; ligue de novo se quiser.', function() {
-    _catChamar('apiRestaurarConsolidado', { idDefinicao: id });
+    _catChamar('apiRestaurarDefinicaoIndicador', { idDefinicao: id });
   });
 }
 function catExcluirDefinitivo(id) {
   var i = _catAchar(id); if (!i) return;
-  showConfirm('Excluir definitivamente?', 'O indicador <strong>' + escapeHtml(i.nome) + '</strong> e suas versões, variáveis e responsáveis <strong>serão apagados e não podem ser recuperados</strong>.', function() {
-    _catChamar('apiExcluirConsolidadoDefinitivo', { idDefinicao: id });
+  showConfirm('Excluir definitivamente?', 'O indicador <strong>' + escapeHtml(i.nome) + '</strong> e suas versões <strong>serão apagados e não podem ser recuperados</strong>.', function() {
+    _catChamar('apiExcluirDefinicaoIndicadorDefinitivo', { idDefinicao: id });
   });
 }
 function catCompartilhar(id, valor) {
