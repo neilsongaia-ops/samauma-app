@@ -3,19 +3,11 @@
 <head>
 <!-- Sem include('styles_design_system') aqui: este
      app é injetado no MESMO documento do host (index.html), que já carrega
-     os dois — reincluir duplicaria toda a folha de estilo do design system
-     no <head>. Só o CSS específico de Elementos abaixo precisa ser injetado.
-
-     CSS exclusivo de Elementos (organograma .org-*, Gantt .gantt-*/
-     #gantt-chart-container, tabela 5W2H .w5-*, wizard do modal .wiz-*/
-     .elwiz-*) foi copiado para cá a partir de pages_plano_detalhe.html e
-     components_modal_elemento.html. As regras COMPARTILHADAS com outras abas
-     (Riscos/Desempenho/Metas/Vínculos — seletor `:is(#det-aba-elementos, ...)`,
-     `.el-tabela`, `.el-filtros`, etc.) continuam só no host: não foram
-     duplicadas aqui de propósito. Por segurança/tempo, as regras exclusivas
-     também NÃO foram removidas do <style> de pages_plano_detalhe.html nesta
-     migração — ficaram duplicadas lá (inofensivo, apenas CSS não utilizado)
-     até uma limpeza futura. -->
+     o design system — reincluir duplicaria toda a folha de estilo no <head>.
+     Só o CSS de Elementos abaixo é injetado (organograma .org-*, Gantt
+     .gantt-*, tabela 5W2H .w5-*); as regras compartilhadas com outras abas
+     (seletor `:is(#det-aba-elementos, ...)`, `.el-tabela`…) ficam no host,
+     em pages_plano_detalhe_css. -->
 <style>
 /* CSS do Autocomplete */
 .autocomplete-list {
@@ -438,14 +430,7 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
   gap: 2px;
   width: 100%;
   justify-content: center;
-  height: 24px;
-}
-.gantt-zoom .el-th-btn {
-  width: 24px;
-  height: 24px;
-}
-.gantt-zoom .el-th-btn .material-symbols-outlined {
-  font-size: 18px;
+  height: 28px;
 }
 .gantt-zoom-pct {
   min-width: 32px;
@@ -754,7 +739,6 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
 
 /* Na visualização 5W2H, os elementos ficam alinhados sem indentação */
-.w5-tabela tbody tr .el-elem-content { padding-left: 0 !important; }
 </style>
 </head>
 <body>
@@ -770,6 +754,18 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
      vai para document.body) e o conteúdo das 4 visualizações (árvore,
      organograma, 5W2H, Gantt), que o host roteia para #elementos-conteudo via
      _appCarregarHtml('elementos', callback, 'elementos-conteudo'). -->
+
+<!-- Revisão item a item: motivo da decisão, parecer e Atividade. No celular é a gaveta (uiSheetAbrir), nunca este modal -->
+<div class="modal-overlay hidden" id="el-rev-modal" data-app-portal>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="el-rev-titulo">
+    <div class="modal-header">
+      <h2 id="el-rev-titulo"></h2>
+      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo()" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </div>
+    <div class="modal-body" id="el-rev-corpo"></div>
+    <div class="modal-footer" id="el-rev-rodape"></div>
+  </div>
+</div>
 
 <!-- MODAL: impacto da exclusão de elemento (docs/regras_negocio_planos.md §11.1). Tudo vai para a lixeira do plano. -->
 <div id="modal-el-impacto" class="modal-overlay hidden" data-app-portal data-fechar="elImpFechar" data-on-click="el.1">
@@ -1115,6 +1111,16 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
             </button>
           </div>
 
+          <!-- Decisão da revisão item a item: só existe com a revisão aberta (elRevFiltroAtualizar tira e repõe a pílula) -->
+          <div class="ds-filtro" data-filtro="decisao" id="el-filtro-decisao">
+            <button type="button" class="ds-filtro__btn" id="el-filtro-btn-decisao" data-on-click="ui.chamar" data-chamada-click="elRevMenuDecisao(this)" aria-haspopup="menu" aria-expanded="false">
+              <span id="el-filtro-label-decisao">Decisão</span><span class="material-symbols-outlined">expand_more</span>
+            </button>
+            <button type="button" class="ds-filtro__x hidden" id="el-filtro-x-decisao" data-on-click="ui.chamar" data-chamada-click="elRevFiltrar('')" data-title="Remover filtro de decisão" aria-label="Remover filtro de decisão">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+
           <button type="button" class="ds-link hidden" id="btn-limpar-filtros-el" data-on-click="el.29">Limpar filtros</button>
         </div>
 
@@ -1143,26 +1149,26 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
         <div class="ds-filtros__acoes">
           <!-- Modos de visualização -->
-        <div class="det-modos" role="group" aria-label="Modo de visualização">
-          <button type="button" class="det-modo ativo" id="btn-modo-arvore" data-on-click="el.30"
+        <div class="ds-modos" role="group" aria-label="Modo de visualização">
+          <button type="button" class="ds-modo" id="btn-modo-arvore" data-on-click="el.30"
                   data-title="Lista" aria-label="Lista" aria-pressed="true">
             <span class="material-symbols-outlined">view_list</span></button>
-          <button type="button" class="det-modo" id="btn-modo-organograma" data-on-click="el.31"
+          <button type="button" class="ds-modo" id="btn-modo-organograma" data-on-click="el.31"
                   data-title="Organograma" aria-label="Organograma" aria-pressed="false">
             <span class="material-symbols-outlined">account_tree</span></button>
-          <button type="button" class="det-modo" id="btn-modo-tabela" data-on-click="el.32"
+          <button type="button" class="ds-modo" id="btn-modo-tabela" data-on-click="el.32"
                   data-title="5W2H" aria-label="5W2H" aria-pressed="false">
             <span class="material-symbols-outlined">table_chart</span></button>
-          <button type="button" class="det-modo" id="btn-modo-gantt" data-on-click="el.33"
+          <button type="button" class="ds-modo" id="btn-modo-gantt" data-on-click="el.33"
                   data-title="Gantt" aria-label="Gantt" aria-pressed="false">
             <span class="material-symbols-outlined">date_range</span></button>
         </div>
 
         <!-- Botão dividido: "Novo elemento" (hierarquia secundária) + menu -->
-        <div class="det-split">
-          <button type="button" class="ds-btn ds-btn--glass-secondary det-split-main hidden" id="btn-novo-item"
+        <div class="ds-split">
+          <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal hidden" id="btn-novo-item"
                   data-on-click="el.34"><span class="material-symbols-outlined">add</span> Novo elemento</button>
-          <button type="button" class="ds-btn ds-btn--glass-secondary det-split-seta acoes-mais" data-on-click="el.35"
+          <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__seta acoes-mais" data-on-click="el.35"
                   data-title="Mais opções" aria-label="Mais opções de elementos" aria-haspopup="menu" aria-expanded="false">
             <span class="material-symbols-outlined">expand_more</span></button>
         </div>
@@ -1206,10 +1212,6 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
         </div>
         <!-- Botão carregar mais (injetado via JS) -->
         <div id="el-carregar-mais-wrap"></div>
-        <!-- Container legado para drag-and-drop (oculto por padrão) -->
-        <div id="tree-root" class="hidden">
-          <!-- Usado apenas no modo reorganizar -->
-        </div>
       </div>
 
       <!-- MODO: ORGANOGRAMA -->
@@ -1217,7 +1219,7 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
         <div id="org-root" class="org-root">
           <div class="org-toolbar">
             <!-- Botão fechar tela cheia (lado esquerdo, antes do elemento que identifica o plano selecionado) -->
-            <button type="button" class="el-th-btn org-fs-only" id="org-btn-close-fs"
+            <button type="button" class="ds-icon-action ds-icon-action--compacto org-fs-only" id="org-btn-close-fs"
                     data-on-click="el.46" data-title="Fechar tela cheia (Esc)" aria-label="Fechar tela cheia">
               <span class="material-symbols-outlined">close</span></button>
 
@@ -1235,10 +1237,10 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
             <!-- Construtor do diagrama: hierarquia (modo explícito) e layout automático -->
             <div class="el-th-acoes hidden" id="org-edit-grupo">
-              <button type="button" class="el-th-btn" id="org-btn-hier" style="display:none" data-on-click="el.47"
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" id="org-btn-hier" style="display:none" data-on-click="el.47"
                       data-title="Reorganizar hierarquia (arraste sobre outro elemento)" aria-label="Reorganizar hierarquia" aria-pressed="false">
                 <span class="material-symbols-outlined">move_down</span></button>
-              <button type="button" class="el-th-btn" id="org-btn-reset" style="display:none" data-on-click="el.48"
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" id="org-btn-reset" style="display:none" data-on-click="el.48"
                       data-title="Restaurar layout automático" aria-label="Restaurar layout automático">
                 <span class="material-symbols-outlined">restart_alt</span></button>
             </div>
@@ -1246,7 +1248,7 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
             <!-- Relacionamentos: só aparece se o plano tiver algum -->
             <div class="el-th-acoes hidden" id="org-rel-grupo">
-              <button type="button" class="el-th-btn ativo" id="org-btn-rel" data-on-click="el.49"
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" id="org-btn-rel" data-on-click="el.49"
                       data-title="Ocultar relacionamentos" aria-label="Mostrar relacionamentos" aria-pressed="true">
                 <span class="material-symbols-outlined">hub</span></button>
             </div>
@@ -1254,10 +1256,10 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
             <!-- Orientação e expansão: um ícone cada; o ícone mostra o formato/estado atual e o clique alterna -->
             <div class="el-th-acoes">
-              <button type="button" class="el-th-btn" id="org-btn-ori" data-on-click="el.50"
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" id="org-btn-ori" data-on-click="el.50"
                       data-title="De cima para baixo" aria-label="Alternar orientação do organograma">
                 <span class="material-symbols-outlined">lan</span></button>
-              <button type="button" class="el-th-btn" id="org-btn-exp" data-on-click="el.52"
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" id="org-btn-exp" data-on-click="el.52"
                       data-title="Recolher até o 2º nível" aria-label="Expandir ou recolher tudo">
                 <span class="material-symbols-outlined">unfold_less</span></button>
             </div>
@@ -1266,14 +1268,14 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
             <!-- Zoom + Ajustar à tela + Tela cheia -->
             <div class="el-th-acoes" data-title="Zoom · Ctrl + roda do mouse">
-              <button type="button" class="el-th-btn" data-on-click="el.54" aria-label="Diminuir zoom">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.54" aria-label="Diminuir zoom">
                 <span class="material-symbols-outlined">zoom_out</span></button>
               <span class="org-zoom-pct" id="org-zoom-pct">80%</span>
-              <button type="button" class="el-th-btn" data-on-click="el.55" aria-label="Aumentar zoom">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.55" aria-label="Aumentar zoom">
                 <span class="material-symbols-outlined">zoom_in</span></button>
-              <button type="button" class="el-th-btn" data-on-click="el.56" data-title="Ajustar à tela" aria-label="Ajustar à tela">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.56" data-title="Ajustar à tela" aria-label="Ajustar à tela">
                 <span class="material-symbols-outlined">fit_screen</span></button>
-              <button type="button" class="el-th-btn" id="org-btn-fullscreen" data-on-click="el.57" data-title="Tela cheia" aria-label="Alternar tela cheia">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" id="org-btn-fullscreen" data-on-click="el.57" data-title="Tela cheia" aria-label="Alternar tela cheia" aria-pressed="false">
                 <span class="material-symbols-outlined" id="org-ico-fullscreen">fullscreen</span></button>
             </div>
 
@@ -1281,11 +1283,11 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
             <!-- Ações: Atualizar, Imprimir, Exportar -->
             <div class="el-th-acoes">
-              <button type="button" class="el-th-btn" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar">
                 <span class="material-symbols-outlined">refresh</span></button>
-              <button type="button" class="el-th-btn" data-on-click="el.41" data-title="Imprimir" aria-label="Imprimir">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.41" data-title="Imprimir" aria-label="Imprimir">
                 <span class="material-symbols-outlined">print</span></button>
-              <button type="button" class="el-th-btn" data-on-click="el.42" data-title="Exportar" aria-label="Exportar">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.42" data-title="Exportar" aria-label="Exportar">
                 <span class="material-symbols-outlined">download</span></button>
             </div>
           </div>
@@ -1464,7 +1466,7 @@ document.addEventListener('click', function(e) {
 // Acordeão da Etapa 4 (Detalhes)
 var EL_CHIPS_VINCULO_MAX = 3;
 var EL_REL_TIP_MAX = 12, _elRelMapa = { src: null, len: -1, map: null };
-let _filtrosElementos = { texto: '', tipo: '', resp: '' };
+let _filtrosElementos = { texto: '', tipo: '', resp: '', decisao: '' };   // decisao: filtro da revisão item a item (app_elementos_revisao)
 // Ações da aba no botão flutuante do celular (host: DET_ACOES_ABA da casca pages_plano_detalhe.html)
 if (typeof DET_ACOES_ABA !== 'undefined') DET_ACOES_ABA.elementos = function() {
   return [
@@ -1811,7 +1813,6 @@ function _confirmarReordenacaoTabela() {
       const btn = document.getElementById('btn-reorganizar');
       if (btn) {
         btn.disabled = false;
-        btn.classList.remove('elem-tb-btn-active');
         btn.dataset.title = 'Reorganizar';
         btn.querySelector('.material-symbols-outlined').textContent = 'low_priority';
       }
@@ -1942,12 +1943,10 @@ function atualizarConteudoPlano() {
   if (!_elCtx) return;
   var tbody = document.getElementById('el-tbody');
   if (tbody) {
-    tbody.innerHTML = '<tr class="el-linha-msg ds-tabela__msg"><td colspan="5">' + esqueletoListaHTML('Atualizando elementos…') + '</td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5">' + esqueletoListaHTML('Atualizando elementos…') + '</td></tr>';
   }
   var maisWrap = document.getElementById('el-carregar-mais-wrap');
   if (maisWrap) maisWrap.innerHTML = '';
-  var root = document.getElementById('tree-root');
-  if (root) root.innerHTML = spinnerListaHTML();
   if (typeof _orgMostrarCarregando === 'function') {
     _orgMostrarCarregando('Atualizando organograma…');
   }
@@ -1976,7 +1975,7 @@ function _elIniciar() {
   if (btnNovoItem) btnNovoItem.classList.toggle('hidden', !(_elCtx.permissoes || {}).gerenciarElementos);
 
   var tbody = document.getElementById('el-tbody');
-  if (tbody) tbody.innerHTML = '<tr class="el-linha-msg ds-tabela__msg"><td colspan="5">' + esqueletoListaHTML() + '</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5">' + esqueletoListaHTML() + '</td></tr>';
   _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(function(res) {
     _elCarregado = true;
     _elElementos = res.elementos || [];
@@ -2470,15 +2469,12 @@ function mudarModoElementos(modo) {
   }
 
   document.querySelectorAll('.elementos-modo').forEach(el => el.classList.add('hidden'));
-  document.querySelectorAll('#det-aba-elementos .det-modo').forEach(btn => { btn.classList.remove('ativo'); btn.setAttribute('aria-pressed', 'false'); });
+  document.querySelectorAll('#det-aba-elementos .ds-modo').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
 
   const elModo = document.getElementById('modo-' + modo);
   if (elModo) elModo.classList.remove('hidden');
   const btnModo = document.getElementById('btn-modo-' + modo);
-  if (btnModo) {
-    btnModo.classList.add('ativo');
-    btnModo.setAttribute('aria-pressed', 'true');
-  }
+  if (btnModo) btnModo.setAttribute('aria-pressed', 'true');
 
   const soArvore = modo === 'arvore';
   const btnExpandir = document.getElementById('btn-expandir-arvore');
@@ -2526,23 +2522,6 @@ function toggleExpandirTudo() {
     elAtualizarGruposArvore();
   }
 
-  // tree-root legado (modo reorganizar)
-  const root = document.getElementById('tree-root');
-  if (root) {
-    root.querySelectorAll('.tree-children').forEach(container => {
-      container.style.display = arvoreTotalmenteExpandida ? 'block' : 'none';
-    });
-    root.querySelectorAll('.toggle-icon').forEach(btn => {
-      if (arvoreTotalmenteExpandida) {
-        btn.classList.add('expanded');
-        btn.innerText = 'expand_more';
-      } else {
-        btn.classList.remove('expanded');
-        btn.innerText = 'chevron_right';
-      }
-    });
-  }
-
   const btnExpandir = document.getElementById('btn-expandir-arvore');
   const icone = btnExpandir ? btnExpandir.querySelector('.material-symbols-outlined') : null;
 
@@ -2555,9 +2534,6 @@ function toggleExpandirTudo() {
   }
 }
 
-function _atualizarContadorTipos() {
-  // Contadores de tipos eliminados no novo layout
-}
 
 
 // app_elementos_reorganizar — modo Reorganizar da lista (arrastar linhas, salvar/cancelar ordem)
@@ -2611,7 +2587,6 @@ function _cancelarModoReorganizar() {
   _reorgAlterado = false;
   const btn = document.getElementById('btn-reorganizar');
   if (btn) {
-    btn.classList.remove('elem-tb-btn-active');
     btn.disabled = false;
     btn.dataset.title = 'Reorganizar';
     btn.querySelector('.material-symbols-outlined').textContent = 'low_priority';
@@ -2741,7 +2716,7 @@ function _ganttInitDragScroll(bodyViewport, headerViewport) {
   }
 
   function startDrag(e, elem) {
-    if (e.target.closest('button, input, a, .acoes-linha, .el-th-btn, .ds-icon-action, .gantt-milestone')) return;
+    if (e.target.closest('button, [role="button"], input, a, .acoes-linha, .ds-icon-action, .gantt-milestone')) return;
     isDown = true;
     bodyViewport._isDragging = false;
     startX = e.pageX - elem.offsetLeft;
@@ -3100,7 +3075,7 @@ function _orgAtualizarBotaoRel() {
   if (s) s.classList.toggle('hidden', !tem);
   if (b) {
     var on = _orgEst.mostrarRel;
-    b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.dataset.title = on ? 'Ocultar relacionamentos' : 'Mostrar relacionamentos';
   }
 }
@@ -3167,7 +3142,7 @@ function orgToggleFullscreen(force) {
     ico.textContent = fs ? 'fullscreen_exit' : 'fullscreen';
     btn.dataset.title = fs ? 'Sair da tela cheia (Esc)' : 'Tela cheia';
     btn.setAttribute('aria-label', fs ? 'Sair da tela cheia' : 'Tela cheia');
-    btn.classList.toggle('ativo', fs);
+    btn.setAttribute('aria-pressed', fs ? 'true' : 'false');
   }
 
   var fsNome = document.getElementById('org-fs-plano-nome');
@@ -3234,7 +3209,7 @@ function _orgIniciarEventos() {
       _orgIniciarRelDrag({ de: fim.dataset.fim === 'a' ? fim.dataset.b : fim.dataset.a, retirar: [fim.dataset.a, fim.dataset.b] });
       return;
     }
-    if (e.target.closest('.org-toggle, .acoes-linha, button, a, input')) return;
+    if (e.target.closest('.org-toggle, .acoes-linha, button, [role="button"], a, input')) return;
     var card = e.target.closest('.org-card');
     if (card) {
       if (card.dataset.id !== 'root') {
@@ -3508,7 +3483,7 @@ function _orgAtualizarBotoesEdicao() {
   var bh = document.getElementById('org-btn-hier'), br = document.getElementById('org-btn-reset');
   var g = document.getElementById('org-edit-grupo'), s = document.getElementById('org-edit-sep');
   if (bh) {
-    bh.style.display = podeHier ? '' : 'none'; bh.classList.toggle('ativo', _orgEst.modoHier); bh.setAttribute('aria-pressed', _orgEst.modoHier ? 'true' : 'false');
+    bh.style.display = podeHier ? '' : 'none'; bh.setAttribute('aria-pressed', _orgEst.modoHier ? 'true' : 'false');
     bh.dataset.title = _orgEst.modoHier ? 'Sair da reorganização da hierarquia' : 'Reorganizar hierarquia (arraste sobre outro elemento)';
   }
   if (br) br.style.display = (podeOrg && temPos) ? '' : 'none';
@@ -3685,136 +3660,6 @@ function construirHierarquia(lista) {
   
   arvore.sort((a,b) => compararCodigos(a.codigo, b.codigo));
   return arvore;
-}
-
-function toggleNode(btn, idContainer) {
-  const container = document.getElementById(idContainer);
-  if(!container) return;
-  const isHidden = container.style.display === 'none';
-  if(isHidden) {
-    container.style.display = 'block';
-    btn.classList.add('expanded');
-    btn.innerText = 'expand_more';
-  } else {
-    container.style.display = 'none';
-    btn.classList.remove('expanded');
-    btn.innerText = 'chevron_right';
-  }
-}
-
-function criarNoDOM(item) {
-  const div = document.createElement('div');
-  div.className = 'tree-item';
-  div.dataset.id = String(item.id);
-
-  let custoTxt = '';
-  if (item.custo) {
-    let val = parseFloat(String(item.custo).replace('R$','').replace(',','.'));
-    if (!isNaN(val)) custoTxt = val.toLocaleString('pt-BR', {minimumFractionDigits: 2});
-    else custoTxt = item.custo;
-  }
-  const custoHtml = custoTxt ? `<span class="ds-badge ds-badge--ico-custo"><span class="material-symbols-outlined">payments</span><span>R$ ${escapeHtml(custoTxt)}</span></span>` : '';
-
-  let respHtml = '';
-  if (item.quem && item.quem.length > 0) {
-    respHtml = item.quem.map(q => {
-      const iconeResp = q.tipo === 'USER' ? 'person' : 'apartment';
-      const nomeCurto = (function(n) { return n.length > 25 ? n.substring(0, 25) + '...' : n; })(nomeRespExibicao(q.idResp, q.tipo));
-      return `<span class="ds-resp" data-title="Responsável: ${escapeHtml(q.idResp)}">
-        <span class="material-symbols-outlined" style="font-size:13px;vertical-align:text-bottom;margin-right:2px">${iconeResp}</span>${escapeHtml(nomeCurto)}</span>`;
-    }).join('');
-  }
-
-  // Modelo N:N (migração 2026-09): elementosSuperiores já só traz elementos
-  // de superiores já Aprovado (ver apiGetPlanoCompleto) — se o vínculo não
-  // resolver aqui, ou ainda está Pendente ou foi desfeito nesse meio-tempo.
-  let parentLinkHtml = '';
-  {
-    const paiSuperior = (_elElementosSuperiores || []).find(p => (item.idsContribuiPara || []).map(String).indexOf(String(p.id)) > -1);
-    if (paiSuperior) {
-      const nomePai = escapeHtml(paiSuperior.nomeCurtoPlanoOrigem || paiSuperior.nomePlanoOrigem || 'Plano Superior');
-      const tooltip = `${paiSuperior.nomePlanoOrigem ? paiSuperior.nomePlanoOrigem + ' · ' : ''}${paiSuperior.tipo}: ${paiSuperior.titulo}`;
-      parentLinkHtml = `<div class="ds-badge ds-badge--info parent-link-badge" data-title="${escapeHtml(tooltip)}">
-        <span class="material-symbols-outlined" style="font-size:12px;vertical-align:middle">link</span>
-        Vinculado a ${nomePai}</div>`;
-    } else {
-      parentLinkHtml = `<div class="ds-badge ds-badge--pending parent-link-badge"
-        data-title="O plano superior deste vínculo ainda não foi aprovado, ou o vínculo foi desfeito">
-        <span class="material-symbols-outlined" style="font-size:12px;vertical-align:middle">schedule</span>
-        Vínculo pendente</div>`;
-    }
-  }
-
-  let indicadorTagHtml = '';
-  const qtdInd = Number(item.qtdIndicadores || 0);
-  if (qtdInd > 0) {
-    const label = qtdInd === 1 ? '1 indicador' : `${qtdInd} indicadores`;
-    indicadorTagHtml = `<span class="ds-badge ds-badge--info tag-indicador" data-on-click="el.71" data-aclick0="${item.id}">
-      <span class="material-symbols-outlined" style="font-size:13px">monitoring</span> ${label}</span>`;
-  }
-
-  const podeEditarElemento = planoPermiteEdicao();
-  const tbId = `el-tb-${item.id}`;
-
-  // Ações do item: 3 diretas + ⋮ (components_acoes_linha.html)
-  const desktopToolbar = acoesLinhaHTML(tbId, [
-    { icone: 'add', rotulo: 'Adicionar filho', onclick: `prepararNovoFilho('${item.id}')`, principal: true, oculto: !podeEditarElemento },
-    { icone: 'speed', rotulo: 'Adicionar indicador', onclick: `imdAbrirDoElemento('${item.id}')`, principal: true, oculto: !podeEditarElemento },
-    { icone: 'shield', rotulo: 'Adicionar risco', onclick: `rscAbrirModalDoElemento('${item.id}')`, principal: true, oculto: !podeEditarElemento },
-    { icone: 'edit', rotulo: 'Editar', onclick: `abrirModalEdicaoElemento('${item.id}')`, oculto: !podeEditarElemento },
-    { icone: 'delete', rotulo: 'Excluir', onclick: `confirmarExclusaoElemento('${item.id}','${escapeJsAttr(item.titulo)}')`, perigo: true, oculto: !podeEditarElemento }
-  ], { maxDireto: 2 });
-  const mobileKebab = '';
-
-  const temFilhos = item.children && item.children.length > 0;
-  const childrenContainerId = `children-${item.id}`;
-  const toggleButton = temFilhos
-    ? `<span class="material-symbols-outlined toggle-icon" data-on-click="el.72" data-aclick0="${childrenContainerId}">chevron_right</span>`
-    : `<div class="toggle-placeholder"></div>`;
-
-  const corTipoNo = _corDoTipo(item.tipo);
-  const borderLeftStyle = corTipoNo ? ` style="border-left:4px solid ${corTipoNo}"` : '';
-
-  div.innerHTML = `
-    <div class="tree-content"${borderLeftStyle}>
-      <span class="material-symbols-outlined drag-handle" data-title="Arrastar">drag_indicator</span>
-      ${toggleButton}
-      <div class="item-main">
-        <div class="item-header">
-          <div class="item-title-area" data-on-click="el.73" data-aclick0="${childrenContainerId}">
-            ${parentLinkHtml}
-            <div style="display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin-top:2px">
-              <span class="item-code">${escapeHtml(item.codigo || '')}</span>
-              ${uiBadgeTipoHTML(item.tipo, corTipoNo)}
-              <span class="item-title">${escapeHtml(item.titulo)}</span>
-              ${item.abertoColaboracao ? '<span class="material-symbols-outlined" style="font-size:15px;color:var(--ds-color-action);vertical-align:middle" data-title="Aberto para colaboração externa">diversity_3</span>' : ''}
-            </div>
-          </div>
-          ${desktopToolbar}
-          ${mobileKebab}
-        </div>
-        ${item.descricao ? `<div class="item-desc">${escapeHtml(item.descricao)}</div>` : ''}
-        <div class="item-meta">
-          ${respHtml}
-          ${indicadorTagHtml}
-          ${custoHtml}
-          ${uiChipPrazoHTML(item.prazo || item.fim)}
-          ${(item.solicitacoesColaboracaoPendentes && item.solicitacoesColaboracaoPendentes.length) ? `<span class="ds-badge" style="background: var(--ds-color-warning-bg);color: var(--ds-color-warning-fg);border-color:color-mix(in srgb, var(--ds-color-warning-fg) 40%, transparent);cursor:pointer" data-on-click="el.74" data-aclick0="${item.id}"><span class="material-symbols-outlined" style="font-size:13px;vertical-align:text-bottom;margin-right:2px">group_add</span>${item.solicitacoesColaboracaoPendentes.length} solicitação(ões) de colaboração</span>` : ''}
-        </div>
-      </div>
-    </div>`;
-
-  if (temFilhos) {
-    const childrenContainer = document.createElement('div');
-    childrenContainer.className = 'tree-children';
-    childrenContainer.id = childrenContainerId;
-    childrenContainer.style.display = 'none';
-    item.children.sort((a,b) => compararCodigos(a.codigo, b.codigo));
-    item.children.forEach(child => childrenContainer.appendChild(criarNoDOM(child)));
-    div.appendChild(childrenContainer);
-  }
-
-  return div;
 }
 
 function prepararNovoFilho(idPai) {
@@ -4014,8 +3859,8 @@ function chipContribuiParaHTML(el) {
 
 function _getElementosFiltrados() {
   if (!dadosDetalhados || !_elElementos) return [];
-  const { texto, tipo, resp } = _filtrosElementos;
-  if (!texto && !tipo && !resp) return _elElementos;
+  const { texto, tipo, resp, decisao } = _filtrosElementos;
+  if (!texto && !tipo && !resp && !decisao) return _elElementos;
 
   const todos = _elElementos;
   const idMap = {};
@@ -4028,15 +3873,15 @@ function _getElementosFiltrados() {
       (e.codigo || '').toLowerCase().includes(texto.toLowerCase());
     const tipoOk = !tipo || (e.tipo || '') === tipo;
     const respOk = !resp || (e.quem || []).some(q => q.idResp === resp);
-    if (textoOk && tipoOk && respOk) matchIds.add(String(e.id));
+    if (textoOk && tipoOk && respOk && elRevPassa(e)) matchIds.add(String(e.id));
   });
 
   // Ancestrais só entram na busca textual (mostram o caminho até o item).
-  // Nos filtros por tipo/responsável exibe-se APENAS o que corresponde ao
+  // Nos filtros por tipo/responsável/decisão exibe-se APENAS o que corresponde ao
   // filtro — os itens de níveis profundos viram raízes na árvore, mantendo
   // o contexto pelo código hierárquico (ex.: 1.1.1).
   const incluirIds = new Set(matchIds);
-  if (!tipo && !resp) {
+  if (!tipo && !resp && !decisao) {
     matchIds.forEach(id => {
       let el = idMap[id];
       while (el && el.idPai) {
@@ -4054,7 +3899,7 @@ function _getElementosFiltrados() {
 function aplicarFiltrosElementos() {
   _filtrosElementos.texto = (document.getElementById('filtro-texto')?.value || '').trim();
 
-  const temFiltro = _filtrosElementos.texto || _filtrosElementos.tipo || _filtrosElementos.resp;
+  const temFiltro = _filtrosElementos.texto || _filtrosElementos.tipo || _filtrosElementos.resp || _filtrosElementos.decisao;
   document.getElementById('btn-clear-filtro-texto')?.classList.toggle('hidden', !_filtrosElementos.texto);
   document.getElementById('btn-limpar-filtros-el')?.classList.toggle('hidden', !temFiltro);
   _pagRootElementos = 10;
@@ -4078,8 +3923,10 @@ function limparFiltrosElementos() {
   if (inp) inp.value = '';
   _filtrosElementos.tipo = '';
   _filtrosElementos.resp = '';
+  _filtrosElementos.decisao = '';
   _elAtualizarBotaoFiltro('tipo');
   _elAtualizarBotaoFiltro('resp');
+  elRevFiltroAtualizar();
   aplicarFiltrosElementos();
 }
 
@@ -4163,7 +4010,7 @@ if (!document._elBuscaTopo) {
 function elCliqueLinha(ev, id) {
   var vp = document.getElementById('gantt-viewport');
   if (vp && vp._isDragging) return;
-  if (ev.target.tagName === 'INPUT' || ev.target.closest('.acoes-linha, button, .el-th-btn, .ds-icon-action, a')) return;
+  if (ev.target.tagName === 'INPUT' || ev.target.closest('.acoes-linha, button, [role="button"], .ds-icon-action, a')) return;
   var idStr = String(id);
 
   // Celular: toque abre o elemento; com a seleção ligada (toque longo) o toque marca/desmarca
@@ -4211,7 +4058,7 @@ function elCliqueLinha(ev, id) {
 function elDuploCliqueLinha(ev, id) {
   var vp = document.getElementById('gantt-viewport');
   if (vp && vp._isDragging) return;
-  if (ev.target.tagName === 'INPUT' || ev.target.closest('.acoes-linha, button, .el-th-btn, .ds-icon-action')) return;
+  if (ev.target.tagName === 'INPUT' || ev.target.closest('.acoes-linha, button, [role="button"], .ds-icon-action')) return;
   abrirDetalhesElementoPainel(id);
 }
 function elToggleSelectItem(id, checked) {
@@ -4265,7 +4112,7 @@ function _elAtualizarSelecaoVisual() {
   var rows = document.querySelectorAll('#el-tbody tr, #tbody-5w2h tr, .gantt-row, .org-card[data-id]:not([data-id="root"])');
   rows.forEach(function(tr) {
     var id = tr.dataset.id;
-    var sel = id && _elSelecionados.has(id);
+    var sel = !!(id && _elSelecionados.has(id));
     tr.classList.toggle(tr.closest('#el-tbody') ? 'is-selecionada' : 'selecionada', sel);
     var chk = tr.querySelector('input[type="checkbox"]');
     if (chk) chk.checked = sel;
@@ -4326,6 +4173,9 @@ function _elAtualizarSelecaoVisual() {
         ? '<button type="button" class="ds-icon-action" style="color:var(--ds-color-danger-fg)" data-on-click="el.63" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>'
         : '';
     }
+    // revisão item a item: Aprovar/Recusar os selecionados (só a Lista decide; decisão do dono, 2026-12-04)
+    var modoSel = document.querySelector('.elementos-modo:not(.hidden)');
+    if (!modoSel || modoSel.id === 'modo-arvore') acoesCont.insertAdjacentHTML('afterbegin', elRevAcoesLote());
   }
   uiPaginaMedir(document.getElementById('page-plano-detalhe'));
 }
@@ -4392,12 +4242,6 @@ function exportarElementosCSV() {
   _downloadCSV(linhas.join('\n'), 'elementos_' + nome + '.csv');
 }
 
-// exportarIndicadoresMetasCSV NÃO mora aqui — é uma função de Indicadores
-// (não de Elementos), continua definida só em pages_plano_detalhe.html
-// (chamada pelo menu "⋮" do header). Uma cópia idêntica tinha vindo junto
-// nesta migração (função vizinha de exportarElementosCSV no arquivo
-// original) — removida pra não redefinir o global duas vezes.
-
 // --- REORGANIZAR ELEMENTOS (DRAG-AND-DROP) ---
 // O arrastar é do design system (uiReordenarAtivar, app_ui_utils.html); aqui só o que é da árvore de elementos: nível, pai e código depois da soltura.
 
@@ -4424,7 +4268,7 @@ function _elAoSoltar(i) {
   i.familia.forEach(r => {
     const nl = Math.max(0, parseInt(r.dataset.level || '0', 10) + delta);
     r.dataset.level = String(nl);
-    const content = r.querySelector('.el-elem-content');
+    const content = r.querySelector('.ds-tabela__id');
     if (content) content.style.paddingLeft = (nl * 24) + 'px';
     r.classList.toggle('ds-linha-filha', nl > 0);
     r.classList.toggle('is-aberta', nl > 0);
@@ -4472,7 +4316,7 @@ function renderizarGantt() {
   if (!dadosDetalhados || !_elElementos) return;
 
   if (_elElementos.length === 0) {
-    container.innerHTML = '<div class="el-empty-state"><span class="material-symbols-outlined el-esi">inbox</span><p class="el-esti">Nenhum elemento cadastrado</p><p>Clique em "Novo Elemento" para começar.</p></div>';
+    container.innerHTML = '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar.</p></div>';
     return;
   }
 
@@ -4511,7 +4355,7 @@ function renderizarGantt() {
   });
 
   if (listaProcessada.length === 0) {
-    container.innerHTML = '<div class="el-empty-state"><span class="material-symbols-outlined el-esi">calendar_month</span><p class="el-esti">Nenhum item com datas definidas</p><p>Defina Data Início e Data Fim nos elementos para visualizar o cronograma.</p></div>';
+    container.innerHTML = '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">calendar_month</span><p class="ds-vazio__titulo">Nenhum item com datas definidas</p><p class="ds-vazio__texto">Defina Data Início e Data Fim nos elementos para visualizar o cronograma.</p></div>';
     return;
   }
 
@@ -4695,6 +4539,7 @@ function renderizarGantt() {
     taskRowsHtml += '  <div class="el-elem-content">';
     taskRowsHtml += '    <span class="gantt-task-tipo" style="background:' + dotColor + '"></span>';
     if (el.codigo) taskRowsHtml += '<span class="el-codigo">' + escapeHtml(el.codigo) + '</span>';
+    taskRowsHtml += elRevAvisoRecusado(el.id);   // antes do título: o título é que encolhe
     taskRowsHtml += '    <span class="el-titulo">' + escapeHtml(el.titulo) + '</span>';
     taskRowsHtml += '  </div>';
     taskRowsHtml += '</div>';
@@ -4731,14 +4576,14 @@ function renderizarGantt() {
   html += '  </div>';
   html += '  <div class="gantt-th gantt-th-acoes">';
   html += '    <div class="el-th-acoes gantt-zoom" data-title="Zoom · Ctrl + roda do mouse">';
-  html += '      <button type="button" class="el-th-btn" data-on-click="el.66" aria-label="Diminuir zoom" data-title="Diminuir zoom">';
+  html += '      <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.66" aria-label="Diminuir zoom" data-title="Diminuir zoom">';
   html += '        <span class="material-symbols-outlined">zoom_out</span>';
   html += '      </button>';
   html += '      <span class="gantt-zoom-pct">' + Math.round(_ganttZoomPxMes / 75 * 100) + '%</span>';
-  html += '      <button type="button" class="el-th-btn" data-on-click="el.67" aria-label="Aumentar zoom" data-title="Aumentar zoom">';
+  html += '      <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.67" aria-label="Aumentar zoom" data-title="Aumentar zoom">';
   html += '        <span class="material-symbols-outlined">zoom_in</span>';
   html += '      </button>';
-  html += '      <button type="button" class="el-th-btn btn-zoom-fit" data-on-click="el.68" aria-label="Ajustar à largura" data-title="Ajustar à largura">';
+  html += '      <button type="button" class="ds-icon-action ds-icon-action--compacto btn-zoom-fit" data-on-click="el.68" aria-label="Ajustar à largura" data-title="Ajustar à largura">';
   html += '        <span class="material-symbols-outlined">fit_screen</span>';
   html += '      </button>';
   html += '    </div>';
@@ -4770,6 +4615,7 @@ function renderizarGantt() {
   _elAtualizarSelecaoVisual();
 }
 function renderizarTabelaEstrutura() {
+  elRevFiltroAtualizar();
   var tbody = document.getElementById('el-tbody');
   var maisWrap = document.getElementById('el-carregar-mais-wrap');
   if (!tbody) return;
@@ -4782,11 +4628,11 @@ function renderizarTabelaEstrutura() {
   if (btnExp) btnExp.classList.toggle('hidden', !temElems);
 
   if (!temElems) {
-    tbody.innerHTML = '<tr><td colspan="5"><div class="el-empty-state"><span class="material-symbols-outlined el-esi">inbox</span><p class="el-esti">Nenhum elemento cadastrado</p><p>Clique em "Novo Elemento" para começar a estruturar o plano.</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar a estruturar o plano.</p></div></td></tr>';
     return;
   }
   if (elemFiltrados.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5"><div class="el-empty-state"><span class="material-symbols-outlined el-esi">filter_alt_off</span><p class="el-esti">Nenhum resultado para os filtros</p><p>Tente ampliar ou limpar os filtros aplicados.</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">filter_alt_off</span><p class="ds-vazio__titulo">Nenhum resultado para os filtros</p><p class="ds-vazio__texto">Tente ampliar ou limpar os filtros aplicados.</p></div></td></tr>';
     return;
   }
 
@@ -4796,7 +4642,7 @@ function renderizarTabelaEstrutura() {
   var limite = _modoReorganizar ? totalRaiz : _pagRootElementos;
   var visiveis = arvore.slice(0, limite);
 
-  var temFiltroAtivo = _filtrosElementos.texto || _filtrosElementos.tipo || _filtrosElementos.resp;
+  var temFiltroAtivo = _filtrosElementos.texto || _filtrosElementos.tipo || _filtrosElementos.resp || _filtrosElementos.decisao;
   var podeEditarElemento = planoPermiteEdicao();
 
   // Achatar a árvore em linhas de tabela
@@ -4848,6 +4694,8 @@ function renderizarTabelaEstrutura() {
       tipoHtml = uiBadgeTipoHTML(no.tipo);
     }
     tipoHtml = tipoHtml.replace('class="ds-badge-tipo"', 'class="ds-badge-tipo ds-tabela__tipo"');
+    var rec = elRevCamposRecusados(id);   // campos que o revisor recusou: riscados; o título já é riscado em todo item recusado
+    tipoHtml = elRevRiscar(rec, 'TipoElemento', tipoHtml);
 
     // Chips de informações adicionais (estilo anexos do Gmail: pills médias com ícones)
     var custoFmt = formatarCustoElemento(no.custo);
@@ -4856,23 +4704,23 @@ function renderizarTabelaEstrutura() {
 
     var chipsList = [];
     if (custoFmt) {
-      chipsList.push('<span class="ds-badge ds-badge--ico-custo" data-title="Custo estimado: ' + escapeHtml(custoFmt) + '"><span class="material-symbols-outlined">payments</span><span>' + escapeHtml(custoFmt) + '</span></span>');
+      chipsList.push(elRevRiscar(rec, 'CustoEstimado', '<span class="ds-badge ds-badge--ico-custo" data-title="Custo estimado: ' + escapeHtml(custoFmt) + '"><span class="material-symbols-outlined">payments</span><span>' + escapeHtml(custoFmt) + '</span></span>'));
     }
     var chipVinc = chipsVinculoElementoHTML(no, supInfo);
     if (chipVinc) chipsList.push(chipVinc);
-    var chipRel = chipContribuiParaHTML(no);
+    var chipRel = elRevRiscar(rec, 'ContribuiPara', chipContribuiParaHTML(no));
     if (chipRel) chipsList.push(chipRel);
     if (qtdInd > 0) {
       chipsList.push('<span class="ds-badge ds-badge--ico-indicador" data-title="' + qtdInd + (qtdInd === 1 ? ' indicador vinculado' : ' indicadores vinculados') + '"><span class="material-symbols-outlined">speed</span><span>' + qtdInd + '</span></span>');
     }
-    var chipsHtml = chipsList.length > 0 ? '<div class="el-meta-chips">' + chipsList.join('') + '</div>' : '';
+    var chipsHtml = chipsList.length > 0 ? '<div class="ds-selos">' + chipsList.join('') + '</div>' : '';
 
-    var tdElem = '<td class="ds-tabela__principal"><div class="ds-tabela__id el-elem-content">' +
+    var tdElem = '<td class="ds-tabela__principal"><div class="ds-tabela__id">' +
       tipoHtml +
       '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(no.titulo) + '">' +
         (no.codigo ? '<span class="ds-tabela__codigo"' + (nivel >= 2 && corTipo ? ' style="color:' + escapeHtml(corTipo) + '"' : '') + '>' + escapeHtml(no.codigo) + '</span>' : '') + escapeHtml(no.titulo) + '</div></div>' +
       '<span class="ds-tabela__so-desktop">' + _iconeAcimaDoLimiteEl(no) + '</span>' +
-      (chipsHtml ? chipsHtml.replace('class="el-meta-chips"', 'class="el-meta-chips ds-tabela__so-desktop"') : '') +
+      (chipsHtml ? chipsHtml.replace('class="ds-selos"', 'class="ds-selos ds-tabela__so-desktop"') : '') +
       '</div></td>';
 
     // Responsável (estilo ds-resp com conexão fluida ao indicativo de mais responsáveis)
@@ -4893,27 +4741,32 @@ function renderizarTabelaEstrutura() {
         (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') +
         '</span>';
     }
+    respHtml = elRevRiscar(rec, 'Responsaveis', respHtml);
     var tdResp = '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + respHtml + '</td>';
 
     // Ações
     var tbId = 'el-tb-' + id;
-    var acoes = acoesLinhaHTML(tbId, [
+    var acoesItem = [
       { icone: 'add', rotulo: 'Adicionar filho', onclick: "prepararNovoFilho('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'speed', rotulo: 'Adicionar indicador', onclick: "imdAbrirDoElemento('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'shield', rotulo: 'Adicionar risco', onclick: "rscAbrirModalDoElemento('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'edit', rotulo: 'Editar', onclick: "abrirModalEdicaoElemento('" + id + "')", oculto: !podeEditarElemento },
       { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "abrirDetalhesElementoPainel('" + id + "')", principal: true },
       { icone: 'delete', rotulo: 'Excluir', onclick: "confirmarExclusaoElemento('" + id + "','" + escapeJsAttr(no.titulo) + "')", perigo: true, oculto: !podeEditarElemento }
-    ], { maxDireto: 2 });
+    ];
+    var acoes = acoesLinhaHTML(tbId, acoesItem, { maxDireto: 2 });
     var prazoTxt = escapeHtml(no.prazo || no.fim || '');
-    var tdVig = '<td class="ds-tabela__vig">' + prazoTxt + '</td>';
-    var tdAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info"><span class="ds-texto-leve ds-tabela__so-desktop">' + prazoTxt + '</span></div>' +
+    var tdVig = elRevRiscar(rec, 'Prazo', '<td class="ds-tabela__vig">' + prazoTxt + '</td>');
+    var tdAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + elRevRiscar(rec, 'Prazo', '<span class="ds-texto-leve ds-tabela__so-desktop">' + prazoTxt + '</span>') + '</div>' +
       '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td>';
-    var tdCard = '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div></td>';
+    if (elRev) tdAcoes = elRevCelula(no, acoesItem) || tdAcoes;   // revisão: Aprovar/Recusar (ou a decisão) no lugar do prazo
+    var linha4 = elRevLinha4(id);   // celular, só na revisão: a ação que o item pede
+    var tdCard = '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>' + (linha4 ? '<div class="ds-tabela__prog">' + linha4 + '</div>' : '') + '</td>';
+    if (elRevRecusado(id)) tr.classList.add('ds-linha--danger', 'ds-linha--recusada');   // só o recusado é preenchido
 
     tr.innerHTML = tdCheck + tdExpand + tdElem + tdVig + tdResp + tdAcoes + tdCard;
     tbody.appendChild(tr);
-    uiMetaPreencher(tr, [respHtml].concat(chipsList));
+    uiMetaPreencher(tr, elRevMeta(id, [respHtml].concat(chipsList)));
 
     // Recursão para filhos
     if (temFilhos) {
@@ -5029,8 +4882,8 @@ function renderizarOrganograma() {
     if (vazio) {
       vazio.classList.remove('hidden');
       vazio.innerHTML = !todos.length
-        ? '<div class="el-empty-state"><span class="material-symbols-outlined el-esi">inbox</span><p class="el-esti">Nenhum elemento cadastrado</p><p>Clique em "Novo Elemento" para começar a estruturar o plano.</p></div>'
-        : '<div class="el-empty-state"><span class="material-symbols-outlined el-esi">filter_alt_off</span><p class="el-esti">Nenhum resultado para os filtros</p><p>Tente ampliar ou limpar os filtros aplicados.</p></div>';
+        ? '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar a estruturar o plano.</p></div>'
+        : '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">filter_alt_off</span><p class="ds-vazio__titulo">Nenhum resultado para os filtros</p><p class="ds-vazio__texto">Tente ampliar ou limpar os filtros aplicados.</p></div>';
     }
     _orgAtualizarBarra();
     return;
@@ -5114,7 +4967,7 @@ function renderizarOrganograma() {
       + (movido ? '<span class="org-era" data-title="Código antes da reorganização">era ' + escapeHtml(_orgEst.base[id]) + '</span>' : '')
       + '<span class="org-flex"></span>' + acoes + '</div>'
       + '<div class="org-titulo" data-title="' + escapeHtml(el.titulo) + '">' + escapeHtml(el.titulo) + '</div>'
-      + '<div class="org-card-base">' + respHtml + indHtml + chipContribuiParaHTML(el) + '</div>'
+      + '<div class="org-card-base">' + elRevAvisoRecusado(el.id) + respHtml + indHtml + chipContribuiParaHTML(el) + '</div>'
       + toggle
       + (podeRel ? '<div class="org-port" data-port="' + id + '" style="' + (V ? 'left:calc(100% + 8px);top:50%' : 'left:50%;top:calc(100% + 8px)') + '" data-title="Arraste até outro elemento para relacioná-los"></div>' : '')
       + '</div>';
@@ -5153,56 +5006,6 @@ function orgRemoverRelSelecionado() {
   });
 }
 
-function renderizarArvore() {
-  const root = document.getElementById('tree-root');
-  if (!root) return;
-  root.innerHTML = '';
-
-  const elemFiltrados = _getElementosFiltrados();
-
-  const temElems = dadosDetalhados && _elElementos && _elElementos.length > 0;
-  const btnExp = document.getElementById('btn-exportar-elem');
-  if (btnExp) btnExp.classList.toggle('hidden', !temElems);
-
-  if (!temElems) {
-    root.innerHTML = '<div class="el-empty-state"><span class="material-symbols-outlined el-esi">inbox</span><p class="el-esti">Nenhum elemento cadastrado</p><p>Clique em "Novo Elemento" para começar a estruturar o plano.</p></div>';
-    return;
-  }
-  if (elemFiltrados.length === 0) {
-    root.innerHTML = '<div class="el-empty-state"><span class="material-symbols-outlined el-esi">filter_alt_off</span><p class="el-esti">Nenhum resultado para os filtros</p><p>Tente ampliar ou limpar os filtros aplicados.</p></div>';
-    return;
-  }
-
-  _atualizarContadorTipos();
-
-  const arvore = construirHierarquia(elemFiltrados);
-  const totalRaiz = arvore.length;
-  // Em modo reorganizar mostra tudo; fora, limita por _pagRootElementos
-  const limite = _modoReorganizar ? totalRaiz : _pagRootElementos;
-  const visiveis = arvore.slice(0, limite);
-
-  const fragment = document.createDocumentFragment();
-  visiveis.forEach(no => fragment.appendChild(criarNoDOM(no)));
-  root.appendChild(fragment);
-
-  // Com filtro/busca ativos, expande a árvore inteira: os resultados podem
-  // estar em níveis profundos e ficariam invisíveis dentro de nós recolhidos
-  const temFiltroAtivo = _filtrosElementos.texto || _filtrosElementos.tipo || _filtrosElementos.resp;
-  if (temFiltroAtivo) {
-    root.querySelectorAll('.tree-children').forEach(c => { c.style.display = 'block'; });
-    root.querySelectorAll('.toggle-icon').forEach(btn => {
-      btn.classList.add('expanded');
-      btn.innerText = 'expand_more';
-    });
-  }
-
-  // Botão "Carregar mais" quando há mais raízes não exibidas
-  if (!_modoReorganizar && totalRaiz > limite) {
-    root.insertAdjacentHTML('beforeend', uiCarregarMaisHTML({ qtd: Math.min(10, totalRaiz - limite), restantes: totalRaiz - limite, rotulo: 'elemento(s) principal(is)' }));
-    root.lastElementChild.querySelector('.ds-carregar-mais').onclick = function() { _pagRootElementos += 10; renderizarArvore(); };
-  }
-}
-
 // O ícone de ferramentas do cabeçalho revela/recolhe as demais ferramentas da tabela.
 function elAlternarFerramentas(gatilho) {
   var f = gatilho && gatilho.closest('.ds-th-ferramentas');
@@ -5215,18 +5018,17 @@ function renderizarTabelaDetalhes() {
   tbody.innerHTML = '';
 
   const elemFiltrados = _getElementosFiltrados();
-  _atualizarContadorTipos();
 
   const temElems = dadosDetalhados && _elElementos && _elElementos.length > 0;
   const btnExp = document.getElementById('btn-exportar-w5');
   if (btnExp) btnExp.classList.toggle('hidden', !temElems);
 
   if (!temElems) {
-    tbody.innerHTML = '<tr><td colspan="6"><div class="el-empty-state"><span class="material-symbols-outlined el-esi">inbox</span><p class="el-esti">Nenhum elemento cadastrado</p><p>Clique em "Novo Elemento" para começar.</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="6"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar.</p></div></td></tr>';
     return;
   }
   if (elemFiltrados.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6"><div class="el-empty-state"><span class="material-symbols-outlined el-esi">filter_alt_off</span><p class="el-esti">Nenhum resultado para os filtros</p><p>Tente ampliar ou limpar os filtros aplicados.</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="6"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">filter_alt_off</span><p class="ds-vazio__titulo">Nenhum resultado para os filtros</p><p class="ds-vazio__texto">Tente ampliar ou limpar os filtros aplicados.</p></div></td></tr>';
     return;
   }
 
@@ -5276,11 +5078,12 @@ function renderizarTabelaDetalhes() {
     if (qtdInd > 0) {
       chipsList.push('<span class="ds-badge ds-badge--ico-indicador" data-title="' + qtdInd + (qtdInd === 1 ? ' indicador vinculado' : ' indicadores vinculados') + '"><span class="material-symbols-outlined">speed</span><span>' + qtdInd + '</span></span>');
     }
-    var chipsHtml = chipsList.length > 0 ? '<div class="el-meta-chips">' + chipsList.join('') + '</div>' : '';
+    var chipsHtml = chipsList.length > 0 ? '<div class="ds-selos">' + chipsList.join('') + '</div>' : '';
 
     var tdItem = '<td class="w5-col-item"><div class="el-elem-content">' +
       tipoHtml +
       '<span class="el-titulo" data-title="' + escapeHtml(item.titulo) + '"' + (isRaiz ? ' style="font-weight:700"' : '') + '>' + escapeHtml(item.titulo) + '</span>' +
+      elRevAvisoRecusado(id) +
       _iconeAcimaDoLimiteEl(item) +
       chipsHtml +
       '</div></td>';
@@ -5413,6 +5216,7 @@ function elAlternarOrdemPrazo() {
 }
 
 function _elReRenderizarModoAtivo() {
+  elRevFiltroAtualizar();   // a pílula Decisão só existe com a revisão aberta
   var btnNovoItem = document.getElementById('btn-novo-item');
   if (btnNovoItem) btnNovoItem.classList.toggle('hidden', !(_elCtx.permissoes || {}).gerenciarElementos);
   if (typeof detPublicarAcoes === 'function') detPublicarAcoes();
@@ -5422,6 +5226,233 @@ function _elReRenderizarModoAtivo() {
   else if (modoAtivo.id === 'modo-tabela') renderizarTabelaDetalhes();
   else if (modoAtivo.id === 'modo-gantt') renderizarGantt();
 }
+
+// ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
+// O revisor aprova ou recusa cada elemento (recusar não remove: devolve com o que mudar). O ESTADO É DA CASCA (detalhe do plano): ela lê a revisão do
+// plano inteiro (apiGetRevisaoItens) e a entrega às abas; esta aba só desenha a decisão de cada elemento e grava por apiRevisarItens. A faixa e os
+// trâmites (Devolver, Aprovar, Reenviar) são da casca. Mesmo comportamento da aba Indicadores (app_indicadores_aba.html, inaRev*).
+// Decisão do dono (2026-12-04): só a Lista decide; Organograma, 5W2H e Gantt só mostram o "Recusado" (aviso do item), sem botões.
+var EL_REV_MOTIVO_MAX = 300;
+var elRev = null;   // { aplicavel, podeRevisar, devolvida, obrigatorio, itens: { id: item do servidor }, motivo }
+function elRevReceber(rev) {
+  if (!rev || (!rev.aplicavel && !rev.devolvida)) { elRev = null; _filtrosElementos.decisao = ''; }
+  else {
+    var itens = {};
+    (rev.itens || []).forEach(function(i) { if (i.tipo === 'ELEMENTO') itens[String(i.id)] = i; });
+    elRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, obrigatorio: !!rev.motivoObrigatorio, itens: itens, motivo: null };
+  }
+  elRevFiltroAtualizar();
+  if (document.getElementById('el-tbody')) _elReRenderizarModoAtivo();   // a casca pode entregar antes de a aba montar: aí a carga desenha com o estado guardado
+}
+if (typeof detRevisaoRegistrar === 'function') detRevisaoRegistrar('elementos', elRevReceber);
+
+function elRevEmAnalise() { return !!elRev && elRev.aplicavel && elRev.podeRevisar; }
+function _elRevElemento(id) { return (_elElementos || []).filter(function(e) { return String(e.id) === String(id); })[0] || null; }
+function elRevNomeItem(id) { var e = _elRevElemento(id); return e ? ((e.codigo ? e.codigo + ' ' : '') + e.titulo) : 'Item'; }
+// parecer do servidor no formato da tela: decisão, motivo, campos recusados, quem e quando
+function _elRevParecer(p) { return p ? { dec: p.decisao, motivo: p.motivo || '', campos: p.recusados || [], quem: p.por || '', q: p.em || '' } : null; }
+// estado do item: PENDENTE, ALTERADO (mudou depois de julgado), APROVADO ou RECUSADO, com o parecer que vale
+function elRevEstado(id) {
+  var i = elRev && elRev.itens[String(id)];
+  return i ? { st: i.estado, p: _elRevParecer(i.parecer) } : { st: 'PENDENTE', p: null };
+}
+function elRevDecidido(id) { var t = elRevEstado(id).st; return t === 'APROVADO' || t === 'RECUSADO'; }
+function elRevRecusado(id) { return !!elRev && elRevEstado(id).st === 'RECUSADO'; }
+
+// ---- Filtro "Decisão" (só existe com a revisão aberta) ----
+var EL_REV_DECISOES = [['PENDENTE', 'A revisar'], ['RECUSADO', 'Recusados'], ['APROVADO', 'Aprovados']];
+function elRevPassa(e) {
+  var d = _filtrosElementos.decisao;
+  if (!d || !elRev) return true;
+  var t = elRevEstado(e.id).st;
+  return d === 'PENDENTE' ? (t === 'PENDENTE' || t === 'ALTERADO') : t === d;
+}
+var _elRevFiltro = null;   // a pílula sai do DOM fora da revisão (a barra de filtros do celular controla o hidden de todo .ds-filtro)
+function elRevFiltroAtualizar() {
+  var f = _elRevFiltro || (_elRevFiltro = document.getElementById('el-filtro-decisao'));
+  if (!f) return;
+  if (!elRev) f.remove();
+  else if (!f.isConnected) { var limpar = document.getElementById('btn-limpar-filtros-el'); if (limpar) limpar.before(f); }
+  var d = _filtrosElementos.decisao, rot = (EL_REV_DECISOES.filter(function(x) { return x[0] === d; })[0] || [])[1];
+  f.querySelector('#el-filtro-label-decisao').textContent = rot || 'Decisão';
+  f.querySelector('#el-filtro-btn-decisao').classList.toggle('ds-filtro__btn--ativo', !!d);
+  f.querySelector('#el-filtro-x-decisao').classList.toggle('hidden', !d);
+}
+function elRevMenuDecisao(gatilho) {
+  var d = _filtrosElementos.decisao;
+  abrirMenuSelecao(gatilho, [{ itens: EL_REV_DECISOES.map(function(x) { return { label: x[1], ativo: d === x[0], onclick: "elRevFiltrar('" + x[0] + "')" }; }) }],
+    { titulo: 'Decisão', limpar: d ? "elRevFiltrar('')" : '' });
+}
+function elRevFiltrar(valor) { _filtrosElementos.decisao = valor; elRevFiltroAtualizar(); aplicarFiltrosElementos(); }
+
+// ---- Decidir ----
+function elRevDecidir(ids, dec, motivo, campos) {
+  var lote = ids.map(function(id) { return { tipo: 'ELEMENTO', id: id }; });
+  // gravado, a casca relê a revisão e a entrega de novo (o gancho das gravações no shim)
+  _elementosSDK.chamar('apiRevisarItens', _elCtx.idPlano, lote, dec, motivo || '', ids.length === 1 ? (campos || []) : []).then(function() {
+    elCancelarSelecao();
+  }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+}
+// inverter ou reescrever uma decisão exige motivo; a primeira recusa só quando a configuração exigir (o servidor confere de novo)
+function elRevExige() { var m = elRev.motivo; return !!m && ((m.dec === 'RECUSOU' && elRev.obrigatorio) || m.ids.some(elRevDecidido)); }
+// aprovar/recusar aceitam um id (botão do item) ou uma lista (lote)
+function elRevAprovar(ids) {
+  ids = [].concat(ids).map(String);
+  if (!ids.length) return;
+  if (ids.some(elRevDecidido)) { elRevPedirMotivo(ids, 'APROVOU'); return; }
+  if (ids.length > 1) showConfirm('Aprovar ' + ids.length + ' itens?', 'Os ' + ids.length + ' itens serão aprovados nesta análise.', function() { elRevDecidir(ids, 'APROVOU'); });
+  else elRevDecidir(ids, 'APROVOU');
+}
+function elRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) elRevPedirMotivo(ids, 'RECUSOU'); }
+function elRevSelecionados() { return Array.from(_elSelecionados); }
+// lote: funções sem argumento, porque data-chamada-click (ui.chamar) não aceita chamada dentro de chamada
+function elRevAprovarSelecionados() { elRevAprovar(elRevSelecionados()); }
+function elRevRecusarSelecionados() { elRevRecusar(elRevSelecionados()); }
+// janela da revisão: modal no computador, gaveta no celular
+function elRevJanela(titulo, corpo, rodape) {
+  if (_elMobile()) { uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape }); return document.querySelector('.ds-sheet .ds-sheet__corpo'); }
+  document.getElementById('el-rev-titulo').textContent = titulo;
+  document.getElementById('el-rev-corpo').innerHTML = corpo;
+  document.getElementById('el-rev-rodape').innerHTML = rodape || '';
+  document.getElementById('el-rev-modal').classList.remove('hidden');
+  bloquearFundo();
+  return document.getElementById('el-rev-corpo');
+}
+function elRevPedirMotivo(ids, dec) {
+  elRev.motivo = { ids: ids, dec: dec };
+  var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' item';
+  var campo = '<label class="ds-label" for="el-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (elRevExige() ? ' *' : '') + '</label>'
+    + '<textarea id="el-rev-motivo" class="ds-textarea" rows="4" maxlength="' + EL_REV_MOTIVO_MAX + '"' + (elRevExige() ? ' required aria-required="true"' : '') + ' placeholder="Indique o que precisa mudar" data-on-input="ui.chamar" data-chamada-input="elRevValidar()"></textarea>';
+  if (dec === 'RECUSOU' && ids.length === 1) campo = '<div class="ds-stack ds-stack--3">' + elRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
+  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo()">Cancelar</button>'
+    + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="el-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="elRevConfirmar()">' + v + '</button>';
+  elRevJanela(tit, campo, rodape);
+  setTimeout(function() { var t = document.getElementById('el-rev-motivo'); if (t) t.focus(); elRevValidar(); }, 60);
+}
+// Campos que o revisor pode recusar num elemento: os de PARECER_CAMPOS_RECUSAVEIS.ELEMENTO (servidor, que confere cada um). O título não entra: item recusado sempre tem o título riscado.
+var EL_REV_CAMPOS = [{ k: 'TipoElemento', r: 'Tipo' }, { k: 'IdElementoPai', r: 'Elemento pai' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'Descricao', r: 'Descrição' },
+  { k: 'Prazo', r: 'Prazo' }, { k: 'CustoEstimado', r: 'Custo estimado' }, { k: 'Localizacao', r: 'Localização' }, { k: 'Justificativa', r: 'Justificativa' },
+  { k: 'ComoFazer', r: 'Como fazer' }, { k: 'Peso', r: 'Peso' }, { k: 'ContribuiPara', r: 'Contribui para' }];
+function elRevCampoValor(e, k) {
+  var pai = e.idPai ? _elRevElemento(e.idPai) : null;
+  return {
+    TipoElemento: e.tipo, IdElementoPai: pai ? elRevNomeItem(pai.id) : '',
+    Responsaveis: (e.quem || []).map(function(q) { return nomeRespExibicao(q.idResp, q.tipo); }).filter(Boolean).join('; '),
+    Descricao: e.descricao, Prazo: (e.inicio || e.fim) ? (e.inicio || '?') + ' – ' + (e.fim || '?') : '', CustoEstimado: formatarCustoElemento(e.custo),
+    Localizacao: e.localizacao, Justificativa: e.justificativa, ComoFazer: e.comoFazer, Peso: e.peso === '' || e.peso === null || e.peso === undefined ? '' : String(e.peso),
+    ContribuiPara: (e.idsContribuiPara || []).map(function(id) { return elRevNomeItem(id); }).join('; ')
+  }[k] || '';
+}
+function elRevCampoRotulo(k) { return (EL_REV_CAMPOS.filter(function(c) { return c.k === k; })[0] || { r: k }).r; }
+// campos do item para marcar o que se recusa: preenchidos à vista; os em branco numa seção recolhida (faltou preencher também é recusa)
+function elRevCamposHTML(id) {
+  var e = _elRevElemento(id); if (!e) return '';
+  var cheios = [], vazios = [];
+  EL_REV_CAMPOS.forEach(function(c) { var v = elRevCampoValor(e, c.k); (v ? cheios : vazios).push('<label class="ds-cluster"><input type="checkbox" class="js-el-rev-campo" value="' + c.k + '"><span>' + c.r + '</span>' + (v ? '<span class="ds-help">' + escapeHtml(v) + '</span>' : '') + '</label>'); });
+  return '<div class="ds-stack ds-stack--2"><div class="ds-label">O que recusar</div>' + cheios.join('')
+    + (vazios.length ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevAlternarVazios()">Em branco (' + vazios.length + ')</button></div><div class="ds-stack ds-stack--2 hidden" id="el-rev-vazios">' + vazios.join('') + '</div>' : '') + '</div>';
+}
+function elRevAlternarVazios() { document.getElementById('el-rev-vazios').classList.toggle('hidden'); }
+function elRevCamposRecusados(id) {
+  if (!elRev) return [];
+  var e = elRevEstado(id); return e.st === 'RECUSADO' && e.p && e.p.campos ? e.p.campos : [];
+}
+// campo recusado na linha: riscado (o DS risca [data-recusado] dentro da linha recusada)
+function elRevRiscar(rec, k, html) { return html && rec.indexOf(k) > -1 ? html.replace(/^<(\w+)/, '<$1 data-recusado') : html; }
+function elRevValidar() { var t = document.getElementById('el-rev-motivo'), b = document.getElementById('el-rev-confirmar'); if (t && b) b.disabled = elRevExige() && !t.value.trim(); }
+function elRevFecharMotivo() {
+  var modal = document.getElementById('el-rev-modal');
+  if (!modal.classList.contains('hidden')) { modal.classList.add('hidden'); desbloquearFundo(); } else uiSheetFechar();
+  if (elRev) elRev.motivo = null;
+}
+function elRevConfirmar() {
+  var t = document.getElementById('el-rev-motivo'), m = elRev.motivo;
+  if (!m || (elRevExige() && !t.value.trim())) { if (t) t.focus(); return; }   // o botão desabilitado não basta: confere de novo
+  var motivo = t.value.trim();
+  var campos = Array.prototype.map.call(document.querySelectorAll('.js-el-rev-campo:checked'), function(c) { return c.value; });
+  elRevFecharMotivo();
+  elRevDecidir(m.ids, m.dec, motivo, campos);
+}
+// Atividade do item: todos os pareceres dele (mais novo primeiro), na janela da revisão
+function elRevAtividade(id) {
+  var i = elRev && elRev.itens[String(id)];
+  var logs = ((i && i.historico) || []).map(function(h) {
+    var p = _elRevParecer(h), descricao = p.motivo;
+    if (p.campos.length) descricao = 'Campos: ' + p.campos.map(elRevCampoRotulo).join(', ') + '. ' + descricao;
+    return { acao: p.dec === 'APROVOU' ? 'Aprovou' : 'Recusou', usuario: p.quem, data: p.q, descricao: descricao };
+  });
+  var cont = elRevJanela('Atividade · ' + elRevNomeItem(id), '', !_elMobile() ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo()">Fechar</button>' : '');
+  if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum parecer para este item.</p>';
+}
+// Corrigir = editar o elemento; gravado, o servidor passa o item a "alterado"
+function elRevCorrigir(id) { abrirModalEdicaoElemento(id); }
+function elRevPodeCorrigir(id) { return !!elRev && elRev.devolvida && planoPermiteEdicao() && elRevEstado(id).st === 'RECUSADO'; }
+// parecer do item: o aviso/badge "Aprovado"/"Recusado" abre o que o revisor escreveu; o ⋮ → Atividade segue sendo o histórico inteiro
+function elRevParecerAttr(id) { return ' role="button" tabindex="0" data-on-click="ui.chamar" data-chamada-click="elRevParecer(\'' + id + '\')"'; }
+function elRevParecer(id) {
+  var e = elRevEstado(id); if (!e.p || (e.st !== 'APROVADO' && e.st !== 'RECUSADO')) return;
+  var ap = e.st === 'APROVADO';
+  var rotulos = (e.p.campos || []).map(elRevCampoRotulo);
+  var corpo = '<div class="ds-stack ds-stack--3"><div class="ds-cluster"><span class="ds-badge ' + (ap ? 'ds-badge--success' : 'ds-badge--danger') + '"><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'
+    + '<span class="ds-help">' + escapeHtml(e.p.quem) + ' · ' + escapeHtml(e.p.q) + '</span></div>'
+    + (rotulos.length ? '<div class="ds-cluster">' + rotulos.map(function(r) { return '<span class="ds-badge ds-badge--neutral">' + r + '</span>'; }).join('') + '</div>' : '')
+    + '<p>' + (e.p.motivo ? escapeHtml(e.p.motivo) : '<span class="ds-help">Sem motivo informado.</span>') + '</p></div>';
+  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo(); elRevAtividade(\'' + id + '\')">Ver histórico</button>'
+    + (!_elMobile() ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo()">Fechar</button>' : '');
+  elRevJanela(elRevNomeItem(id), corpo, rodape);
+}
+
+// ---- Desenho na Lista ----
+function elRevBotoesPend(q) {
+  return '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevAprovar(' + q + ')"><span class="material-symbols-outlined">check</span><span>Aprovar</span></button>'
+    + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevRecusar(' + q + ')"><span class="material-symbols-outlined">cancel</span><span>Recusar</span></button>';
+}
+function elRevBotaoCorrigir(q) { return '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevCorrigir(' + q + ')"><span class="material-symbols-outlined">edit</span><span>Corrigir</span></button>'; }
+// 4.ª linha do celular na revisão: a ação que o item pede (pendente → Aprovar/Recusar; recusado a corrigir → Corrigir); fora disso, nada (a linha não existe)
+function elRevLinha4(id) {
+  if (!elRev) return '';
+  var e = elRevEstado(id), q = "'" + id + "'";
+  if (elRevPodeCorrigir(id)) return '<div class="ds-decisao">' + elRevBotaoCorrigir(q) + '</div>';
+  if (elRevEmAnalise() && e.st !== 'APROVADO' && e.st !== 'RECUSADO') return '<div class="ds-decisao">' + elRevBotoesPend(q) + '</div>';
+  return '';
+}
+// última coluna: pendente → Aprovar/Recusar; decidido → "Aprovado"/"Recusado" no lugar do prazo; ⋮ sempre, com a decisão contrária, a Atividade e as ações do elemento
+function elRevCelula(no, acoesItem) {
+  var e = elRevEstado(no.id), id = String(no.id), q = "'" + id + "'";
+  var corrige = elRevPodeCorrigir(id), decidido = e.st === 'APROVADO' || e.st === 'RECUSADO';
+  if (!elRevEmAnalise() && !corrige && !decidido) return '';
+  var base = [{ icone: 'history', rotulo: 'Atividade', onclick: 'elRevAtividade(' + q + ')' }].concat(acoesItem.map(function(a) { return Object.assign({}, a, { principal: false }); }));
+  var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'elRevAprovar(' + q + ')' }, recusar = { icone: 'cancel', rotulo: 'Recusar', onclick: 'elRevRecusar(' + q + ')' };
+  var destaque, menuDesk = base, menuMob = base, motivo = e.p && e.p.motivo ? ' data-title="' + escapeHtml(e.p.motivo) + '"' : '';
+  if (corrige) destaque = elRevBotaoCorrigir(q);
+  else if (decidido) {
+    var ap = e.st === 'APROVADO';
+    destaque = '<span class="ds-aviso-item ' + (ap ? 'ds-aviso-item--success' : 'ds-aviso-item--danger') + '"' + motivo + elRevParecerAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
+    if (elRevEmAnalise()) { menuDesk = [ap ? recusar : aprovar].concat(base); menuMob = [Object.assign({}, ap ? recusar : aprovar, { principal: true })].concat(base); }
+  } else destaque = elRevBotoesPend(q);
+  return '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + destaque + acoesLinhaHTML('el-tb-' + id, menuDesk, { maxDireto: 0 }) + '</div>'
+    + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('el-tb-m-' + id, menuMob, { maxDireto: 0, titulo: no.titulo }) + '</div></div></div></td>';
+}
+// 3.ª linha do celular: UM só badge colorido por item; o resto vira o cinza padrão. Decidido: o destaque é "Aprovado"/"Recusado" com ícone na frente
+function elRevMeta(id, lista) {
+  if (!elRev) return lista;
+  var e = elRevEstado(id).st, decidido = e === 'APROVADO' || e === 'RECUSADO', usou = decidido, saida = [];
+  lista.forEach(function(h) {
+    if (/ds-badge ds-badge--(?!neutral|mais|ico-)[a-z]+/.test(h)) { if (!usou) { usou = true; saida.push(h); return; } h = h.replace(/ds-badge ds-badge--[a-z]+/, 'ds-badge ds-badge--neutral'); }
+    saida.push(h);
+  });
+  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + (ap ? 'ds-badge--success' : 'ds-badge--danger') + '"' + elRevParecerAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
+  return saida;
+}
+// as decisões em lote (barra de seleção, Lista) só para quem revisa
+function elRevAcoesLote() {
+  if (!elRevEmAnalise()) return '';
+  return '<button type="button" class="ds-icon-action" data-on-click="ui.chamar" data-chamada-click="elRevAprovarSelecionados()" data-title="Aprovar selecionados" aria-label="Aprovar selecionados"><span class="material-symbols-outlined">check</span></button>'
+    + '<button type="button" class="ds-icon-action" data-on-click="ui.chamar" data-chamada-click="elRevRecusarSelecionados()" data-title="Recusar selecionados" aria-label="Recusar selecionados"><span class="material-symbols-outlined">cancel</span></button>';
+}
+// Organograma, 5W2H e Gantt: só o selo "Recusado" (o mesmo da linha no celular), sem decidir (decisão do dono, 2026-12-04). Selo, não aviso: no cartão e na linha do Gantt
+// o aviso do item encolhe até virar reticências.
+function elRevAvisoRecusado(id) { return elRevRecusado(id) ? '<span class="ds-badge ds-badge--danger"' + elRevParecerAttr(String(id)) + '><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Recusado</span>' : ''; }
 
 // app_elementos_modais — modais e wizards (abrir, validar, salvar)
 function _elwizResumoPasso(n) {
@@ -5886,10 +5917,6 @@ uiRegistrarAcoes('el', {
   '68': function (event) { ganttZoomAjustar(); },
   '69': function (event) { elToggleSelectItem(uiArgJs(this.dataset.achange0), this.checked); },
   '70': function (event) { elToggleFilhos(event, uiArgJs(this.dataset.aclick0)); },
-  '71': function (event) { abrirModalListaIndicadores(uiArgJs(this.dataset.aclick0),event); },
-  '72': function (event) { toggleNode(this,uiArgJs(this.dataset.aclick0)); },
-  '73': function (event) { toggleNode(this.closest('.tree-content').querySelector('.toggle-icon'),uiArgJs(this.dataset.aclick0)); },
-  '74': function (event) { abrirColaboracoesPendentes(uiArgJs(this.dataset.aclick0)); },
   '75': function (event) { elImpEscolher(uiArgJs(this.dataset.achange0)); },
   '76': function (event) { event.stopPropagation(); },
   '77': function (event) { elAlternarFerramentas(this); },
