@@ -1872,6 +1872,16 @@ body.high-contrast .ds-grade-metas__ano { border-color: var(--ds-color-text); }
 .ds-aviso-item--danger { color: var(--ds-color-danger-fg); }
 .ds-aviso-item--info { color: var(--ds-color-info-fg); }
 .ds-aviso-item--pending { color: var(--ds-color-pending); }
+/* Cobertura por ano (uiCoberturaHTML): um traço por ano (cheio = tem, vazio = falta) e o texto ao lado; o texto fica em aviso quando falta algum ano.
+   Na web, a informação da última coluna; no celular, a 4ª linha do item (texto "com/total"). */
+.ds-cobertura { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; row-gap: 2px; }
+.ds-cobertura__anos { display: flex; gap: 2px; flex-shrink: 0; }
+.ds-cobertura__ano { width: 11px; height: 5px; border-radius: 2px; background: var(--ds-color-border); }
+.ds-cobertura__ano--tem { background: var(--ds-color-action); }
+.ds-cobertura__texto { font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; max-width: 100%; }
+.ds-cobertura__texto--lacuna { color: var(--ds-color-warning-fg); }
+/* Selos ao lado do nome (uiSelosHTML): badges de ícone (.ds-badge--ico-*) logo depois do nome, na mesma linha (web); no celular vão para a 3ª linha do item */
+.ds-selos { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 /* Marcador do item numa lista de escolha em tela cheia (ícone Material Symbols): caixa de marcação = várias escolhas, rádio = uma só */
 .ds-opcao-marca { flex: none; font-size: 22px; color: var(--ds-color-action); }
 .ds-opcao-marca--desmarcada { color: var(--ds-color-text-muted); }
@@ -2713,6 +2723,10 @@ if (!window._uiDelegacaoAtiva) {
             <button type="button" class="nav-submenu-item" data-nav-rota="modelo" data-on-click="components_header.92">
               <span class="material-symbols-outlined" aria-hidden="true">view_list</span>
               <span class="nav-submenu-item-text"><span class="nav-submenu-item-title">Template modelo</span></span>
+            </button>
+            <button type="button" class="nav-submenu-item" data-nav-rota="modelo-aba" data-on-click="components_header.94">
+              <span class="material-symbols-outlined" aria-hidden="true">view_list</span>
+              <span class="nav-submenu-item-text"><span class="nav-submenu-item-title">Template da aba</span></span>
             </button>
             <button type="button" class="nav-submenu-item" data-nav-rota="modelo-modal" data-on-click="components_header.93">
               <span class="material-symbols-outlined" aria-hidden="true">view_list</span>
@@ -3753,6 +3767,7 @@ uiRegistrarAcoes('components_header', {
   '36': function (event) { navigate('calendario'); navAposEscolherSubmenu(); fecharMenuMobile(); },
   '92': function (event) { navigate('modelo'); navAposEscolherSubmenu(); fecharMenuMobile(); },
   '93': function (event) { navigate('modelo-modal'); navAposEscolherSubmenu(); fecharMenuMobile(); },
+  '94': function (event) { navigate('modelo-aba'); navAposEscolherSubmenu(); fecharMenuMobile(); },
   '41': function (event) { navigate('indicadores'); navAposEscolherSubmenu(); fecharMenuMobile(); },
   '11': function (event) { toggleNavSubmenu('execucao', event); },
   '12': function (event) { navigate('execucao-planos'); navAposEscolherSubmenu(); fecharMenuMobile(); },
@@ -12264,6 +12279,33 @@ function uiGradeRodapeHTML(itens) {
     return '<span class="ds-grade-rodape__item"><span class="material-symbols-outlined">' + i.icone + '</span>' + escapeHtml(i.texto) + '</span>';
   }).join('') + '</div>';
 }
+// Cobertura por ano (.ds-cobertura): c = { anos: [{ ano, tem }], texto, dica }. Web: os traços e o texto da tela; compacto (celular): os traços e "com/total".
+// O texto fica em aviso quando falta algum ano; dica padrão = "ano: com/sem" por ano.
+function uiCoberturaHTML(c, compacto) {
+  var anos = c.anos || [], com = anos.filter(function (a) { return a.tem; }).length, falta = !anos.length || com < anos.length;
+  var dica = c.dica || anos.map(function (a) { return a.ano + ': ' + (a.tem ? 'com' : 'sem'); }).join(' · ');
+  return '<div class="ds-cobertura" data-title="' + escapeHtml(dica) + '"><span class="ds-cobertura__anos">'
+    + anos.map(function (a) { return '<span class="ds-cobertura__ano' + (a.tem ? ' ds-cobertura__ano--tem' : '') + '"></span>'; }).join('')
+    + '</span><span class="ds-cobertura__texto' + (falta ? ' ds-cobertura__texto--lacuna' : '') + '">' + escapeHtml(compacto ? com + '/' + anos.length : c.texto) + '</span></div>';
+}
+// Selos ao lado do nome (.ds-selos): selos = [{ icone, texto, tom: 'vinculo' | 'pendente' | 'perigo', dica }]. Os que passam de max viram "+N",
+// com o tom e o ícone do mais grave (perigo > pendente > vinculo) e as dicas juntas. Sem selos, nada.
+var UI_SELO_TOM = { vinculo: 'ds-badge--ico-vinculo', pendente: 'ds-badge--ico-pendente', perigo: 'ds-badge--ico-perigo' };
+function uiSelosHTML(selos, max) {
+  selos = selos || [];
+  if (!selos.length) return '';
+  max = max || 3;
+  var selo = function (s) {
+    return '<span class="ds-badge ' + UI_SELO_TOM[s.tom] + '" tabindex="0" role="img" data-title="' + escapeHtml(s.dica || '') + '" aria-label="' + escapeHtml(s.dica || s.texto) + '">'
+      + '<span class="material-symbols-outlined" aria-hidden="true">' + s.icone + '</span><span aria-hidden="true">' + escapeHtml(s.texto) + '</span></span>';
+  };
+  var html = selos.slice(0, max).map(selo), resto = selos.slice(max);
+  if (resto.length) {
+    var grave = ['perigo', 'pendente', 'vinculo'].map(function (t) { return resto.filter(function (s) { return s.tom === t; })[0]; }).filter(Boolean)[0];
+    html.push(selo({ icone: grave.icone, tom: grave.tom, texto: '+' + resto.length, dica: resto.map(function (s) { return s.dica; }).join('  |  ') }));
+  }
+  return '<span class="ds-selos">' + html.join('') + '</span>';
+}
 function uiProgressoHTML(pct, dica) {
   // sem progresso medido (plano sem elementos contáveis) mostra a barra zerada, nunca um traço
   var p = Math.max(0, Math.min(100, pct == null || isNaN(Number(pct)) ? 0 : Number(pct))).toFixed(0);
@@ -17203,6 +17245,1433 @@ uiRegistrarAcoes('pages_modelo', {
   '17': function () { mdlOrdenar(this.dataset.achave); },
   '18': function () { estadoModelo.aba = this.dataset.aclick0; _mdlVoltarAoInicio(); mdlRenderAbas(); mdlRender(); },   // [bloco:abas]
   '19': function () { mdlSel.alternar(this.dataset.achange0, this.checked); }   // [bloco:selecao]
+});
+</script>
+
+       <!-- ARQUIVO: pages_modelo_aba.html
+     TEMPLATE MODELO da aba (conteúdo de app injetado numa aba de outra página, como as abas do detalhe do plano), no menu Planejamento → "Template da aba"
+     (rota 'modelo-aba'). Dados de exemplo, nenhuma chamada ao servidor. É o modelo da lista (pages_modelo.html) sem o que é da página hospedeira:
+     sem casca de página (.js-pagina), título, Voltar, selo, ⋮ do topo e faixa de abas; a tela é uma seção (data-modelo-aba) montada pelo app quando a aba abre.
+     ABA NOVA OU MIGRADA NUNCA SE COPIA À MÃO: a IA segue a skill samauma-nova-tela (.claude/skills), pergunta ao dono quais componentes
+     manter (mapa em docs/template_modelo/mapa_componentes.json, modelo "aba") e gera a tela com `node scripts/nova_tela.mjs aba`, que recorta os blocos e troca o prefixo.
+     Marcas de recorte (lidas por scripts/modelos_blocos.mjs; somem na tela gerada):
+       [bloco:EXPR] … [/bloco]   (ou no fim de uma linha: só aquela linha) — fica se EXPR vale para os componentes escolhidos;
+       [variante:EXPR]           — linha "if (…) x" que só existe para o modelo alternar a expansão; na tela gerada vira "x" (EXPR vale) ou some;
+       [guarda:EXPR]             — linha "if (…) x" que fica como está se EXPR vale; senão vira "x".
+       EXPR: ids do mapa com ! (não), & (e) e | (ou; & liga antes). O bloco "demo" sai sempre: aqui ele também faz o papel da página hospedeira.
+     Mexeu num bloco? Atualize o mapa e rode `node tests/modelos_blocos.mjs` (confere cada combinação de componentes).
+     Os componentes que este modelo tem em comum com o da lista são os mesmos: quem muda um muda o outro na mesma mudança.
+     Estrutura (de cima para baixo), tudo do design system — nada de classe, token ou ícone fora do catálogo:
+       1. FILTROS ......... busca expansível, filtros em lista suspensa, "Limpar filtros", barra de seleção em lote e, à direita, os modos de visualização,
+                            o filtro de exercício e o botão da aba (dividido: ação + seta com as opções). No celular o botão da aba não existe como botão:
+                            as ações vão para o botão flutuante da página hospedeira (DET_ACOES_ABA + detFabAtualizar, em pages_plano_detalhe_lista.html).
+       2. TABELA .......... seleção, cabeçalho ordenável, linha com ações sobrepostas no hover, estados de carregando e vazio.
+                            REGRA DA LINHA DO ITEM (web): a coluna do nome tem UMA linha principal (o nome, com o tipo, o código e os selos ao lado do nome) e,
+                            abaixo, no máximo um aviso (.ds-aviso-item).
+                            ITEM NO CELULAR (4 linhas): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª badges e responsável · 4ª progresso ou cobertura.
+       3. PAGINADOR ....... o único do sistema (.ds-paginador-rodape), na base da tabela.
+     Modal e painel lateral da aba ficam fora da seção, com data-app-portal="1" (o carregador do app os põe no body). -->
+<!-- [bloco:demo] -->
+<!-- Página hospedeira de mentira (título do plano, situação e faixa de abas): numa aba real quem tem isso é o detalhe do plano -->
+<div id="page-modelo-aba" class="js-pagina ds-pagina hidden">
+  <section class="ds-pagina__hero">
+    <div class="ds-pagina__titulo-linha">
+      <h1 class="ds-pagina__titulo">Plano de exemplo</h1>
+      <span class="ds-badge ds-badge--execucao" id="mda-badge-situacao">Em Execução</span>
+    </div>
+  </section>
+  <div class="ds-tabs-nav ds-pagina__faixa">
+    <div class="ds-tabs-nav__scroll" role="tablist" aria-label="Abas do plano">
+      <button type="button" role="tab" aria-selected="false" class="ds-tabs-nav__item" data-on-click="pages_modelo_aba.36"><span class="material-symbols-outlined">forum</span><span>Outra aba</span></button>
+      <button type="button" role="tab" aria-selected="true" class="ds-tabs-nav__item active"><span class="material-symbols-outlined">speed</span><span>Aba do modelo</span></button>
+    </div>
+  </div>
+<!-- [/bloco] -->
+<!-- A ABA: a seção que o app injeta na página hospedeira -->
+<div id="mda-secao" data-modelo-aba>
+
+  <!-- OPCIONAL: faixa da revisão do plano (análise): "Revisão N" e o que mudou desde que ela abriu; mesmo componente do detalhe do plano (components_mudancas_revisao) -->
+  <div class="ds-faixa-revisao hidden" id="mda-rev-faixa" role="status"></div> <!-- [bloco:revisao] -->
+
+  <!-- FILTROS: normal OU seleção em lote (nunca os dois); o paginador fica sempre visível -->
+  <div class="ds-filtros ds-pagina__filtros" id="mda-filtros-card">
+
+    <div class="ds-filtros__normal" id="mda-filtros-normal">
+      <!-- [bloco:busca] -->
+      <div class="ds-busca" id="mda-search-wrap">
+        <button type="button" class="ds-icon-action" data-on-click="pages_modelo_aba.3" data-title="Buscar" aria-label="Buscar">
+          <span class="material-symbols-outlined">search</span>
+        </button>
+        <div class="ds-busca__caixa hidden" id="mda-search-caixa">
+          <span class="material-symbols-outlined ds-busca__icone" aria-hidden="true">search</span>
+          <input type="text" id="mda-busca" class="ds-input ds-busca__input" placeholder="Buscar pelo nome…" data-on-input="pages_modelo_aba.4" aria-label="Buscar pelo nome">
+          <button type="button" id="mda-busca-limpar" class="ds-busca__limpar hidden" data-on-click="pages_modelo_aba.5" data-title="Limpar busca" aria-label="Limpar busca">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+      <!-- [/bloco] -->
+
+      <!-- Filtros em lista suspensa: rótulo + seta; ativo vira o valor escolhido + "x" colado. Um .ds-filtro por critério -->
+      <!-- [bloco:filtros] -->
+      <div class="ds-filtro" data-filtro="tipo">
+        <button type="button" class="ds-filtro__btn" id="mda-filtro-btn-tipo" data-on-click="pages_modelo_aba.6" aria-haspopup="menu" aria-expanded="false">
+          <span id="mda-filtro-label-tipo">Tipo</span><span class="material-symbols-outlined">expand_more</span>
+        </button>
+        <button type="button" class="ds-filtro__x hidden" id="mda-filtro-x-tipo" data-on-click="pages_modelo_aba.7" data-title="Remover filtro de tipo" aria-label="Remover filtro de tipo">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="ds-filtro" data-filtro="status">
+        <button type="button" class="ds-filtro__btn" id="mda-filtro-btn-status" data-on-click="pages_modelo_aba.8" aria-haspopup="menu" aria-expanded="false">
+          <span id="mda-filtro-label-status">Situação</span><span class="material-symbols-outlined">expand_more</span>
+        </button>
+        <button type="button" class="ds-filtro__x hidden" id="mda-filtro-x-status" data-on-click="pages_modelo_aba.9" data-title="Remover filtro de situação" aria-label="Remover filtro de situação">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <!-- [/bloco] -->
+
+      <button type="button" id="mda-limpar-filtros" class="ds-link hidden" data-on-click="pages_modelo_aba.10">Limpar filtros</button> <!-- [bloco:limpar-filtros] -->
+    </div>
+
+    <!-- Seleção em lote: substitui os filtros; as ações são as da linha (uma) ou só as que valem para todos (várias) -->
+    <!-- [bloco:selecao] -->
+    <div class="ds-filtros__selecao hidden" id="mda-filtros-selecao">
+      <button type="button" class="ds-icon-action" data-on-click="pages_modelo_aba.11" data-title="Cancelar seleção" aria-label="Cancelar seleção"><span class="material-symbols-outlined">close</span></button>
+      <span class="ds-filtros__selecao-texto" id="mda-selecao-texto">0</span>
+      <div class="ds-filtros__divisor"></div>
+      <!-- Revisão item a item: decisão sobre os selecionados; só aparecem na análise, para quem revisa -->
+      <!-- [bloco:revisao] -->
+      <button type="button" class="ds-icon-action js-mda-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="mdaRevAprovar(mdaRevSelecionados())" data-title="Aprovar selecionados" aria-label="Aprovar selecionados"><span class="material-symbols-outlined">check</span></button>
+      <button type="button" class="ds-icon-action js-mda-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="mdaRevRecusar(mdaRevSelecionados())" data-title="Recusar selecionados" aria-label="Recusar selecionados"><span class="material-symbols-outlined">cancel</span></button>
+      <!-- [/bloco] -->
+      <button type="button" class="ds-icon-action ds-icon-action--perigo" data-on-click="pages_modelo_aba.12" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>
+    </div>
+    <!-- [/bloco] -->
+
+    <!-- Lista reorganizável: faixa do modo Reorganizar, no lugar dos filtros. Confirmar e restaurar só depois da primeira soltura -->
+    <!-- [bloco:reorganizar] -->
+    <div class="ds-filtros__selecao hidden" id="mda-filtros-reorganizar">
+      <button type="button" class="ds-icon-action" data-on-click="pages_modelo_aba.30" data-title="Sair da reorganização" aria-label="Sair da reorganização"><span class="material-symbols-outlined">close</span></button>
+      <span class="ds-filtros__selecao-texto" id="mda-reorg-texto">Arraste os itens para reorganizar</span>
+      <div class="ds-filtros__divisor hidden" id="mda-reorg-divisor"></div>
+      <button type="button" class="acoes-btn hidden" id="mda-reorg-confirmar" data-on-click="pages_modelo_aba.31" data-title="Confirmar e salvar nova ordem" aria-label="Confirmar e salvar nova ordem"><span class="material-symbols-outlined">check</span></button>
+      <button type="button" class="acoes-btn hidden" id="mda-reorg-restaurar" data-on-click="pages_modelo_aba.32" data-title="Restaurar ordem que estava antes" aria-label="Restaurar ordem que estava antes"><span class="material-symbols-outlined">restart_alt</span></button>
+    </div>
+    <!-- [/bloco] -->
+
+    <!-- À direita (some no celular): modos de visualização, exercício e o botão da aba (dividido: ação + seta com as opções; no celular as ações vão para o botão flutuante da página) -->
+    <!-- [bloco:modos|exercicio|acao-aba] -->
+    <div class="ds-filtros__acoes">
+      <!-- [bloco:modos] -->
+      <div class="ds-modos" role="group" aria-label="Modo de visualização">
+        <button type="button" class="ds-modo" aria-pressed="true" data-on-click="pages_modelo_aba.23" data-title="Lista" aria-label="Lista"><span class="material-symbols-outlined">view_list</span></button>
+        <button type="button" class="ds-modo" aria-pressed="false" data-on-click="pages_modelo_aba.23" data-title="Quadro" aria-label="Quadro"><span class="material-symbols-outlined">list_alt</span></button>
+      </div>
+      <!-- [/bloco] -->
+      <!-- Filtro de exercício: lista suspensa do ano (o rótulo é posto por mdaExercicioUI) -->
+      <button type="button" class="ds-exercicio" id="mda-exercicio-btn" data-on-click="ui.chamar" data-chamada-click="mdaExercicioMenu('mda-exercicio-btn')" aria-haspopup="menu" data-title="Exercício"><span class="js-mda-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button> <!-- [bloco:exercicio] -->
+      <!-- [bloco:acao-aba] -->
+      <div class="ds-split">
+        <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal" data-on-click="pages_modelo_aba.1"><span class="material-symbols-outlined" aria-hidden="true">add</span>Novo item</button>
+        <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__seta" data-on-click="components_acoes_linha.2" data-aclick0="mda-aba-mais" data-title="Mais opções" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+      </div>
+      <!-- [/bloco] -->
+    </div>
+    <!-- [/bloco] -->
+  </div>
+
+  <!-- TABELA (as classes de seleção e de expansão entram por initModeloAba, conforme os componentes da página) -->
+  <div class="ds-tabela-wrap" id="mda-tabela-card">
+    <table class="ds-tabela" id="mda-tabela">
+      <thead>
+        <tr>
+          <!-- Celular: o botão de ordenar e "Selecionar tudo" substituem o cabeçalho -->
+          <th class="ds-tabela__ordenar">
+            <button type="button" class="ds-tabela__ordenar-btn" data-on-click="pages_modelo_aba.15" aria-haspopup="menu" aria-label="Ordenar">
+              <span id="mda-ord-rotulo">Nome</span><span class="material-symbols-outlined" id="mda-ord-seta" aria-hidden="true">arrow_upward</span>
+            </button>
+          </th>
+          <!-- Celular: modo de visualização (botão circular que abre os modos; mostra o ícone do modo atual) e ⋮ das opções da lista -->
+          <th class="ds-tabela__cab-acoes">
+            <button type="button" class="ds-exercicio" id="mda-exercicio-btn-m" data-on-click="ui.chamar" data-chamada-click="mdaExercicioMenu('mda-exercicio-btn-m')" aria-haspopup="menu" data-title="Exercício"><span class="js-mda-exercicio-rotulo"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button> <!-- [bloco:exercicio] -->
+            <button type="button" id="mda-modo-btn" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="mdaModoMenu()" aria-haspopup="menu" data-title="Modo de visualização" aria-label="Modo de visualização"><span class="material-symbols-outlined" id="mda-modo-icone">view_list</span></button> <!-- [bloco:modos] -->
+            <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="mdaListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined">more_vert</span></button> <!-- [bloco:ferramenta-atualizar|reorganizar|expandir-tudo|ferramenta-baixar|ferramenta-imprimir] -->
+          </th>
+          <!-- [bloco:selecao] -->
+          <th class="ds-tabela__check">
+            <input type="checkbox" id="mda-chk-todos" data-on-change="pages_modelo_aba.16" aria-label="Selecionar todos">
+            <label for="mda-chk-todos" class="ds-tabela__card" id="mda-rotulo-todos">Selecionar tudo</label>
+          </th>
+          <!-- [/bloco] -->
+          <th class="ds-tabela__expandir ds-tabela__so-desktop"></th> <!-- [bloco:expansao-area|expansao-arvore] -->
+          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_modelo_aba.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_modelo_aba.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:coluna-extra] -->
+          <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_modelo_aba.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:responsavel] -->
+          <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_modelo_aba.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:situacao-item] -->
+          <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_modelo_aba.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:progresso] -->
+          <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
+          <th class="ds-col-sobreposta">
+            <div class="ds-th-ferramentas">
+              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone"></span></span> <!-- [bloco:prazo] -->
+              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-title="Anos com o que se espera, na vigência" data-on-click="pages_modelo_aba.17" data-achave="coberturaQtd">Cobertura<span class="material-symbols-outlined ds-th-ord__icone"></span></span> <!-- [bloco:cobertura-ano] -->
+              <span class="ds-th-ferramentas__extras">
+                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
+                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button> <!-- [bloco:ferramenta-atualizar] -->
+                <button type="button" class="ds-icon-action ds-icon-action--sm" id="mda-btn-reorg" data-on-click="pages_modelo_aba.29" data-title="Reorganizar" aria-label="Reorganizar"><span class="material-symbols-outlined">low_priority</span></button> <!-- [bloco:reorganizar] -->
+                <button type="button" class="ds-icon-action ds-icon-action--sm" id="mda-btn-expandir" data-on-click="pages_modelo_aba.33" data-title="Expandir tudo" aria-label="Expandir tudo"><span class="material-symbols-outlined">unfold_more</span></button> <!-- [bloco:expandir-tudo] -->
+                <button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Baixar"><span class="material-symbols-outlined">download</span></button> <!-- [bloco:ferramenta-baixar] -->
+                <button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button> <!-- [bloco:ferramenta-imprimir] -->
+              </span>
+              <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.28" data-title="Opções da lista" aria-label="Opções da lista" aria-haspopup="true"><span class="material-symbols-outlined">more_vert</span></button>
+            </div>
+          </th>
+        </tr>
+      </thead>
+      <tbody id="mda-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar -->
+  <div id="mda-paginador"></div>
+</div>
+<!-- [bloco:demo] -->
+</div>
+<!-- [/bloco] -->
+
+  <!-- Revisão item a item: motivo da decisão. No celular é a gaveta (uiSheetAbrir), nunca este modal -->
+  <!-- [bloco:revisao] -->
+  <div class="modal-overlay hidden" id="mda-rev-modal" data-app-portal="1">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mda-rev-titulo">
+      <div class="modal-header">
+        <h2 id="mda-rev-titulo"></h2>
+        <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="mdaRevFecharMotivo()" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </div>
+      <div class="modal-body" id="mda-rev-corpo"></div>
+      <div class="modal-footer" id="mda-rev-rodape"></div>
+    </div>
+  </div>
+  <!-- [/bloco] -->
+
+  <!-- [bloco:painel-item] -->
+  <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
+  <aside class="ds-painel-lateral" id="mda-painel" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
+    <div class="ds-tabs-painel">
+      <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="ds-painel-lateral__corpo" id="mda-painel-corpo"></div>
+  </aside>
+  <!-- [/bloco] -->
+
+
+<script>
+// ===================== TEMPLATE MODELO: dados de exemplo e lógica mínima (troque pelas chamadas apiX da tela) =====================
+// classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
+var MDA_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };   // [bloco:aviso-item|atraso|revisao]
+// [bloco:aviso-item]
+// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = neutral, success, warning, danger, info ou pending).
+// O mais grave de todos também vai ao celular (toma o lugar do prazo na 1ª linha).
+var MDA_GRAVIDADE = ['danger', 'warning', 'pending', 'info', 'success', 'neutral'];
+function mdaAvisoCelula(i, col) {
+  var a = i.avisos && i.avisos[col];
+  return a ? '<div class="ds-aviso-item ' + MDA_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
+}
+function mdaAvisoMobile(i) {
+  var todos = Object.keys(i.avisos || {}).map(function(c) { return i.avisos[c]; });
+  todos.sort(function(a, b) { return MDA_GRAVIDADE.indexOf(a.tom) - MDA_GRAVIDADE.indexOf(b.tom); });
+  return todos.length ? { tom: todos[0].tom, t: todos[0].texto } : null;
+}
+// [/bloco]
+var MDA_BADGE = { success: 'ds-badge--success', warning: 'ds-badge--warning', danger: 'ds-badge--danger', info: 'ds-badge--info', pending: 'ds-badge--pending' };   // [bloco:alerta-linha|revisao]
+var estadoModeloAba = {
+  itens: [],
+  busca: '',   // [bloco:busca]
+  tipo: '', status: '',   // [bloco:filtros]
+  decisao: '',   // [bloco:revisao]
+  exercicio: String(new Date().getFullYear()),   // [bloco:exercicio]   ('' = todos os exercícios; o padrão é o ano corrente)
+  ordem: 'nome', dir: 'asc',
+  paginaAtual: 1, itensPorPagina: 10,
+  qtdMobile: 20
+};
+// [bloco:demo]
+// Só a demonstração: o cenário da lista ('nenhuma' = nada expande, 'area' = expande a área de detalhe, 'arvore' = pai e filhos) e o estado "nada cadastrado".
+// Numa página real a expansão é uma só, escolhida no checklist: as linhas [variante:…] ficam fixas e esta variável não existe.
+var mdaExpansao = 'area';
+var mdaResultados = false;   // o cenário "Filho com subtabela e resultados": a grade ganha a coluna de rótulos (Ano, Meta, Resultado) e a linha de resultados
+var mdaSubtabela = false;   // o cenário "Pai e filhos com subtabela": a expansão é a de pai e filhos ('arvore') e o filho expande a subtabela
+var mdaCadeia = false;   // o cenário "Cadeia de usos": dois níveis visuais (0 = definição, 1 = usos empilhados com código hierárquico)
+var mdaCenarioVazio = false;
+// A última coluna é UMA por tela (prazo ou cobertura por ano); a demonstração alterna entre as duas
+var mdaUltima = 'prazo';
+function mdaUltimaAlternar() { mdaUltima = mdaUltima === 'prazo' ? 'cobertura' : 'prazo'; mdaUltimaUI(); mdaRender(); }
+function mdaUltimaUI() {
+  document.querySelector('#mda-secao [data-achave="prazo"]').classList.toggle('hidden', mdaUltima !== 'prazo');
+  document.querySelector('#mda-secao [data-achave="coberturaQtd"]').classList.toggle('hidden', mdaUltima !== 'cobertura');
+}
+// [/bloco]
+var mdaAbertos = {};   // [bloco:expansao-area|expansao-arvore]
+var mdaReorg = false, mdaReorgAlterado = false, mdaReorgOriginal = null;   // [bloco:reorganizar]
+var mdaSel = null; // seleção de itens: comportamento único do design system (uiSelecaoLista)   [bloco:selecao]
+var MDA_TIPOS = ['Estratégico', 'Tático', 'Operacional'];
+// Cor do tipo na árvore (só de tela cujo tipo tem cor): vira data-cor na linha; uiArvoreAtualizar pinta o contorno do bloco e, do 3.º nível em diante, a divisória entre os itens
+var MDA_COR_TIPO = { 'Estratégico': 'var(--ds-color-info)', 'Tático': 'var(--ds-color-warning)', 'Operacional': 'var(--ds-color-success)' };   // [bloco:cor-tipo-arvore]
+var MDA_STATUS = ['Em Elaboração', 'Em Análise', 'Em Execução', 'Em Avaliação', 'Prorrogado', 'Finalizado', 'Cancelado'];
+
+// [bloco:revisao-recusa-campo]
+// Campos que o revisor pode recusar num item (cada página declara os seus; o servidor confere cada um). O nome não entra: item recusado sempre tem o título riscado.
+var MDA_CAMPOS = [{ k: 'TipoElemento', r: 'Tipo' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'Prazo', r: 'Prazo' }, { k: 'Peso', r: 'Peso' }, { k: 'Justificativa', r: 'Justificativa' }, { k: 'ComoFazer', r: 'Como fazer' },
+  { k: 'Descricao', r: 'Descrição' }, { k: 'CustoEstimado', r: 'Custo estimado' }, { k: 'Localizacao', r: 'Localização' }];
+function mdaCampoValor(i, k) {
+  return { TipoElemento: i.tipo, Responsaveis: i.resp, Prazo: i.prazo, Peso: '1', Justificativa: '', ComoFazer: '',
+    Descricao: i.id % 2 ? 'Executar as ações previstas' : '', CustoEstimado: '', Localizacao: i.id % 3 === 0 ? 'Belém' : '' }[k] || '';
+}
+function mdaCampoRotulo(k) { return MDA_CAMPOS.filter(function(c) { return c.k === k; })[0].r; }
+// [/bloco]
+// Dados de exemplo: troque pela chamada apiX da tela (os campos de cada componente que a tela não usa saem junto)
+function _mdaDados() {
+  var lista = [], ano = new Date().getFullYear(), resp = [['Maria da Silva Souza', 'USER'], ['PROPLAN', 'UNIDADE'], ['João Pereira Lima', 'USER'], ['Pró-Reitoria de Administração', 'UNIDADE']];
+  for (var i = 1; i <= 27; i++) {
+    var r = resp[i % resp.length];
+    lista.push({ id: String(i), nome: 'Item de exemplo número ' + i + (i % 5 === 0 ? ' com um nome bem longo para testar as reticências na coluna principal' : ''), codigo: i % 3 ? 'IT-' + (100 + i) : '',
+      tipo: MDA_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDA_STATUS[i % MDA_STATUS.length], resp: r[0], respTipo: r[1], progresso: (i * 13) % 101, exercicio: String(ano - 1 + i % 3), prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/' + (ano - 1 + i % 3),
+      atrasado: i % 4 === 0, extra: 'x' + (1 + i % 8), avisos: i === 6 || i === 9 ? { nome: { tom: 'warning', texto: 'Aviso de exemplo' } } : {}, alerta: i === 2 ? { tom: 'danger', texto: 'Prazo vencido sem registro', acao: 'Registrar', icone: 'edit_note' } : i === 3 ? { tom: 'warning', texto: 'Aguardando sua análise', acao: 'Analisar', icone: 'fact_check' } : i === 5 ? { tom: 'info', texto: 'Novo comentário', acao: 'Ver', icone: 'visibility' } : null, aba: i % 3 === 0 ? 'meus' : (i % 3 === 1 ? 'unidade' : '') });
+  }
+  // Selos ao lado do nome: o tom diz o estado (vinculo, pendente, perigo); passando de 3, "+N"
+  lista.forEach(function(x, k) { x.selos = k % 4 === 0 ? [{ icone: 'link', texto: '2', tom: 'vinculo', dica: 'Vinculado a 2 itens de outro plano' }, { icone: 'schedule', texto: '1', tom: 'pendente', dica: 'Aguardando aprovação' }] : (k % 7 === 3 ? [{ icone: 'link_off', texto: '1', tom: 'perigo', dica: 'Desvinculado' }] : []); });   // [bloco:selos-nome]
+  // [bloco:cobertura-ano]
+  // Cobertura por ano: um traço por ano da vigência (tem ou falta) e o texto da tela; coberturaQtd ordena
+  lista.forEach(function(x, k) {
+    var anos = [ano - 1, ano, ano + 1].map(function(a, j) { return { ano: a, tem: (k + j) % 4 !== 0 }; }), falta = anos.filter(function(a) { return !a.tem; }).length;
+    x.cobertura = { anos: anos, texto: falta ? falta + (falta === 1 ? ' ano sem meta' : ' anos sem meta') : anos.length + ' metas' };
+    x.coberturaQtd = anos.length - falta;
+  });
+  // [/bloco]
+  return lista;
+}
+
+// [bloco:demo]
+// A expansão do item é UMA por página (componente do checklist): nenhuma (o item não expande), área de detalhe (seta; abre a área: gráfico, informação)
+// ou pai e filhos (seta; abre os filhos — hierarquia). Itens sem filhos convivem com itens com filhos (como em Elementos).
+// [/bloco]
+// [bloco:expansao-arvore]
+// Os itens vêm na ordem da árvore, cada um com nível (0 = raiz); filho = item logo abaixo com nível maior. Ex.: 1 > (2 > (3, 4), 5), 6 > (7 > 8, 9…19), 20, 21
+// (o 6 tem 12 filhos: mostra os 10 primeiros e "Carregar mais")
+function _mdaArvoreDados() {
+  var niveis = [0, 1, 2, 2, 1, 0, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0], ano = String(new Date().getFullYear());
+  return _mdaDados().slice(0, niveis.length).map(function(i, k) {
+    i.nivel = niveis[k]; i.pai = '';
+    if (k >= 5 && k <= 18) i.exercicio = ano;   // [bloco:exercicio]   (o ramo grande inteiro no exercício corrente, para aparecer com o filtro padrão)
+    return i;
+  });
+}
+// [/bloco]
+// [bloco:demo]
+// Pai e filhos em que o FILHO expande uma subtabela (cenário próprio, separado do "Pai e filhos"): os itens vêm na ordem da árvore, só dois níveis.
+function _mdaSubtabelaDados() {
+  var niveis = [0, 1, 1, 0, 1, 0];
+  return _mdaDados().slice(0, niveis.length).map(function(i, k) { i.nivel = niveis[k]; i.pai = ''; return i; });
+}
+// [/bloco]
+// [bloco:demo]
+// Cadeia de usos (cenário próprio): dois níveis visuais (0 = definição sem subtabela, 1 = todos os usos empilhados com código 1, 1.1, 1.1.1…), mantendo a ordem da cadeia.
+function _mdaCadeiaDados() {
+  var profs = [0, 1, 2, 3, 3, 2, 1, 0, 1], cont = [];
+  return _mdaDados().slice(0, profs.length).map(function(i, k) {
+    var p = profs[k];
+    if (p === 0) { cont = []; i.codigo = ''; }
+    else { cont.length = p; cont[p - 1] = (cont[p - 1] || 0) + 1; i.codigo = cont.join('.'); }
+    i.nivel = p > 0 ? 1 : 0;
+    i.pai = '';
+    i.consolida = p > 0 && profs[k + 1] > p;   // consolida = tem partes abaixo na cadeia: o resultado dele vem delas
+    return i;
+  });
+}
+// [/bloco]
+// [bloco:arvore-subtabela]
+// Filho com subtabela: o item de nível > 0 expande (na web, abaixo da linha; no celular, na gaveta) uma subtabela e, abaixo dela, o rodapé de configuração. A grade de metas por ano é do design system.
+function _mdaSubtabelaHTML(i) {
+  var ano = new Date().getFullYear();
+  var anos = [ano - 1, ano, ano + 1].map(function(a) {
+    return { ano: a, atual: a === ano, celulas: a === ano + 1 ? [] : ['Jan', 'Fev', 'Mar', 'Abr'].map(function(p, k) { return { periodo: p, valor: (50 + k * 5 + Number(i.id)) + '%' }; }) };
+  });
+  if (mdaResultados) anos.forEach(function(a) { a.celulas.forEach(function(c, k) { c.resultado = a.ano < new Date().getFullYear() || k < 2 ? (45 + k * 5 + Number(i.id)) + '%' : ''; }); });   // [bloco:demo]
+  // consolidado (tem partes abaixo): linha Total, a soma das partes; o período em que difere do resultado fica com a coluna em perigo   [bloco:demo]
+  if (mdaCadeia && i.consolida) anos.forEach(function(a) { a.celulas.forEach(function(c, k) { if (c.resultado === '') { c.total = ''; return; } var v = parseInt(c.resultado, 10); c.diverge = a.atual && k === 1 && Number(i.id) % 2 === 1; c.total = (c.diverge ? v - 6 : v) + '%'; if (c.diverge) c.dica = 'Resultado e total das partes diferem neste período'; }); });   // [bloco:demo]
+  return uiGradeMetasHTML(anos) + uiGradeRodapeHTML([{ icone: 'event_repeat', texto: 'Aferição mensal' }, { icone: 'trending_up', texto: 'Quanto maior o valor, melhor' }, { icone: 'speed', texto: 'Meta em %' }]);
+}
+function mdaGaveta(id) {
+  var i = estadoModeloAba.itens.filter(function(x) { return String(x.id) === String(id); })[0];
+  if (i) uiSheetAbrir({ titulo: i.nome, corpo: _mdaSubtabelaHTML(i) });
+}
+// [/bloco]
+
+// O id da aba na página hospedeira (o pageParam do app): chave das ações (DET_ACOES_ABA) e da atualização (DET_ATUALIZAR_ABA)
+var MDA_ABA = 'modelo';
+// [bloco:acao-aba]
+// Ações da aba: na web, o botão dividido à direita dos filtros (a ação + a seta com as opções); no celular, o botão flutuante da página hospedeira,
+// que pede as ações da aba ativa a DET_ACOES_ABA (pages_plano_detalhe_lista.html). A 1ª ação é a do botão.
+function mdaAcoesAba() {
+  var lista = [
+    { icone: 'add', rotulo: 'Novo item', onclick: "showMessage('info', 'Modelo', 'Ação do botão da aba')" },
+    { icone: 'upload', rotulo: 'Importar', onclick: "showMessage('info', 'Modelo', 'Opção do menu da aba')" },
+    { icone: 'apps', rotulo: 'Simular: cenário da lista', onclick: 'mdaCenariosGaveta()' },   // [bloco:demo]
+    { icone: 'inbox', rotulo: 'Simular: nada cadastrado', onclick: "mdaCenario(0)" },   // [bloco:demo]
+    { icone: 'check', rotulo: 'Simular: só 1 item', onclick: "mdaCenario(1)" },   // [bloco:demo]
+    { icone: 'done_all', rotulo: 'Simular: só 2 itens', onclick: "mdaCenario(2)" },   // [bloco:demo]
+    { icone: 'date_range', rotulo: 'Simular: última coluna prazo × cobertura por ano', onclick: 'mdaUltimaAlternar()' },   // [bloco:demo]
+    { icone: 'download', rotulo: 'Exportar', desabilitado: true }
+  ];
+  if (mdaRev) lista = mdaRevAcoesPrincipais().concat(lista.slice(1));   // [bloco:revisao]   (na revisão item a item a ação da aba passa a ser a da fase)
+  return lista;
+}
+function mdaPublicarAcoes() {
+  var lista = mdaAcoesAba();
+  var opcoes = lista.slice(1).map(_acoesLinhaNormalizar);
+  _acoesLinhaReg['mda-aba-mais'] = { menu: opcoes, todos: opcoes };
+  if (typeof DET_ACOES_ABA !== 'undefined') DET_ACOES_ABA[MDA_ABA] = mdaAcoesAba;
+  if (typeof detFabAtualizar === 'function') detFabAtualizar();
+  uiAcoesPaginaMontar(document.getElementById('page-modelo-aba'), 'pagina-modelo-aba', lista);   // [bloco:demo]   (na demonstração a página de mentira faz o papel do detalhe do plano)
+}
+// [/bloco]
+
+// Ponto de entrada: o app chama ao montar a aba (no modelo, o roteador ao abrir "Template da aba")
+function initModeloAba() {
+  mdaPublicarAcoes();   // [bloco:acao-aba]
+  var tabela = document.getElementById('mda-tabela');   // [bloco:selecao|expansao-area|expansao-arvore]
+  tabela.classList.add('ds-tabela--selecao');   // [bloco:selecao]
+  tabela.classList.add('ds-tabela--arvore');   // [bloco:expansao-area|expansao-arvore]
+  estadoModeloAba._rolagem = uiRolagemInfinita(document.getElementById('mda-tabela-card'), function() {
+    var itens = mdaConjunto().itens;
+    if (mdaExpansao !== 'arvore') if (window.innerWidth > 768 || estadoModeloAba.qtdMobile >= itens.length) return;   // [variante:!expansao-arvore]
+    if (mdaExpansao === 'arvore') if (window.innerWidth > 768 || _mdaLoteArvore(itens, estadoModeloAba.qtdMobile).length >= itens.length) return;   // [variante:expansao-arvore]
+    estadoModeloAba.qtdMobile += 20;
+    mdaRender(true);
+  });
+  // Dados de exemplo: troque pela chamada apiX da tela
+  if (!mdaCenarioVazio) {   // [guarda:demo]   (o cenário 'nada cadastrado' do modelo não recarrega os exemplos)
+    if (!estadoModeloAba.itens.length) estadoModeloAba.itens = _mdaDados();   // [bloco:!expansao-arvore]
+    if (!estadoModeloAba.itens.length) estadoModeloAba.itens = _mdaArvoreDados();   // [bloco:expansao-arvore]
+  }   // [/guarda]
+  // [bloco:selecao]
+  if (!mdaSel) mdaSel = uiSelecaoLista({ tabela: tabela, corpo: document.getElementById('mda-tbody'), filtros: document.getElementById('mda-filtros-normal'), selecao: document.getElementById('mda-filtros-selecao'),
+    texto: document.getElementById('mda-selecao-texto'), todos: document.getElementById('mda-chk-todos'), rotuloTodos: document.getElementById('mda-rotulo-todos'), caixas: '.js-mda-chk', conjunto: mdaConjunto });
+  // [/bloco]
+  uiAtalhosLista({
+    pagina: document.getElementById('mda-secao'),
+    corpo: document.getElementById('mda-tbody'),
+    busca: document.getElementById('mda-search-wrap'),   // [bloco:busca]
+    sel: mdaSel,   // [bloco:selecao]
+    aoExpandir: function(id, abrir) { mdaAbertos[id] = abrir; mdaAplicarExpansao(); },   // [bloco:expansao-area|expansao-arvore]
+    aoAbrir: function(id) { showMessage('info', 'Modelo', 'Abrir o item ' + id); }
+  });
+  mdaExercicioUI();   // [bloco:exercicio]
+  mdaUltimaUI();   // [bloco:demo]
+  mdaRender();
+}
+// Puxar para atualizar (celular): o gesto é da página hospedeira, que chama a atualização da aba aberta
+if (typeof DET_ATUALIZAR_ABA !== 'undefined') DET_ATUALIZAR_ABA[MDA_ABA] = function() { mdaRender(); };
+uiPuxarParaAtualizar('page-modelo-aba', function() { mdaRender(); });   // [bloco:demo]   (na demonstração a página de mentira faz o papel do detalhe do plano)
+window.matchMedia('(max-width: 768px)').addEventListener('change', function() { if (document.getElementById('mda-secao').offsetParent) mdaRender(); });   // [bloco:arvore-subtabela]
+
+// o conjunto da lista: o que a tela mostra, inteiro (a seleção é dele, não da página nem das linhas já desenhadas); chave = o que o define
+function mdaConjunto() {
+  var e = estadoModeloAba, itens = _mdaFiltrados();
+  if (mdaReorg) itens = e.itens.slice();   // [bloco:reorganizar]   (reorganizando, a lista inteira)
+  var chave = [];
+  chave.push(e.busca);   // [bloco:busca]
+  chave.push(e.tipo, e.status);   // [bloco:filtros]
+  chave.push(e.exercicio);   // [bloco:exercicio]
+  chave.push(e.decisao);   // [bloco:revisao]
+  chave.push(mdaReorg);   // [bloco:reorganizar]
+  chave.push(mdaExpansao);   // [bloco:demo]
+  return { itens: itens, ids: itens.map(function(i) { return i.id; }), chave: chave.join('|') };
+}
+function _mdaNoExercicio(i) { return !estadoModeloAba.exercicio || i.exercicio === estadoModeloAba.exercicio; }   // [bloco:exercicio]
+// o item passa na aba, na busca e nos filtros aplicados?
+function _mdaPassa(i) {
+  var e = estadoModeloAba;   // [bloco:busca|filtros]
+  var termo = e.busca.trim().toLowerCase();   // [bloco:busca]
+  return [
+    !termo || i.nome.toLowerCase().indexOf(termo) > -1,   // [bloco:busca]
+    !e.tipo || i.tipo === e.tipo, !e.status || i.status === e.status,   // [bloco:filtros]
+    _mdaNoExercicio(i),   // [bloco:exercicio]
+    mdaRevPassa(i)   // [bloco:revisao]
+  ].every(Boolean);
+}
+function _mdaFiltrados() {
+  var e = estadoModeloAba;
+  if (mdaExpansao !== 'arvore') {   // [variante:!expansao-arvore]
+    var k = e.ordem, f = e.dir === 'asc' ? 1 : -1;
+    return e.itens.filter(_mdaPassa).sort(function(a, b) { var x = a[k], y = b[k]; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR')) * f; });
+  }   // [/variante]
+  if (mdaExpansao === 'arvore') {   // [variante:expansao-arvore]
+    // a árvore não reordena: fica o item que passa e o caminho dele até a raiz, na ordem da árvore
+    var fica = {}, caminho = [];
+    e.itens.forEach(function(i) {
+      caminho.length = i.nivel; caminho.push(i);
+      if (_mdaPassa(i)) caminho.forEach(function(a) { fica[a.id] = true; });
+    });
+    return e.itens.filter(function(i) { return fica[i.id]; });
+  }   // [/variante]
+}
+// [bloco:busca|filtros]
+// há busca ou filtro aplicado (decide a mensagem do vazio, "Limpar filtros" e o Reorganizar)
+function _mdaFiltrando() {
+  var e = estadoModeloAba;
+  return [
+    e.busca,   // [bloco:busca]
+    e.tipo, e.status,   // [bloco:filtros]
+    e.decisao   // [bloco:revisao]
+  ].some(Boolean);
+}
+// [/bloco]
+// volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca, filtro, exercício ou tamanho de página passa por aqui
+function _mdaVoltarAoInicio() {
+  estadoModeloAba.paginaAtual = 1;
+  estadoModeloAba.qtdMobile = 20;
+  mdaRamoMostrar = {};   // [bloco:carregar-mais]
+}
+// [bloco:expansao-arvore]
+// lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
+function _mdaLoteArvore(itens, n) {
+  var raizes = 0;
+  for (var k = 0; k < itens.length; k++) if ((itens[k].nivel || 0) === 0 && ++raizes > n) return itens.slice(0, k);
+  return itens;
+}
+// página da árvore no computador: o paginador conta só os itens de nível 0, e cada um leva toda a descendência (a página nunca corta um ramo)
+function _mdaPaginaArvore(itens, e) {
+  var ramos = [];
+  itens.forEach(function(i) { if (!(i.nivel || 0) || !ramos.length) ramos.push([]); ramos[ramos.length - 1].push(i); });
+  return [].concat.apply([], uiPaginarLista(ramos, e));
+}
+function _mdaRaizesQtd(itens) { return itens.filter(function(i) { return !(i.nivel || 0); }).length; }
+// [/bloco]
+
+// ---- Lista ----
+// anexar (rolagem infinita do celular): só acrescenta o lote novo ao fim do tbody; redesenhá-lo apagaria as linhas à vista e jogaria a rolagem para o início
+function mdaRender(anexar) {
+  var e = estadoModeloAba, tbody = document.getElementById('mda-tbody');
+  mdaRevPagina();   // [bloco:revisao]   (situação, faixa, pílulas e decisões em lote)
+  var todos = mdaConjunto().itens, nada = !e.itens.length;
+  var total;
+  if (mdaExpansao !== 'arvore') total = todos.length;   // [variante:!expansao-arvore]
+  if (mdaExpansao === 'arvore') total = _mdaRaizesQtd(todos);   // [variante:expansao-arvore]   (a árvore pagina pelos itens de nível 0)
+  var colunas = document.querySelectorAll('#mda-tabela thead th').length;
+  // Celular: sem paginador, carrega ao rolar (uiRolagemInfinita); desktop: página a página
+  var mobile = window.innerWidth <= 768;
+  var pag;
+  if (mdaExpansao !== 'arvore') pag = mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);   // [variante:!expansao-arvore]
+  if (mdaExpansao === 'arvore') pag = mobile ? _mdaLoteArvore(todos, e.qtdMobile) : _mdaPaginaArvore(todos, e);   // [variante:expansao-arvore]
+  if (mdaReorg) pag = todos;   // [bloco:reorganizar]
+  if (anexar && e._renderQtd) {
+    if (pag.length > e._renderQtd) { _mdaAnexarLinhas(tbody, pag, e._renderQtd, colunas); e._renderQtd = pag.length; _mdaDepoisDeDesenhar(); }
+    return;
+  }
+  if (!document.getElementById('mda-pag')) document.getElementById('mda-paginador').innerHTML = uiPaginadorRodapeHTML('mda-pag', { tamanho: 'pages_modelo_aba.13', anterior: 'pages_modelo_aba.14', pagina: 'pages_modelo_aba.20', proximo: 'pages_modelo_aba.21' });
+  uiPaginadorRodapeAtualizar('mda-pag', e, total);
+  // Paginador: só quando há o que paginar (total acima do menor tamanho de página) e fora do celular
+  var semPaginador = nada || total <= 10 || mobile;
+  if (mdaReorg) semPaginador = true;   // [bloco:reorganizar]
+  document.getElementById('mda-paginador').classList.toggle('hidden', semPaginador);
+  Array.prototype.forEach.call(document.querySelectorAll('#mda-tabela [data-achave]'), function(th) {
+    th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
+  });
+  document.getElementById('mda-limpar-filtros').classList.toggle('hidden', !_mdaFiltrando());   // [bloco:limpar-filtros]
+  // [bloco:filtros]
+  var sitAtiva = !!e.status, rotSit = [e.status];
+  if (e.decisao) sitAtiva = true;   // [bloco:revisao]
+  rotSit.push((MDA_REV_DECISOES.filter(function(d) { return d[0] === e.decisao; })[0] || [])[1]);   // [bloco:revisao]
+  document.getElementById('mda-filtro-btn-tipo').classList.toggle('ds-filtro__btn--ativo', !!e.tipo);
+  document.getElementById('mda-filtro-btn-status').classList.toggle('ds-filtro__btn--ativo', sitAtiva);
+  document.getElementById('mda-filtro-label-tipo').textContent = e.tipo || 'Tipo';
+  document.getElementById('mda-filtro-x-tipo').classList.toggle('hidden', !e.tipo);
+  document.getElementById('mda-filtro-label-status').textContent = rotSit.filter(Boolean).join(' · ') || 'Situação';
+  document.getElementById('mda-filtro-x-status').classList.toggle('hidden', !sitAtiva);
+  // [/bloco]
+  // A barra de filtros NUNCA some: sem o que filtrar, busca/filtros/modos ficam desabilitados (apagados) e o botão secundário segue habilitado.
+  // Um controle com valor aplicado continua habilitado, para o usuário poder limpá-lo.
+  var base = e.itens;   // [bloco:busca|filtros]
+  // [bloco:busca]
+  document.querySelector('#mda-search-wrap > .ds-icon-action').disabled = !base.length && !e.busca;
+  document.getElementById('mda-busca').disabled = !base.length && !e.busca;
+  // [/bloco]
+  // [bloco:filtros]
+  var comValor = function(k) { return base.some(function(i) { return i[k]; }); };
+  document.getElementById('mda-filtro-btn-tipo').disabled = !comValor('tipo') && !e.tipo;
+  document.getElementById('mda-filtro-btn-status').disabled = !comValor('status') && !sitAtiva;
+  // [/bloco]
+  Array.prototype.forEach.call(document.querySelectorAll('#mda-secao .ds-filtros__acoes .ds-modo'), function(b) { b.disabled = nada; });   // [bloco:modos]
+  // Reorganizar só com a lista inteira à vista: com busca ou filtro ativo o botão fica desabilitado
+  document.getElementById('mda-btn-reorg').disabled = nada || _mdaFiltrando();   // [bloco:reorganizar&busca|reorganizar&filtros]
+  document.getElementById('mda-btn-reorg').disabled = nada;   // [bloco:reorganizar&!busca&!filtros]
+  if (nada || !pag.length) {
+    // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
+    // nada cadastrado / aba sem itens / busca ou filtro sem resultado
+    var vz = { icone: 'inbox', titulo: 'Nenhum item cadastrado', texto: 'Uma frase do que é o item e para que serve.' };
+    if (!nada && _mdaFiltrando()) vz = { icone: 'search_off', titulo: 'Nenhum item encontrado', texto: 'Tente outros termos ou limpe os filtros.' };   // [bloco:busca|filtros]
+    // [bloco:expansao-area]
+    Array.prototype.forEach.call(document.getElementById('mda-tabela-card').querySelectorAll('.ds-item-contorno'), function(n) { n.remove(); });   // sem itens, sem contorno de grupo sobrando
+    tbody._mdaContornos = {};
+    // [/bloco]
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
+    e._renderQtd = 0;
+    mdaSel.atualizar();   // [bloco:selecao]
+    mdaExpandirUI();   // [bloco:expandir-tudo]
+    return;
+  }
+  tbody.innerHTML = '';
+  _mdaAnexarLinhas(tbody, pag, 0, colunas);
+  e._renderQtd = pag.length;
+  _mdaDepoisDeDesenhar();
+}
+function _mdaDepoisDeDesenhar() {
+  mdaSel.atualizar();   // [bloco:selecao]
+  _mdaRamosMais(document.getElementById('mda-tbody'));   // [bloco:carregar-mais]
+  _mdaAplicarAbertos();   // [bloco:expansao-area|expansao-arvore]   (as linhas nascem fechadas; aqui cada uma toma o estado de mdaAbertos)
+  mdaContornos();   // [bloco:expansao-area|expansao-arvore]
+  mdaReorgUI();   // [bloco:reorganizar]
+  mdaExpandirUI();   // [bloco:expandir-tudo]
+}
+// Monta as linhas de pag a partir de inicio e as acrescenta ao fim do tbody
+function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
+  pag.slice(inicio).forEach(function(i, k) {
+    k += inicio;
+    // [bloco:expansao-arvore]
+    var nivel = i.nivel || 0, temFilhos = !!pag[k + 1] && pag[k + 1].nivel > nivel;
+    var comSubtabela = nivel > 0;   // [bloco:arvore-subtabela]   (o filho expande a subtabela)
+    if (!mdaSubtabela) comSubtabela = false;   // [bloco:demo]
+    // [/bloco]
+    var sel = mdaSel.tem(i.id);   // [bloco:selecao]
+    // [bloco:acoes-linha]
+    var acoes = acoesLinhaHTML('mda-' + i.id, [
+      { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')", principal: true },
+      { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "mdaDetalhes('" + i.id + "')", principal: true },   // [bloco:painel-item]
+      { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdaGaveta('" + i.id + "')", oculto: !(mdaCadeia && comSubtabela && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta ou por toque direto)
+      { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')", principal: true },
+      { icone: 'content_copy', rotulo: 'Duplicar', onclick: "showMessage('info', 'Modelo', 'Duplicar')" },
+      { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
+    ], { titulo: i.nome });
+    // [/bloco]
+    var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';   // [bloco:prazo]
+    prazo += mdaAvisoCelula(i, 'prazo');   // [bloco:prazo&aviso-item] {aviso:prazo}
+    // Atraso: aviso ao lado do valor que está atrasado
+    var venceu = 'Venceu há ' + (i.id % 5 + 1) + (i.id % 5 ? ' dias' : ' dia');   // [bloco:atraso]
+    if (i.atrasado) prazo += '<div class="ds-aviso-item ds-aviso-item--danger">' + venceu + '</div>';   // [bloco:atraso]
+    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
+    var avisoMob = null;   // [bloco:aviso-item|atraso]
+    avisoMob = mdaAvisoMobile(i);   // [bloco:aviso-item]
+    if (i.atrasado) avisoMob = { tom: 'danger', t: venceu };   // [bloco:atraso]
+    var vigMob = '';   // [bloco:prazo|aviso-item]
+    if (mdaUltima === 'prazo') vigMob = escapeHtml(i.prazo);   // [variante:prazo]
+    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + MDA_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';   // [bloco:aviso-item|atraso]
+    var rec = mdaRevCamposRecusados(i.id);   // [bloco:revisao-recusa-campo]   (campos que o revisor recusou: riscados; o título já é riscado em todo item recusado)
+    var progresso = uiProgressoHTML(i.progresso, 'Média do % de conclusão');   // [bloco:progresso]
+    // [bloco:responsavel]
+    var resp = uiRespHTML(i.resp, i.respTipo, i.id % 7 === 0 ? ['Ana Beatriz Costa'] : []);
+    resp = mdaRiscar(rec, 'Responsaveis', resp);   // [bloco:revisao-recusa-campo]
+    // [/bloco]
+    var stBadge = uiBadgeHTML(i.status, uiStatusPlanoTom(i.status));   // [bloco:situacao-item]   (situação de outro item: o tom da própria tela no lugar de uiStatusPlanoTom)
+    var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-item]
+    tipoHtml = mdaRiscar(rec, 'TipoElemento', tipoHtml);   // [bloco:tipo-item&revisao-recusa-campo]
+    var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';   // [bloco:prazo|aviso-item]
+    tdVig = mdaRiscar(rec, 'Prazo', tdVig);   // [bloco:prazo&revisao-recusa-campo|aviso-item&revisao-recusa-campo]
+    var linha4 = '';   // [bloco:progresso|revisao|cobertura-ano]   (4ª linha do celular)
+    linha4 = progresso;   // [bloco:progresso]
+    if (mdaUltima === 'cobertura') linha4 = uiCoberturaHTML(i.cobertura, true);   // [variante:cobertura-ano]   (celular: os traços e "com/total")
+    linha4 = mdaRevLinha4(i) || linha4;   // [bloco:revisao]
+    // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
+    var info = '';   // [bloco:prazo|cobertura-ano]
+    if (mdaUltima === 'prazo') info = prazo;   // [variante:prazo]
+    if (mdaUltima === 'cobertura') info = uiCoberturaHTML(i.cobertura);   // [variante:cobertura-ano]
+    var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
+      + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + info + '</div>'   // [bloco:prazo|cobertura-ano]
+      + '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div>'   // [bloco:acoes-linha]
+      + '</div></td>';
+    // [bloco:alerta-linha]
+    // Item que pede uma ação: a última coluna vira célula de decisão (botão de pendência sempre visível + ⋮); o motivo vai no tooltip do botão
+    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
+    if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="pages_modelo_aba.27" data-aclick0="' + escapeHtml(i.alerta.acao) + '" data-title="' + escapeHtml(i.alerta.texto) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('mda-' + i.id, [
+        { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
+        { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "mdaDetalhes('" + i.id + "')" },   // [bloco:painel-item]
+        { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
+        { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
+      ], { maxDireto: 0 }) + '</div>'
+      + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('mda-m-' + i.id, [
+        { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "showMessage('info', 'Modelo', 'Ação necessária: " + i.alerta.acao.replace(/'/g, '') + "')", principal: true },
+        { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
+        { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "mdaDetalhes('" + i.id + "')" },   // [bloco:painel-item]
+        { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdaGaveta('" + i.id + "')", oculto: !(mdaCadeia && comSubtabela && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta ou por toque direto)
+        { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
+        { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
+      ], { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
+    // [/bloco]
+    if (mdaRev && mdaRev.status !== 'Em Execução') celulaAcoes = mdaRevCelula(i) || celulaAcoes;   // [bloco:revisao]   (Aprovar/Recusar no lugar do destaque)
+    var tr = document.createElement('tr');
+    tr.classList.add('ds-linha-lista', 'ds-linha-clicavel');
+    tr.dataset.id = i.id; tr.tabIndex = 0;
+    if (mdaExpansao === 'arvore') {   // [variante:expansao-arvore]
+      tr.dataset.level = String(nivel); tr.dataset.pai = i.pai || '';
+      tr.dataset.cor = MDA_COR_TIPO[i.tipo];   // [bloco:cor-tipo-arvore]
+      if (nivel > 0) tr.classList.add('ds-linha-filha');   // à vista ou não: _mdaAplicarAbertos
+    }   // [/variante]
+    if (sel) tr.classList.add('is-selecionada');   // [bloco:selecao]
+    if (i.alerta) tr.classList.add('ds-linha--' + i.alerta.tom);   // [bloco:alerta-linha]
+    if (mdaRev && mdaRev.status !== 'Em Execução' && mdaRevEstado(i.id).st === 'RECUSADO') tr.classList.add('ds-linha--danger', 'ds-linha--recusada');   // [bloco:revisao]   (só o recusado é preenchido)
+    // Quem expande nasce fechado; aberto ou não, quem decide é _mdaAplicarAbertos
+    if (mdaExpansao === 'area') tr.setAttribute('aria-expanded', 'false');   // [variante:expansao-area]   (todo item expande a área)
+    if (mdaExpansao === 'arvore') {   // [variante:expansao-arvore]
+      if (temFilhos) tr.setAttribute('aria-expanded', 'false');   // só quem tem filhos expande
+      if (comSubtabela) { tr.dataset.sub = '1'; if (window.innerWidth > 768) tr.setAttribute('aria-expanded', 'false'); }   // [bloco:arvore-subtabela]   (celular: abre na gaveta, sem expandir na lista)
+    }   // [/variante]
+    if (!mdaReorg) { tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "mdaCliqueLinha(event, '" + i.id + "')"); }   // [guarda:reorganizar]
+    var celCheck = '<td class="ds-tabela__check"><input type="checkbox" class="js-mda-chk" data-id="' + i.id + '" data-on-change="pages_modelo_aba.19" data-achange0="' + i.id + '" aria-label="Selecionar item"' + (sel ? ' checked' : '') + '></td>';   // [bloco:selecao]
+    if (mdaReorg) celCheck = '<td class="ds-tabela__check"><span class="material-symbols-outlined ds-item-alca" data-title="Arrastar para reorganizar">drag_indicator</span></td>';   // [bloco:reorganizar]
+    // [bloco:expansao-area|expansao-arvore]
+    var seta = '<button type="button" class="ds-item-seta" data-on-click="pages_modelo_aba.26" data-aclick0="' + i.id + '" aria-label="Expandir"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>';
+    var celSeta = '<td class="ds-tabela__expandir"></td>';
+    if (mdaExpansao === 'area') celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';   // [variante:expansao-area]
+    if (mdaExpansao === 'arvore') { if (temFilhos) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>'; }   // [variante:expansao-arvore]
+    if (comSubtabela && window.innerWidth > 768) celSeta = '<td class="ds-tabela__expandir">' + seta + '</td>';   // [bloco:arvore-subtabela]
+    // [/bloco]
+    if (mdaExpansao === 'nenhuma') celSeta = '';   // [bloco:demo]
+    tr.innerHTML = ''
+      + celCheck   // [bloco:selecao|reorganizar]
+      + celSeta   // [bloco:expansao-area|expansao-arvore]
+      + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
+      + tipoHtml   // [bloco:tipo-item]
+      + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(i.nome) + '">'
+      + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')   // [bloco:codigo-item]
+      + escapeHtml(i.nome) + '</div>'
+      + mdaAvisoCelula(i, 'nome')   // [bloco:aviso-item] {aviso:nome}
+      + '</div>'
+      + '<span class="ds-tabela__so-desktop">' + uiSelosHTML(i.selos) + '</span>'   // [bloco:selos-nome]
+      + '</div></td>'
+      + tdVig   // [bloco:prazo|aviso-item]
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="coluna">' + escapeHtml(i.coluna) + '</td>'   // [bloco:coluna-extra]
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + resp + '</td>'   // [bloco:responsavel] {aviso:responsavel}
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4">' + stBadge + '</td>'   // [bloco:situacao-item] {aviso:situacao}
+      + '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + '</td>'   // [bloco:progresso] {aviso:progresso}
+      + celulaAcoes
+      + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
+      + '<div class="ds-tabela__prog">' + linha4 + '</div>'   // [bloco:progresso|revisao|cobertura-ano]
+      + '</td>';
+    // [bloco:cor-tipo-arvore&codigo-item]
+    var codigo = tr.querySelector('.ds-tabela__codigo');
+    if (mdaExpansao === 'arvore') { if (nivel >= 2 && codigo) codigo.style.setProperty('color', tr.dataset.cor); }   // [variante:expansao-arvore]   (do 3.º nível em diante o código também leva a cor do tipo)
+    // [/bloco]
+    tbody.appendChild(tr);
+    // 3ª linha do celular: badges em ordem de importância (situação colorida, cinza neutro, tons de estado, responsável)
+    var metaItens = [];
+    if (i.alerta) metaItens.push('<span class="ds-badge ' + MDA_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');   // [bloco:alerta-linha]
+    metaItens.push(stBadge);   // [bloco:situacao-item]
+    metaItens.push(escapeHtml(i.coluna));   // [bloco:coluna-extra]
+    metaItens.push('<span class="ds-badge ds-badge--neutral">Categoria</span>', '<span class="ds-badge ds-badge--success">Aprovado</span>');   // [bloco:badges-extras]
+    metaItens.push(resp);   // [bloco:responsavel]
+    if (i.selos.length) metaItens.push(uiSelosHTML(i.selos));   // [bloco:selos-nome]
+    if (mdaRev && mdaRev.status !== 'Em Execução') metaItens = mdaRevMeta(i.id, metaItens);   // [bloco:revisao]
+    uiMetaPreencher(tr, metaItens);
+  });
+}
+
+// [bloco:expansao-area|expansao-arvore]
+// ---- Expandir/recolher: muda só as linhas que já estão no tbody (seta, filhos à vista, área de detalhe), nunca o redesenha ----
+// Redesenhar o tbody para abrir um item apagaria as linhas à vista e, no celular, jogaria a rolagem para o início.
+// Põe cada linha no estado de mdaAbertos e devolve as que acabaram de aparecer (para a cascata).
+function _mdaAplicarAbertos() {
+  var colunas = document.querySelectorAll('#mda-tabela thead th').length, novas = [];
+  var pilha = [];   // [bloco:expansao-arvore]   (pilha[n] = o item de nível n está aberto e à vista)
+  // [bloco:carregar-mais]
+  var conta = [], ids = [], limitar = true;   // conta[n]/ids[n] = quantos filhos já teve e o id do item de nível n em curso; buscando, filtrando ou reorganizando, o ramo vem inteiro
+  if (_mdaFiltrando()) limitar = false;   // [bloco:busca|filtros]
+  if (mdaReorg) limitar = false;   // [bloco:reorganizar]
+  // [/bloco]
+  var linhas = '#mda-tbody tr.ds-linha-lista';
+  linhas += ', #mda-tbody tr.ds-linha-mais';   // [bloco:carregar-mais]   (o botão do ramo aparece com o pai aberto)
+  Array.prototype.forEach.call(document.querySelectorAll(linhas), function(tr) {
+    if (tr.classList.contains('ds-linha-mais')) { _mdaLinhaMais(tr, limitar && !!pilha[Number(tr.dataset.level) - 1], novas); return; }   // [bloco:carregar-mais]
+    var aberto = !!mdaAbertos[tr.dataset.id], visivel = true;
+    if (mdaExpansao === 'arvore') {   // [variante:expansao-arvore]
+      var nivel = Number(tr.dataset.level);
+      visivel = nivel === 0 || !!pilha[nivel - 1];
+      if (nivel > 0 && conta[nivel - 1]++ >= (mdaRamoMostrar[ids[nivel - 1]] || MDA_RAMO_LOTE) && limitar) visivel = false;   // [bloco:carregar-mais]   (filho além do que o ramo mostra)
+      conta[nivel] = 0; ids[nivel] = tr.dataset.id;   // [bloco:carregar-mais]
+      if (_mdaFiltrando()) aberto = true;   // [bloco:busca|filtros]   (filtrando, a árvore abre o caminho até o que achou)
+    }   // [/variante]
+    if (mdaReorg) aberto = false;   // [bloco:reorganizar]   (reorganizando, a árvore abre inteira e sem área de detalhe)
+    if (mdaExpansao === 'arvore') {   // [variante:expansao-arvore]
+      pilha[nivel] = visivel && aberto;
+      if (mdaReorg) pilha[nivel] = visivel;   // [bloco:reorganizar]
+      if (nivel > 0) { if (visivel && !tr.classList.contains('is-aberta')) novas.push(tr); tr.classList.toggle('is-aberta', visivel); }
+    }   // [/variante]
+    if (!tr.hasAttribute('aria-expanded')) return;
+    tr.setAttribute('aria-expanded', String(aberto));
+    tr.querySelector('.ds-item-seta').classList.toggle('is-aberto', aberto);
+    // [bloco:expansao-area|arvore-subtabela]
+    var det = tr.nextElementSibling && tr.nextElementSibling.classList.contains('ds-linha-detalhe') ? tr.nextElementSibling : null;
+    var querDetalhe = aberto && visivel;
+    if (mdaExpansao === 'arvore') querDetalhe = querDetalhe && !!tr.dataset.sub;   // [variante:expansao-arvore]   (na árvore, só o filho com subtabela tem área)
+    if (querDetalhe && !det) { det = _mdaLinhaDetalhe(tr, colunas); tr.after(det); novas.push(det); }
+    if (!querDetalhe && det) det.remove();
+    // [/bloco]
+  });
+  return novas;
+}
+// [bloco:expansao-area|arvore-subtabela]
+// A área abaixo do item aberto. Área: vazia, cada página decide o que mostrar; filho com subtabela: a grade de metas (só na web; no celular ela abre na gaveta)
+function _mdaLinhaDetalhe(tr, colunas) {
+  var det = document.createElement('tr'), conteudo = '';
+  det.className = 'ds-linha-detalhe';
+  // [bloco:arvore-subtabela]
+  if (tr.dataset.sub) {
+    det.classList.add('ds-linha-detalhe--subtabela');
+    det.dataset.recuo = tr.dataset.level;
+    conteudo = _mdaSubtabelaHTML(estadoModeloAba.itens.filter(function(x) { return String(x.id) === tr.dataset.id; })[0]);
+  }
+  // [/bloco]
+  det.innerHTML = '<td colspan="' + colunas + '">' + conteudo + '</td>';
+  return det;
+}
+// [/bloco]
+// [bloco:carregar-mais]
+// ---- Carregar mais dentro do ramo: o pai com muitos filhos mostra os MDA_RAMO_LOTE primeiros e, no fim do ramo, "Carregar mais" (de 10 em 10).
+// Todas as linhas já estão no tbody: _mdaAplicarAbertos decide quais aparecem; aqui só se põe a linha do botão (tr.ds-linha-mais) no fim de cada ramo grande.
+var MDA_RAMO_LOTE = 10;
+var mdaRamoMostrar = {};   // por pai: quantos filhos à vista (sem valor = MDA_RAMO_LOTE); volta ao padrão com a lista (_mdaVoltarAoInicio)
+function _mdaRamosMais(tbody) {
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-mais'), function(tr) { tr.remove(); });
+  var colunas = document.querySelectorAll('#mda-tabela thead th').length, pais = [];   // pais[n] = { tr, filhos } do item de nível n cujo ramo está em curso
+  function fechar(nivel, antes) {   // fecha os ramos de nível >= nivel; o botão entra antes da linha que fechou o ramo (ou no fim do tbody)
+    while (pais.length > nivel) {
+      var p = pais.pop();
+      if (!p || p.filhos <= MDA_RAMO_LOTE) continue;
+      var tr = document.createElement('tr');
+      tr.className = 'ds-linha-mais';
+      tr.dataset.level = String(Number(p.tr.dataset.level) + 1); tr.dataset.pai = p.tr.dataset.id; tr.dataset.total = String(p.filhos);
+      tr.innerHTML = '<td colspan="' + colunas + '"></td>';
+      if (antes) antes.before(tr); else tbody.appendChild(tr);
+    }
+  }
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-lista'), function(tr) {
+    var nivel = Number(tr.dataset.level);
+    fechar(nivel, tr);
+    if (nivel > 0 && pais[nivel - 1]) pais[nivel - 1].filhos++;
+    pais[nivel] = { tr: tr, filhos: 0 };
+  });
+  fechar(0, null);
+}
+// mostra o botão do ramo (pai aberto e à vista, filhos por mostrar), com quantos vêm no próximo lote e quantos faltam
+function _mdaLinhaMais(tr, paiAberto, novas) {
+  var total = Number(tr.dataset.total), mostra = Math.min(total, mdaRamoMostrar[tr.dataset.pai] || MDA_RAMO_LOTE), ver = paiAberto && mostra < total;
+  if (ver) tr.firstChild.innerHTML = uiCarregarMaisHTML({ qtd: Math.min(MDA_RAMO_LOTE, total - mostra), restantes: total - mostra, acao: 'pages_modelo_aba.35', arg: tr.dataset.pai });
+  if (ver && !tr.classList.contains('is-aberta')) novas.push(tr);
+  tr.classList.toggle('is-aberta', ver);
+}
+function mdaRamoMais(id) {
+  mdaRamoMostrar[id] = (mdaRamoMostrar[id] || MDA_RAMO_LOTE) + MDA_RAMO_LOTE;
+  mdaAplicarExpansao();
+}
+// [/bloco]
+// Depois de mudar mdaAbertos: aplica nas linhas e anima só as que apareceram (design system: uiCascata)
+function mdaAplicarExpansao() {
+  var novas = _mdaAplicarAbertos();
+  mdaContornos();
+  mdaExpandirUI();   // [bloco:expandir-tudo]
+  uiCascata(novas);
+}
+// [/bloco]
+
+// [bloco:expandir-tudo]
+// ---- Expandir/recolher tudo (vai junto com itens expansíveis): abre todos os itens expansíveis da página; se já estão todos abertos, recolhe ----
+function _mdaLinhasExpansiveis() { return Array.prototype.slice.call(document.querySelectorAll('#mda-tbody tr.ds-linha-lista[aria-expanded]')); }
+function _mdaTudoAberto() { var l = _mdaLinhasExpansiveis(); return l.length > 0 && l.every(function(tr) { return tr.getAttribute('aria-expanded') === 'true'; }); }
+function mdaExpandirUI() {
+  var b = document.getElementById('mda-btn-expandir'), aberto = _mdaTudoAberto(), rot = aberto ? 'Recolher tudo' : 'Expandir tudo';
+  b.querySelector('.material-symbols-outlined').textContent = aberto ? 'unfold_less' : 'unfold_more';
+  b.setAttribute('data-title', rot); b.setAttribute('aria-label', rot);
+  b.disabled = !_mdaLinhasExpansiveis().length;
+  if (mdaReorg) b.disabled = true;   // [bloco:reorganizar]
+}
+function mdaExpandirTodos() {
+  var abrir = !_mdaTudoAberto();
+  _mdaLinhasExpansiveis().forEach(function(tr) { mdaAbertos[tr.dataset.id] = abrir; });
+  mdaAplicarExpansao();
+}
+// [/bloco]
+
+// [bloco:reorganizar]
+// ---- Reorganizar: o arrastar é do design system (uiReordenarAtivar); a tela só guarda a ordem. Na árvore, soltar dentro de um item aninha ----
+function mdaReorgUI() {
+  var tbody = document.getElementById('mda-tbody');
+  document.getElementById('mda-tabela').classList.toggle('ds-tabela--reorganizando', mdaReorg);
+  document.getElementById('mda-filtros-reorganizar').classList.toggle('hidden', !mdaReorg);
+  ['mda-chk-todos', 'mda-rotulo-todos'].forEach(function(id) { document.getElementById(id).classList.toggle('hidden', mdaReorg); });
+  if (!mdaReorg) { uiReordenarDesativar(tbody); return; }   // os filtros voltam por mdaSel.atualizar(), que roda antes na mesma renderização
+  document.getElementById('mda-filtros-normal').classList.add('hidden');
+  document.getElementById('mda-filtros-selecao').classList.add('hidden');
+  document.getElementById('mda-reorg-texto').textContent = mdaReorgAlterado ? 'Ordem alterada' : 'Arraste os itens para reorganizar';
+  ['mda-reorg-divisor', 'mda-reorg-confirmar', 'mda-reorg-restaurar'].forEach(function(id) { document.getElementById(id).classList.toggle('hidden', !mdaReorgAlterado); });
+  var opcoes = { linhas: 'tr.ds-linha-lista', aoSoltar: mdaAoSoltar, aoCancelar: function() { mdaReorgSair(false); } };
+  if (mdaExpansao === 'arvore') opcoes.aninhar = true;   // [variante:expansao-arvore]
+  uiReordenarAtivar(tbody, opcoes);
+}
+function mdaReorganizar() {
+  if (mdaReorg) return;
+  mdaSel.limpar();
+  mdaReorgOriginal = estadoModeloAba.itens.map(function(i) { return Object.assign({}, i); });   // cópia dos itens: nível e pai também voltam
+  mdaReorg = true; mdaReorgAlterado = false;
+  mdaRender();
+}
+function mdaAoSoltar(info) {
+  if (mdaExpansao === 'arvore') {   // [variante:expansao-arvore]
+    // soltar dentro = vira filho do alvo; antes/depois = irmão do alvo (a família toda muda de nível junto)
+    var dentro = info.pos === 'inside', nivelAlvo = Number(info.alvo.dataset.level);
+    var delta = (dentro ? nivelAlvo + 1 : nivelAlvo) - Number(info.origem.dataset.level);
+    var porId = {};
+    estadoModeloAba.itens.forEach(function(it) { porId[it.id] = it; });
+    porId[info.origem.dataset.id].pai = dentro ? info.alvo.dataset.id : (porId[info.alvo.dataset.id].pai || '');
+    info.familia.forEach(function(r) { var it = porId[r.dataset.id]; it.nivel = Math.max(0, it.nivel + delta); });
+  }   // [/variante]
+  var ids = Array.prototype.map.call(document.querySelectorAll('#mda-tbody tr.ds-linha-lista'), function(tr) { return tr.dataset.id; });
+  estadoModeloAba.itens.sort(function(a, b) { return ids.indexOf(String(a.id)) - ids.indexOf(String(b.id)); });
+  mdaReorgAlterado = true;
+  mdaRender();
+}
+function mdaReorgSair(salvar) {
+  if (!salvar) estadoModeloAba.itens = mdaReorgOriginal;   // a cópia guarda também nível e pai
+  mdaReorg = false; mdaReorgAlterado = false; mdaReorgOriginal = null;
+  mdaRender();
+  if (salvar) showMessage('success', 'Modelo', 'Nova ordem salva. A tela real grava a ordem pelo servidor.');
+}
+function mdaReorgRestaurar() {
+  estadoModeloAba.itens = mdaReorgOriginal.map(function(i) { return Object.assign({}, i); });
+  mdaReorgAlterado = false;
+  mdaRender();
+}
+// [/bloco]
+
+// [bloco:expansao-area|expansao-arvore]
+// Contorno do item aberto. Árvore: uiArvoreAtualizar (contorno do bloco e recuo por nível). Área (celular): o item aberto e a área de detalhe viram um bloco com contorno colorido
+function mdaContornos() {
+  // [bloco:demo]
+  document.getElementById('mda-tabela').classList.toggle('ds-tabela--arvore', mdaExpansao !== 'nenhuma');   // nada expande: sem a faixa da seta, o conteúdo ocupa o lugar dela
+  document.querySelector('#mda-tabela thead .ds-tabela__expandir').classList.toggle('hidden', mdaExpansao === 'nenhuma');
+  // [/bloco]
+  // [bloco:expansao-arvore]
+  var opcoesArvore = {};
+  opcoesArvore.reorganizando = mdaReorg;   // [bloco:reorganizar]
+  if (mdaExpansao === 'arvore') { uiArvoreAtualizar(document.getElementById('mda-tabela'), opcoesArvore); return; }   // [variante:expansao-arvore]
+  // [/bloco]
+  // [bloco:expansao-area]
+  var tbody = document.getElementById('mda-tbody'), wrap = document.getElementById('mda-tabela-card');
+  Array.prototype.forEach.call(tbody.querySelectorAll('.ds-item-sem-seta'), function(tr) { tr.classList.remove('ds-item-sem-seta'); });
+  Array.prototype.forEach.call(wrap.querySelectorAll('.ds-item-contorno'), function(n) { n.remove(); });
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function(tr) { ['ini', 'meio', 'fim'].forEach(function(p) { tr.classList.remove('ds-item-grupo--' + p); }); });
+  var antes = tbody._mdaContornos || {}, agora = {};
+  if (window.innerWidth <= 768) {
+    Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-lista[aria-expanded="true"]'), function(tr) {
+      var det = tr.nextElementSibling;
+      if (!det || !det.classList.contains('ds-linha-detalhe')) return;
+      var grupo = [tr, det];
+      uiItemGrupoMarcar(grupo);
+      agora[tr.dataset.id] = 1;
+      uiItemContorno(wrap, grupo, antes[tr.dataset.id] === undefined);
+    });
+  }
+  tbody._mdaContornos = agora;
+  // [/bloco]
+}
+// [/bloco]
+
+function mdaCliqueLinha(ev, id) {
+  if (ev.target.closest('input, button, a')) return;
+  // [bloco:expansao-area|expansao-arvore]
+  // Linha expansível (em qualquer largura): o toque expande/recolhe; só a linha comum abre o item
+  var tr = ev.currentTarget.closest ? ev.currentTarget : null;
+  if (tr && window.innerWidth <= 768 && tr.dataset.sub) { mdaGaveta(id); return; }   // [bloco:arvore-subtabela]   (celular: o filho não expande, o toque abre a gaveta)
+  if (tr && tr.hasAttribute('aria-expanded')) { mdaAbertos[id] = !mdaAbertos[id]; mdaAplicarExpansao(); return; }
+  // [/bloco]
+  if (window.innerWidth <= 768) { mdaSel.cliqueMobile(id, function() { showMessage('info', 'Modelo', 'Abrir o item ' + id); }); return; }   // [bloco:selecao]   (celular: toque abre; toque longo seleciona)
+  // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
+  showMessage('info', 'Modelo', 'Abrir o item ' + id);
+}
+
+// [bloco:filtros]
+// ---- Filtros (menu suspenso único do sistema: abrirMenuSelecao) ----
+function mdaMenuFiltro(gatilho, campo, opcoes, titulo) {
+  abrirMenuSelecao(gatilho, [{ itens: opcoes.map(function(o) { return { label: o, ativo: estadoModeloAba[campo] === o, onclick: "mdaFiltrar('" + campo + "', '" + o + "')" }; }) }],
+    { titulo: titulo, limpar: estadoModeloAba[campo] ? "mdaFiltrar('" + campo + "', '')" : '' });
+}
+function mdaFiltrar(campo, valor) { estadoModeloAba[campo] = valor; _mdaVoltarAoInicio(); mdaRender(); }
+// "Situação": o status do item e, com a revisão aberta, a decisão do revisor (dois grupos no mesmo menu)
+function mdaLimparSituacao() {
+  estadoModeloAba.status = '';
+  estadoModeloAba.decisao = '';   // [bloco:revisao]
+  _mdaVoltarAoInicio(); mdaRender();
+}
+function mdaMenuSituacao(gatilho) {
+  var e = estadoModeloAba, grupos = [{ itens: MDA_STATUS.map(function(o) { return { label: o, ativo: e.status === o, onclick: "mdaFiltrar('status', '" + o + "')" }; }) }];
+  var limpar = !!e.status;
+  // [bloco:revisao]
+  if (mdaRev && mdaRev.status !== 'Em Execução') grupos.push({ label: 'Decisão', itens: MDA_REV_DECISOES.map(function(d) { return { label: d[1], ativo: e.decisao === d[0], onclick: "mdaFiltrar('decisao', '" + d[0] + "')" }; }) });
+  if (e.decisao) limpar = true;
+  // [/bloco]
+  abrirMenuSelecao(gatilho, grupos, { titulo: 'Situação', limpar: limpar ? 'mdaLimparSituacao()' : '' });
+}
+// [/bloco]
+// [bloco:limpar-filtros]
+function mdaLimparFiltros() {
+  var e = estadoModeloAba;
+  // [bloco:busca]
+  e.busca = ''; document.getElementById('mda-busca').value = '';
+  document.getElementById('mda-busca-limpar').classList.add('hidden');
+  // [/bloco]
+  e.tipo = e.status = '';   // [bloco:filtros]
+  e.decisao = '';   // [bloco:revisao]
+  _mdaVoltarAoInicio(); mdaRender();
+}
+// [/bloco]
+
+// [bloco:painel-item]
+// ---- Painel lateral de detalhes do item (.ds-painel-lateral): no computador, à direita; no celular, ocupa a tela inteira (nunca a gaveta).
+// Na tela real os dados chegam por uma rota de detalhes do item, ao abrir (a lista não carrega o que só o painel mostra); aqui saem do próprio exemplo.
+var mdaPainelId = null;
+function mdaDetalhes(id) {
+  var i = estadoModeloAba.itens.filter(function(x) { return String(x.id) === String(id); })[0];
+  if (!i) return;
+  mdaPainelId = String(id);
+  document.getElementById('mda-painel-corpo').innerHTML = _mdaDetalhesHTML(i);
+  var p = document.getElementById('mda-painel');
+  p.classList.add('is-aberto');
+  p.setAttribute('aria-hidden', 'false');
+}
+function mdaDetalhesFechar() {
+  mdaPainelId = null;
+  var p = document.getElementById('mda-painel');
+  p.classList.remove('is-aberto');
+  p.setAttribute('aria-hidden', 'true');
+}
+// seções do painel: rótulo/valor em linhas; texto longo em subseção; linha sem valor não aparece
+function _mdaDetalhesHTML(i) {
+  var linha = function(rotulo, valor) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + escapeHtml(String(valor)) + '</span></div>' : ''; };
+  var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
+  return secao('Sobre o item', linha('Nome', i.nome) + linha('Tipo', i.tipo) + linha('Situação', i.status) + linha('Responsável', i.resp) + linha('Prazo', i.prazo))
+    + secao('Descrição', '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">Como se mede</div><p class="ds-painel-lateral__texto">Texto longo do item, que não cabe numa linha da lista: aparece inteiro aqui.</p></div>')
+    + secao('Registro', linha('Criado por', 'Ana Beatriz Costa') + linha('Atualizado em', '03/12/2026'));
+}
+// [/bloco]
+
+// ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
+// [bloco:revisao]
+// O revisor aprova ou recusa cada item (recusar não remove: devolve com o que mudar). Aqui tudo é demonstração em memória; numa página real as decisões
+// vêm de PARECERES_ITEM (só de inserção: o estado do item é o último parecer; "Revisão N" = trâmite que abriu a análise). Comece por mdaRevIniciar() quando o plano estiver em análise.
+var MDA_REV_MOTIVO_MAX = 300;
+var mdaRev = null;
+function mdaRevIniciar() { mdaRev = { rodada: 1, status: 'Em Análise', devolvido: false, quem: 'revisor', itens: {}, extras: { add: [], rem: [] }, relogio: 0, motivo: null, obrigatorio: false }; mdaRevAplicar(); }
+function mdaRevEncerrar() { mdaRev = null; estadoModeloAba.decisao = ''; mdaRevAplicar(); }
+function mdaRevAplicar() { _mdaVoltarAoInicio(); mdaPublicarAcoes(); mdaRender(); }
+function mdaRevAgora() { var d = new Date(), z = function(n) { return ('0' + n).slice(-2); }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+function mdaRevItem(id) { return mdaRev.itens[id] || (mdaRev.itens[id] = { alt: 0, altEm: 0, par: [], campos: null }); }
+// estado derivado do item: o último parecer vale; aprovado que não mudou continua aprovado na revisão seguinte; recusado ou alterado volta a "a revisar"
+function mdaRevEstado(id) {
+  var i = mdaRevItem(id), p = i.par.length ? i.par[i.par.length - 1] : null;
+  if (!p) return { st: 'PENDENTE' };
+  if (p.rodada === mdaRev.rodada) return i.alt > p.t ? { st: 'ALTERADO', p: p } : { st: p.dec === 'APROVOU' ? 'APROVADO' : 'RECUSADO', p: p };   // mudou depois de julgado, mesmo na mesma análise (igual ao servidor)
+  if (p.dec === 'APROVOU' && i.alt <= p.t) return { st: 'APROVADO', p: p };
+  return { st: i.alt > p.t ? 'ALTERADO' : 'PENDENTE', p: p };
+}
+function mdaRevDecidido(id) { var t = mdaRevEstado(id).st; return t === 'APROVADO' || t === 'RECUSADO'; }
+function mdaRevEmAnalise() { return !!mdaRev && mdaRev.status === 'Em Análise' && mdaRev.quem === 'revisor'; }
+// a decisão da revisão (A revisar / Recusados / Aprovados) é um filtro da "Situação", como o status do item; só existe com a revisão aberta
+var MDA_REV_DECISOES = [['PENDENTE', 'A revisar', 'pending_actions'], ['RECUSADO', 'Recusados', 'cancel'], ['APROVADO', 'Aprovados', 'check_circle']];
+function mdaRevPassa(i) {
+  var d = estadoModeloAba.decisao;
+  if (!d || !mdaRev) return true;
+  var t = mdaRevEstado(i.id).st;
+  return d === 'PENDENTE' ? (t === 'PENDENTE' || t === 'ALTERADO') : t === d;
+}
+function mdaRevContagens() {
+  var c = { total: 0, ok: 0, no: 0, aRev: 0 };
+  estadoModeloAba.itens.forEach(function(i) {
+    c.total++; var t = mdaRevEstado(i.id).st;
+    if (t === 'APROVADO') c.ok++; else if (t === 'RECUSADO') c.no++; else c.aRev++;
+  });
+  return c;
+}
+function mdaRevSelecionados() { return mdaSel.ids().map(String); }
+function mdaRevDecidir(ids, dec, motivo, campos) {
+  ids.forEach(function(id) { mdaRevItem(id).par.push({ rodada: mdaRev.rodada, dec: dec, motivo: motivo || '', campos: campos || [], quem: 'Dirigente da unidade', t: ++mdaRev.relogio, q: mdaRevAgora() }); });
+  mdaSel.limpar(); mdaRevAplicar();
+}
+// inverter uma decisão já tomada exige motivo; a primeira recusa só quando a configuração exigir
+function mdaRevExige() { var m = mdaRev.motivo; return !!m && (m.dec === 'APROVOU' || mdaRev.obrigatorio || m.ids.some(mdaRevDecidido)); }
+// aprovar/recusar aceitam um id (botão do item, que só passa argumentos simples) ou uma lista (lote)
+function mdaRevAprovar(ids) {
+  ids = [].concat(ids);
+  if (!ids.length) return;
+  if (ids.some(mdaRevDecidido)) { mdaRevPedirMotivo(ids, 'APROVOU'); return; }
+  if (ids.length > 1) showConfirm('Aprovar ' + ids.length + ' itens?', 'Os ' + ids.length + ' itens serão aprovados nesta revisão.', function() { mdaRevDecidir(ids, 'APROVOU'); });   // lote: confirma com a contagem
+  else mdaRevDecidir(ids, 'APROVOU');
+}
+function mdaRevRecusar(ids) { ids = [].concat(ids); if (ids.length) mdaRevPedirMotivo(ids, 'RECUSOU'); }
+function mdaRevPedirMotivo(ids, dec) {
+  mdaRev.motivo = { ids: ids, dec: dec };
+  var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' item';
+  var campo = '<label class="ds-label" for="mda-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (mdaRevExige() ? ' *' : '') + '</label>'
+    + '<textarea id="mda-rev-motivo" class="ds-textarea" rows="4" maxlength="' + MDA_REV_MOTIVO_MAX + '"' + (mdaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="Indique o que precisa mudar" data-on-input="ui.chamar" data-chamada-input="mdaRevValidar()"></textarea>';
+  if (dec === 'RECUSOU' && ids.length === 1) campo = '<div class="ds-stack ds-stack--3">' + mdaRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // [bloco:revisao-recusa-campo]   (um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro)
+  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="mdaRevFecharMotivo()">Cancelar</button>'
+    + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="mda-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="mdaRevConfirmar()">' + v + '</button>';
+  if (window.innerWidth <= 768) uiSheetAbrir({ titulo: tit, corpo: campo, rodape: rodape });
+  else {
+    document.getElementById('mda-rev-titulo').textContent = tit;
+    document.getElementById('mda-rev-corpo').innerHTML = campo;
+    document.getElementById('mda-rev-rodape').innerHTML = rodape;
+    document.getElementById('mda-rev-modal').classList.remove('hidden');
+    bloquearFundo();
+  }
+  setTimeout(function() { var t = document.getElementById('mda-rev-motivo'); if (t) t.focus(); mdaRevValidar(); }, 60);
+}
+// [bloco:revisao-recusa-campo]
+// campos do item para marcar o que se recusa: preenchidos à vista; os em branco numa seção recolhida (faltou preencher também é recusa)
+function mdaRevCamposHTML(id) {
+  var i = estadoModeloAba.itens.filter(function(x) { return x.id === id; })[0]; if (!i) return '';
+  var cheios = [], vazios = [];
+  MDA_CAMPOS.forEach(function(c) { var v = mdaCampoValor(i, c.k); (v ? cheios : vazios).push('<label class="ds-cluster"><input type="checkbox" class="js-mda-rev-campo" value="' + c.k + '"><span>' + c.r + '</span>' + (v ? '<span class="ds-help">' + escapeHtml(v) + '</span>' : '') + '</label>'); });
+  return '<div class="ds-stack ds-stack--2"><div class="ds-label">O que recusar</div>' + cheios.join('')
+    + (vazios.length ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdaRevAlternarVazios()">Em branco (' + vazios.length + ')</button></div><div class="ds-stack ds-stack--2 hidden" id="mda-rev-vazios">' + vazios.join('') + '</div>' : '') + '</div>';
+}
+function mdaRevAlternarVazios() { document.getElementById('mda-rev-vazios').classList.toggle('hidden'); }
+function mdaRevCamposRecusados(id) {
+  if (!mdaRev || mdaRev.status === 'Em Execução') return [];
+  var e = mdaRevEstado(id); return e.st === 'RECUSADO' && e.p.campos ? e.p.campos : [];
+}
+function mdaRiscar(rec, k, html) { return rec.indexOf(k) > -1 ? html.replace(/^<(\w+)/, '<$1 data-recusado') : html; }
+// [/bloco]
+function mdaRevValidar() { var t = document.getElementById('mda-rev-motivo'), b = document.getElementById('mda-rev-confirmar'); if (t && b) b.disabled = mdaRevExige() && !t.value.trim(); }
+function mdaRevFecharMotivo() {
+  var modal = document.getElementById('mda-rev-modal');
+  if (!modal.classList.contains('hidden')) { modal.classList.add('hidden'); desbloquearFundo(); } else uiSheetFechar();
+  if (mdaRev) mdaRev.motivo = null;
+}
+function mdaRevConfirmar() {
+  var t = document.getElementById('mda-rev-motivo'), m = mdaRev.motivo;
+  if (!m || (mdaRevExige() && !t.value.trim())) { if (t) t.focus(); return; }   // o botão desabilitado não basta: confere de novo
+  var motivo = t.value.trim(), campos = [];
+  campos = Array.prototype.map.call(document.querySelectorAll('.js-mda-rev-campo:checked'), function(c) { return c.value; });   // [bloco:revisao-recusa-campo]
+  mdaRevFecharMotivo();
+  mdaRevDecidir(m.ids, m.dec, motivo, campos);
+}
+// Atividade do item: no computador, aba Atividade do painel lateral de detalhes; no celular, gaveta. (O painel real mora na página do plano; no modelo ele sobe para o corpo.)
+function mdaRevAtividade(id) {
+  var i = mdaRevItem(id), nome = (estadoModeloAba.itens.filter(function(x) { return x.id === id; })[0] || {}).nome || 'Item';
+  var logs = i.par.map(function(p) {
+    var descricao = p.motivo;
+    if ((p.campos || []).length) descricao = 'Campos: ' + p.campos.map(mdaCampoRotulo).join(', ') + '. ' + descricao;   // [bloco:revisao-recusa-campo]
+    return { acao: p.dec === 'APROVOU' ? 'Aprovou' : 'Recusou', usuario: p.quem, data: p.q, descricao: descricao };
+  });
+  if (i.altQ) logs.push({ acao: 'Alterou', usuario: 'Responsável pelo plano', data: i.altQ, descricao: '' });
+  logs.reverse();
+  var panel = document.getElementById('detp-panel');
+  if (window.innerWidth > 768 && panel) {
+    if (panel.parentElement !== document.body) document.body.appendChild(panel);
+    _auditCarregado = true;
+    abrirPainelDetalhes('atividade');
+    var cont = document.getElementById('detp-view-atividade');
+    if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum registro para este item.</p>';
+    cont.insertAdjacentHTML('afterbegin', '<p class="ds-texto-leve">' + escapeHtml(nome) + '</p>');
+    return;
+  }
+  uiSheetAbrir({ titulo: 'Atividade', corpo: '<p class="ds-texto-leve">' + escapeHtml(nome) + '</p>' + (logs.length ? logs.map(function(l) { return '<p><strong>' + l.acao + '</strong> · ' + escapeHtml(l.usuario) + ' · ' + l.data + (l.descricao ? '<br>' + escapeHtml(l.descricao) : '') + '</p>'; }).join('') : '<p>Nenhum registro para este item.</p>') });
+}
+// o que mudou desde que a análise abriu (alimenta "Ver mudanças" com o relatório do componente components_mudancas_revisao)
+function mdaRevMudancas() {
+  var al = estadoModeloAba.itens.filter(function(x) { return mdaRev.rodada > 1 && mdaRevItem(x.id).altEm === mdaRev.rodada - 1; }).map(function(x) {
+    return { tipo: 'ELEMENTO', rotulo: (x.codigo ? x.codigo + ' ' : '') + x.nome, campos: mdaRevItem(x.id).campos || [{ campo: 'Descricao', de: 'Texto anterior', para: 'Texto ajustado pelo elaborador' }] };
+  });
+  var e = mdaRev.rodada > 1 ? mdaRev.extras : { add: [], rem: [] };
+  return { adicionados: e.add, removidos: e.rem, alterados: al, total: al.length + e.add.length + e.rem.length };
+}
+function mdaRevVerMudancas() { _mrv.dados = { disponivel: true, abertura: '', mudancas: mdaRevMudancas() }; mrvAbrir(); }
+function mdaRevFaixa() {
+  var b = document.getElementById('mda-rev-faixa'), ver = !!mdaRev && mdaRev.status !== 'Em Execução';
+  b.classList.toggle('hidden', !ver);
+  if (!ver) return;
+  var m = mdaRevMudancas(), celular = window.innerWidth <= 768, c = mdaRevContagens();
+  var n = { PENDENTE: c.aRev, RECUSADO: c.no, APROVADO: c.ok }, cor = MDA_BADGE.pending;   // só informa: uma cor única, a da faixa
+  // celular: só ícone e número (o nome vai no tooltip); desktop: número e nome por extenso, sem ícone
+  var decisoes = MDA_REV_DECISOES.map(function(d) {
+    var k = n[d[0]], nome = d[0] === 'PENDENTE' ? 'a revisar' : (d[0] === 'RECUSADO' ? 'recusado' : 'aprovado') + (k === 1 ? '' : 's');
+    return '<span class="ds-badge ' + cor + '" data-title="' + d[1] + '">' + (celular ? '<span class="material-symbols-outlined" aria-hidden="true">' + d[2] + '</span>' + k : k + ' ' + nome) + '</span>';
+  }).join('');
+  b.innerHTML = '<div class="ds-faixa-revisao__txt"><span class="material-symbols-outlined" aria-hidden="true">difference</span><strong>Análise ' + mdaRev.rodada + '</strong>'
+    + '<span class="ds-faixa-revisao__resumo">' + decisoes + (m.total && !celular ? _mrvResumoHTML(m, true) : '') + '</span>'
+    + '</div>' + (m.total || celular ? '' : '<span class="ds-faixa-revisao__motivo">Nenhuma mudança até agora</span>')
+    + (m.total ? '<button type="button" class="ds-btn ds-btn--ghost ds-btn--sm' + (celular ? ' ds-btn--icon' : '') + '" data-on-click="ui.chamar" data-chamada-click="mdaRevVerMudancas()" data-title="Mudanças desde a última devolução"' + (celular ? ' aria-label="Ver mudanças desde a última devolução"' : '') + '><span class="material-symbols-outlined" aria-hidden="true">visibility</span>' + (celular ? '' : 'Ver mudanças') + '</button>' : '');
+  if (celular) uiMetaObservar(b.querySelector('.ds-faixa-revisao__resumo'), 'Há mais informações na revisão');   // o que não couber na linha some atrás das reticências
+}
+// a faixa tem uma forma para o celular e outra para o desktop: refaz ao cruzar o limite de 768px (girar o aparelho, redimensionar a janela)
+window.matchMedia('(max-width: 768px)').addEventListener('change', mdaRevFaixa);
+// [bloco:demo]
+// simula o elaborador corrigindo os recusados (e mais dois itens), acrescentando e removendo itens
+function mdaRevSimularAlteracoes() {
+  var SIM = [[{ campo: 'DataFimPrevisto', de: '30/06/2026', para: '31/08/2026' }, { campo: 'Responsavel', de: 'PROPLAN', para: 'João Lima' }], [{ campo: 'Descricao', de: 'Executar as ações previstas', para: 'Executar as ações previstas, com cronograma por etapa' }], [{ campo: 'CustoEstimado', de: 'R$ 12.000,00', para: 'R$ 18.500,00' }, { campo: 'Peso', de: '1', para: '2' }]];
+  var alvo = estadoModeloAba.itens.map(function(x) { return x.id; }).filter(function(id) { return mdaRevEstado(id).st === 'RECUSADO'; }).concat(['3', '5', '7']).filter(function(v, k, a) { return a.indexOf(v) === k; }).slice(0, 3);
+  alvo.forEach(function(id, k) { var i = mdaRevItem(id); i.alt = ++mdaRev.relogio; i.altEm = mdaRev.rodada; i.altQ = mdaRevAgora(); i.campos = SIM[k % SIM.length]; });
+  mdaRev.extras = { add: [{ tipo: 'ELEMENTO', rotulo: 'IT-120 Novo elemento de capacitação' }, { tipo: 'INDICADOR', rotulo: 'Taxa de capacitação concluída' }], rem: [{ tipo: 'ELEMENTO', rotulo: 'IT-108 Item de exemplo número 8' }] };
+  mdaRevAplicar();
+}
+// [/bloco]
+function mdaRevCorrigir(id) { var i = mdaRevItem(id); i.alt = ++mdaRev.relogio; i.altEm = mdaRev.rodada; i.altQ = mdaRevAgora(); mdaRevAplicar(); }
+function mdaRevDevolver() { mdaRev.status = 'Em Elaboração'; mdaRev.devolvido = true; mdaRev.quem = 'elaborador'; mdaRevAplicar(); }
+// reenviar com recusa ainda não tratada: não bloqueia (flexível por padrão), só confirma com a contagem
+function mdaRevReenviar() {
+  var sem = estadoModeloAba.itens.filter(function(x) { var e = mdaRevEstado(x.id); return e.st === 'RECUSADO' && !(mdaRevItem(x.id).alt > e.p.t); }).length;
+  if (sem) showConfirm('Reenviar mesmo assim?', sem + (sem === 1 ? ' item recusado ainda não foi alterado.' : ' itens recusados ainda não foram alterados.'), mdaRevReenviarJa);
+  else mdaRevReenviarJa();
+}
+function mdaRevReenviarJa() { mdaRev.rodada++; mdaRev.status = 'Em Análise'; mdaRev.devolvido = false; mdaRev.quem = 'revisor'; mdaRevAplicar(); }
+function mdaRevAprovarPlano() {
+  var c = mdaRevContagens();
+  if (c.aRev) { showMessage('warning', 'Revisão incompleta', 'Ainda há ' + c.aRev + (c.aRev === 1 ? ' item a revisar.' : ' itens a revisar.')); return; }
+  mdaRevEncerrar();
+}
+function mdaRevAprovarPendentes() { mdaRevAprovar(estadoModeloAba.itens.map(function(x) { return x.id; }).filter(function(id) { return !mdaRevDecidido(id); })); }
+// [bloco:demo]
+function mdaDemoSituacao(st) {
+  var b = document.getElementById('mda-badge-situacao'), tmp = document.createElement('span');
+  tmp.innerHTML = uiStatusPlanoHTML(st); b.className = tmp.firstChild.className; b.textContent = st;
+  uiTopoStatus('page-modelo-aba', st);
+}
+// [/bloco]
+// faixa (com a contagem das decisões) e as decisões em lote; a situação do plano é da página hospedeira (aqui, a de demonstração)
+function mdaRevPagina() {
+  mdaDemoSituacao(mdaRev ? mdaRev.status : 'Em Execução');   // [bloco:demo]
+  Array.prototype.forEach.call(document.querySelectorAll('.js-mda-rev-sel'), function(x) { x.classList.toggle('hidden', !mdaRevEmAnalise()); });
+  mdaRevFaixa();
+}
+// 3ª linha do celular: UM só badge colorido por item; o resto vira o cinza padrão. Decidido: o destaque é "Aprovado"/"Recusado" com ícone na frente
+function mdaRevMeta(id, lista) {
+  var e = mdaRevEstado(id).st, decidido = e === 'APROVADO' || e === 'RECUSADO', usou = decidido, saida = [];
+  lista.forEach(function(h) {
+    if (h.indexOf('ds-badge--success">Aprovado<') > -1) return;   // [bloco:badges-extras]   (o "Aprovado" de exemplo sai: o destaque agora é o parecer)
+    if (/ds-badge ds-badge--(?!neutral|mais)[a-z]+/.test(h)) { if (!usou) { usou = true; saida.push(h); return; } h = h.replace(/ds-badge ds-badge--[a-z]+/, 'ds-badge ds-badge--neutral'); }
+    saida.push(h);
+  });
+  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + MDA_BADGE[ap ? 'success' : 'danger'] + '"' + mdaRevParecerAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
+  return saida;
+}
+// parecer do item: o badge/aviso "Aprovado"/"Recusado" abre o que o revisor escreveu (gaveta), no web e no celular; o ⋮ → Atividade segue sendo o histórico inteiro
+function mdaRevParecerAttr(id) { return ' role="button" tabindex="0" data-on-click="ui.chamar" data-chamada-click="mdaRevParecer(\'' + id + '\')"'; }
+function mdaRevParecer(id) {
+  var e = mdaRevEstado(id); if (!e.p || (e.st !== 'APROVADO' && e.st !== 'RECUSADO')) return;
+  var ap = e.st === 'APROVADO', nome = (estadoModeloAba.itens.filter(function(x) { return x.id === id; })[0] || {}).nome || 'Item';
+  var rotulos = (e.p.campos || []).map(mdaCampoRotulo);   // [bloco:revisao-recusa-campo]
+  var corpo = '<div class="ds-stack ds-stack--3"><div class="ds-cluster"><span class="ds-badge ' + MDA_BADGE[ap ? 'success' : 'danger'] + '"><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'
+    + '<span class="ds-help">' + escapeHtml(e.p.quem) + ' · ' + escapeHtml(e.p.q) + '</span></div>'
+    + (rotulos.length ? '<div class="ds-cluster">' + rotulos.map(function(r) { return '<span class="ds-badge ds-badge--neutral">' + r + '</span>'; }).join('') + '</div>' : '')   // [bloco:revisao-recusa-campo]
+    + '<p>' + (e.p.motivo ? escapeHtml(e.p.motivo) : '<span class="ds-help">Sem motivo informado.</span>') + '</p></div>';
+  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="mdaRevFecharMotivo(); mdaRevAtividade(\'' + id + '\')">Ver histórico</button>'
+    + (window.innerWidth > 768 ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="mdaRevFecharMotivo()">Fechar</button>' : '');
+  // celular: gaveta; computador: modal (gaveta é só do celular)
+  if (window.innerWidth <= 768) uiSheetAbrir({ titulo: nome, corpo: corpo, rodape: rodape });
+  else {
+    document.getElementById('mda-rev-titulo').textContent = nome;
+    document.getElementById('mda-rev-corpo').innerHTML = corpo;
+    document.getElementById('mda-rev-rodape').innerHTML = rodape;
+    document.getElementById('mda-rev-modal').classList.remove('hidden');
+    bloquearFundo();
+  }
+}
+// botões da ação necessária: o mesmo desenho no desktop (célula de decisão) e no celular (4.ª linha do item, no lugar do progresso)
+function mdaRevBotoesPend(q) {
+  return '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdaRevAprovar(' + q + ')"><span class="material-symbols-outlined">check</span><span>Aprovar</span></button>'
+    + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdaRevRecusar(' + q + ')"><span class="material-symbols-outlined">cancel</span><span>Recusar</span></button>';
+}
+function mdaRevBotaoCorrigir(q) { return '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="mdaRevCorrigir(' + q + ')"><span class="material-symbols-outlined">edit</span><span>Corrigir</span></button>'; }
+// 4.ª linha do celular na revisão: a ação que o item pede (pendente → Aprovar/Recusar; recusado a corrigir → Corrigir); vazio = segue o progresso
+function mdaRevLinha4(i) {
+  if (!mdaRev || mdaRev.status === 'Em Execução') return '';
+  var e = mdaRevEstado(i.id), q = "'" + i.id + "'";
+  if (mdaRev.devolvido && mdaRev.quem === 'elaborador' && e.st === 'RECUSADO') return '<div class="ds-decisao">' + mdaRevBotaoCorrigir(q) + '</div>';
+  if (mdaRevEmAnalise() && e.st !== 'APROVADO' && e.st !== 'RECUSADO') return '<div class="ds-decisao">' + mdaRevBotoesPend(q) + '</div>';
+  return '';
+}
+// última coluna: pendente → botões de pendência (Aprovar/Recusar); decidido → "Aprovado"/"Recusado" no lugar do destaque; ⋮ sempre, com a decisão contrária e a Atividade
+function mdaRevCelula(i) {
+  var e = mdaRevEstado(i.id), id = i.id, q = "'" + id + "'";
+  var corrige = mdaRev.devolvido && mdaRev.quem === 'elaborador' && e.st === 'RECUSADO';
+  if (!mdaRevEmAnalise() && !corrige) return '';
+  var base = [{ icone: 'history', rotulo: 'Atividade', onclick: 'mdaRevAtividade(' + q + ')' },
+    { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
+    { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
+    { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }];
+  var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'mdaRevAprovar(' + q + ')' }, recusar = { icone: 'cancel', rotulo: 'Recusar', onclick: 'mdaRevRecusar(' + q + ')' };
+  var destaque, menuDesk, menuMob, motivo = e.p && e.p.motivo ? ' data-title="' + escapeHtml(e.p.motivo) + '"' : '';
+  if (corrige) {
+    destaque = mdaRevBotaoCorrigir(q);
+    menuDesk = base; menuMob = base;   // no celular o Corrigir está na 4.ª linha do item
+  } else if (e.st === 'APROVADO' || e.st === 'RECUSADO') {
+    var ap = e.st === 'APROVADO';
+    destaque = '<span class="ds-aviso-item ' + MDA_AVISO[ap ? 'success' : 'danger'] + '"' + motivo + mdaRevParecerAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
+    menuDesk = [ap ? recusar : aprovar].concat(base); menuMob = [Object.assign({}, ap ? recusar : aprovar, { principal: true })].concat(base);
+  } else {
+    destaque = mdaRevBotoesPend(q);
+    menuDesk = base; menuMob = base;   // no celular Aprovar/Recusar estão na 4.ª linha do item
+  }
+  return '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + destaque + acoesLinhaHTML('mda-' + id, menuDesk, { maxDireto: 0 }) + '</div>'
+    + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('mda-m-' + id, menuMob, { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
+}
+// botão principal da página (dividido): muda com a fase da revisão; as demais ações seguem na seta
+function mdaRevAcoesPrincipais() {
+  var c = mdaRevContagens();
+  if (mdaRev.devolvido) return [
+    { icone: 'send', rotulo: 'Reenviar para análise', onclick: 'mdaRevReenviar()', principal: true },
+    { icone: 'edit_note', rotulo: 'Simular: alterações do elaborador', onclick: 'mdaRevSimularAlteracoes()' }   // [bloco:demo]
+  ];
+  return [c.no ? { icone: 'undo', rotulo: 'Devolver com ' + c.no + (c.no === 1 ? ' recusa' : ' recusas'), onclick: 'mdaRevDevolver()', principal: true } : { icone: 'task_alt', rotulo: 'Aprovar plano', onclick: 'mdaRevAprovarPlano()', principal: true },
+    { icone: 'done_all', rotulo: 'Aprovar os itens a revisar', onclick: 'mdaRevAprovarPendentes()' }];
+}
+// [/bloco]
+
+// [bloco:demo]
+// Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
+function mdaTipoAtual() { return mdaRev ? 'revisar' : mdaCadeia ? 'cadeia' : (mdaSubtabela ? (mdaResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdaExpansao); }
+var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+function mdaCenariosGaveta() {
+  var atual = mdaTipoAtual();
+  var itens = MDA_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdaTipo('" + t[0] + "')" }); });
+  uiSheetAbrir({ titulo: 'Cenário da lista', corpo: '<div role="menu">' + _acoesLinhaItensHTML(itens, 'uiSheetFechar(); ') + '</div>' });
+}
+function mdaTipo(tipo) {
+  mdaRev = null; mdaCadeia = tipo === 'cadeia'; mdaResultados = tipo === 'arvore-subtabela-resultados' || mdaCadeia; mdaSubtabela = tipo === 'arvore-subtabela' || mdaResultados;
+  mdaExpansao = tipo === 'revisar' ? 'area' : (mdaSubtabela ? 'arvore' : tipo);
+  mdaCenario(null);
+  if (tipo === 'revisar') mdaRevIniciar(); else mdaPublicarAcoes();
+}
+// Cenário de demonstração: qtd = 0 (nada cadastrado), 1, 2… ou null (lista completa)
+function mdaCenario(qtd) {
+  var dados = mdaCadeia ? _mdaCadeiaDados() : mdaSubtabela ? _mdaSubtabelaDados() : mdaExpansao === 'arvore' ? _mdaArvoreDados() : _mdaDados();
+  mdaCenarioVazio = qtd === 0; mdaReorg = false; estadoModeloAba.itens = qtd === null ? dados : dados.slice(0, qtd);
+  estadoModeloAba.aba = 'todos'; _mdaVoltarAoInicio(); mdaSel.limpar(); mdaRenderAbas(); mdaRender();
+}
+// [/bloco]
+
+// ---- Ordenação (menu suspenso único do sistema: abrirMenuSelecao) ----
+var MDA_ROTULOS = {
+  nome: 'Nome',
+  coluna: 'Coluna da tela',   // [bloco:coluna-extra]
+  resp: 'Responsável',   // [bloco:responsavel]
+  status: 'Situação',   // [bloco:situacao-item]
+  progresso: 'Progresso',   // [bloco:progresso]
+  prazo: 'Prazo',   // [bloco:prazo]
+  coberturaQtd: 'Cobertura'   // [bloco:cobertura-ano]
+};
+function mdaMenuOrdenar(gatilho) {
+  abrirMenuSelecao(gatilho, [
+    { label: 'Ordenar por', itens: Object.keys(MDA_ROTULOS).map(function(c) { return { label: MDA_ROTULOS[c], ativo: estadoModeloAba.ordem === c, onclick: "mdaOrdenarPor('" + c + "')" }; }) },
+    { label: 'Ordem', itens: [
+      { label: 'Crescente', ativo: estadoModeloAba.dir === 'asc', onclick: "mdaDirecao('asc')" },
+      { label: 'Decrescente', ativo: estadoModeloAba.dir === 'desc', onclick: "mdaDirecao('desc')" }
+    ] }
+  ], { titulo: 'Ordenar' });
+}
+function mdaOrdenarPor(col) { estadoModeloAba.ordem = col; document.getElementById('mda-ord-rotulo').textContent = MDA_ROTULOS[col]; mdaRender(); }
+function mdaDirecao(dir) { estadoModeloAba.dir = dir; mdaRender(); }
+function mdaOrdenar(chave) {
+  var e = estadoModeloAba;
+  if (e.ordem === chave) e.dir = e.dir === 'asc' ? 'desc' : 'asc'; else { e.ordem = chave; e.dir = 'asc'; }
+  document.getElementById('mda-ord-rotulo').textContent = MDA_ROTULOS[e.ordem];
+  mdaRender();
+}
+
+// [bloco:modos]
+// Modos de visualização (celular): o botão circular do cabeçalho abre os modos na gaveta e passa a mostrar o ícone do modo escolhido
+var MDA_MODOS = [{ rotulo: 'Lista', icone: 'view_list' }, { rotulo: 'Quadro', icone: 'list_alt' }];
+function mdaModoMenu() {
+  var atual = Array.prototype.findIndex.call(document.querySelectorAll('#mda-secao .ds-modo'), function(b) { return b.getAttribute('aria-pressed') === 'true'; });
+  abrirMenuSelecao(document.getElementById('mda-modo-btn'), [{ itens: MDA_MODOS.map(function(m, k) { return { label: m.rotulo, ativo: k === atual, onclick: 'mdaModo(' + k + ')' }; }) }], { titulo: 'Modo de visualização' });
+}
+function mdaModo(k) {
+  document.querySelectorAll('#mda-secao .ds-modo').forEach(function(b, j) { b.setAttribute('aria-pressed', String(j === k)); });
+  document.getElementById('mda-modo-icone').textContent = MDA_MODOS[k].icone;
+}
+// [/bloco]
+
+// [bloco:exercicio]
+// ---- Filtro de exercício: lista suspensa do ano (web) e pílula no cabeçalho (celular); as opções abrem por abrirMenuSelecao (gaveta no celular) ----
+// Opções: os anos que têm itens (do mais novo ao mais antigo; o corrente sempre entra) e "Todos os exercícios". O item passa se o exercício dele é o escolhido (_mdaPassa).
+function _mdaExercicios() {
+  var anos = {};
+  anos[new Date().getFullYear()] = true;
+  estadoModeloAba.itens.forEach(function(i) { if (i.exercicio) anos[i.exercicio] = true; });
+  return Object.keys(anos).sort().reverse();
+}
+function mdaExercicioUI() {
+  var ex = estadoModeloAba.exercicio, rot = ex || 'Todos';
+  Array.prototype.forEach.call(document.querySelectorAll('#mda-secao .js-mda-exercicio-rotulo'), function(s) { s.textContent = rot; });
+  ['mda-exercicio-btn', 'mda-exercicio-btn-m'].forEach(function(id) { document.getElementById(id).setAttribute('aria-label', 'Exercício: ' + (ex || 'todos os exercícios')); });
+}
+function mdaExercicioMenu(idGatilho) {
+  var ex = estadoModeloAba.exercicio;
+  var itens = _mdaExercicios().map(function(a) { return { label: a, ativo: ex === a, onclick: "mdaExercicio('" + a + "')" }; });
+  abrirMenuSelecao(document.getElementById(idGatilho), [{ itens: itens }, { itens: [{ label: 'Todos os exercícios', ativo: !ex, onclick: "mdaExercicio('')" }] }], { titulo: 'Exercício' });
+}
+function mdaExercicio(ano) {
+  estadoModeloAba.exercicio = ano;
+  mdaExercicioUI();
+  _mdaVoltarAoInicio();
+  mdaRender();
+}
+// [/bloco]
+// [bloco:ferramenta-atualizar|reorganizar|expandir-tudo|ferramenta-baixar|ferramenta-imprimir]
+// ⋮ do cabeçalho no celular: as mesmas ferramentas da última coluna do desktop
+function mdaListaMenu() {
+  var lista = [
+    { icone: 'refresh', rotulo: 'Atualizar', onclick: 'mdaRender()' },   // [bloco:ferramenta-atualizar]
+    { icone: 'low_priority', rotulo: 'Reorganizar', onclick: 'mdaReorganizar()', desabilitado: document.getElementById('mda-btn-reorg').disabled },   // [bloco:reorganizar]
+    { icone: _mdaTudoAberto() ? 'unfold_less' : 'unfold_more', rotulo: _mdaTudoAberto() ? 'Recolher tudo' : 'Expandir tudo', onclick: 'mdaExpandirTodos()', desabilitado: document.getElementById('mda-btn-expandir').disabled },   // [bloco:expandir-tudo]
+    { icone: 'download', rotulo: 'Baixar', desabilitado: true },   // [bloco:ferramenta-baixar]
+    { icone: 'print', rotulo: 'Imprimir', desabilitado: true }   // [bloco:ferramenta-imprimir]
+  ].map(_acoesLinhaNormalizar);
+  uiSheetAbrir({ titulo: 'Lista', corpo: '<div role="menu">' + _acoesLinhaItensHTML(lista, 'uiSheetFechar(); ') + '</div>' });
+}
+// [/bloco]
+
+uiRegistrarAcoes('pages_modelo_aba', {
+  '1': function () { showMessage('info', 'Modelo', 'Ação do botão da aba'); },   // [bloco:acao-aba]
+  '36': function () { showMessage('info', 'Modelo', 'Na página real, abre a outra aba'); },   // [bloco:demo]
+  '23': function () { mdaModo(Array.prototype.indexOf.call(this.parentNode.children, this)); },   // [bloco:modos]
+  '28': function () { uiFerramentasAlternar(this); },
+  '29': function () { mdaReorganizar(); },   // [bloco:reorganizar]
+  '30': function () { mdaReorgSair(false); },   // [bloco:reorganizar]
+  '31': function () { mdaReorgSair(true); },   // [bloco:reorganizar]
+  '32': function () { mdaReorgRestaurar(); },   // [bloco:reorganizar]
+  '33': function () { mdaExpandirTodos(); },   // [bloco:expandir-tudo]
+  '34': function () { mdaDetalhesFechar(); },   // [bloco:painel-item]
+  '35': function () { mdaRamoMais(this.dataset.aclick0); },   // [bloco:carregar-mais]
+  '26': function () { var id = this.dataset.aclick0; mdaAbertos[id] = !mdaAbertos[id]; mdaAplicarExpansao(); },   // [bloco:expansao-area|expansao-arvore]
+  '27': function () { showMessage('info', 'Modelo', 'Ação necessária: ' + this.dataset.aclick0); },   // [bloco:alerta-linha]
+  '2': function () { mdaRender(); },   // [bloco:ferramenta-atualizar]
+  '3': function () { uiBuscaAbrir(document.getElementById('mda-search-wrap'), true); },   // [bloco:busca]
+  '4': function () { estadoModeloAba.busca = this.value; _mdaVoltarAoInicio(); document.getElementById('mda-busca-limpar').classList.toggle('hidden', !this.value); mdaRender(); },   // [bloco:busca]
+  '5': function () { var i = document.getElementById('mda-busca'); i.value = ''; estadoModeloAba.busca = ''; this.classList.add('hidden'); mdaRender(); i.focus(); },   // [bloco:busca]
+  '6': function () { mdaMenuFiltro(this, 'tipo', MDA_TIPOS, 'Tipo'); },   // [bloco:filtros]
+  '7': function () { mdaFiltrar('tipo', ''); },   // [bloco:filtros]
+  '8': function () { mdaMenuSituacao(this); },   // [bloco:filtros]
+  '9': function () { mdaLimparSituacao(); },   // [bloco:filtros]
+  '10': function () { mdaLimparFiltros(); },   // [bloco:limpar-filtros]
+  '11': function () { mdaSel.limpar(); },   // [bloco:selecao]
+  '12': function () { showConfirm('Excluir selecionados', 'Esta ação é só um exemplo do modelo.', function() {}); },   // [bloco:selecao]
+  '13': function () { estadoModeloAba.itensPorPagina = Number(this.value); _mdaVoltarAoInicio(); mdaRender(); },
+  '14': function () { estadoModeloAba.paginaAtual--; mdaRender(); },
+  '20': function () { estadoModeloAba.paginaAtual = Number(this.value); mdaRender(); },
+  '21': function () { estadoModeloAba.paginaAtual++; mdaRender(); },
+  '15': function () { mdaMenuOrdenar(this); },
+  '16': function () { mdaSel.todos(this.checked); },   // [bloco:selecao]
+  '17': function () { mdaOrdenar(this.dataset.achave); },
+  '19': function () { mdaSel.alternar(this.dataset.achange0, this.checked); }   // [bloco:selecao]
 });
 </script>
 
@@ -23168,6 +24637,12 @@ function _detGruposMenuPlano(p) {
 // ---- Celular: o botão flutuante só tem as ações da ABA; as do plano ficam no ⋮ do topo (gaveta "Plano": detAbrirGavetaPlano) --------------------
 // Cada aba registra em DET_ACOES_ABA[idDaAba] uma função que devolve suas ações (formato de acoesLinhaHTML; a 1ª visível é a principal do botão).
 var DET_ACOES_ABA = {};
+// Puxar para atualizar (celular): atualiza a aba aberta. Cada aba registra em DET_ATUALIZAR_ABA[idDaAba] a função que a recarrega.
+var DET_ATUALIZAR_ABA = {};
+uiPuxarParaAtualizar('page-plano-detalhe', function() {
+  var fn = DET_ATUALIZAR_ABA[_detAbaAtivaId()];
+  if (fn) fn();
+});
 function detFabAtualizar() {
   const pagina = document.getElementById('page-plano-detalhe');
   if (!pagina || !dadosDetalhados || !dadosDetalhados.plano) return;
@@ -32621,6 +34096,15 @@ function navigate(pageName, extra) {
         { label: 'Template modelo' }
       ]);
       if (typeof initModelo === 'function') initModelo();
+      break;
+
+    case 'modelo-aba':
+      document.getElementById('page-modelo-aba').classList.remove('hidden');
+      setBreadcrumb([
+        { label: 'Planejar' },
+        { label: 'Template da aba' }
+      ]);
+      if (typeof initModeloAba === 'function') initModeloAba();
       break;
 
     case 'modelo-modal':
