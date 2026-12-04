@@ -15716,7 +15716,7 @@ uiRegistrarAcoes('pages_calendario', {
        5. TABELA .......... seleção, cabeçalho ordenável, linha com ações sobrepostas no hover, estados de carregando e vazio.
                             REGRA DA LINHA DO ITEM (web): a coluna do nome tem UMA linha principal (o nome, com o tipo e o código) e, abaixo, no máximo um aviso (.ds-aviso-item: texto pequeno, sem selo, sem botão, sem ícone). Selo/badge nunca entra na 2ª linha. Situação do item (Novo, Alterado nesta revisão, Venceu há n dias, Apaga em n dias…) é aviso; no celular o aviso toma o lugar do prazo.
                             ITEM NO CELULAR (4 linhas): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª badges e responsável · 4ª progresso (ou a ação da revisão).
-       6. PAGINADOR ....... o único do sistema (.ds-paginador-rodape), na base da tabela (a árvore não pagina)
+       6. PAGINADOR ....... o único do sistema (.ds-paginador-rodape), na base da tabela (a árvore pagina pelos itens de nível 0)
      Todo modal que a página tiver vai para o body sozinho (index.html); modal novo nunca precisa ser movido à mão. -->
 <div id="page-modelo" class="js-pagina ds-pagina hidden">
 
@@ -15911,8 +15911,8 @@ uiRegistrarAcoes('pages_calendario', {
   </div>
   <!-- [/bloco] -->
 
-  <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar e ele some. A árvore não pagina. -->
-  <div id="mdl-paginador"></div> <!-- [bloco:!expansao-arvore] -->
+  <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar e ele some. A árvore pagina pelos itens de nível 0 (os filhos vão junto do pai). -->
+  <div id="mdl-paginador"></div>
 </div>
 
 <script>
@@ -15942,7 +15942,7 @@ var estadoModelo = {
   decisao: '',   // [bloco:revisao]
   exercicio: String(new Date().getFullYear()),   // [bloco:exercicio]   ('' = todos os exercícios; o padrão é o ano corrente)
   ordem: 'nome', dir: 'asc',
-  paginaAtual: 1, itensPorPagina: 10,   // [bloco:!expansao-arvore]
+  paginaAtual: 1, itensPorPagina: 10,
   qtdMobile: 20
 };
 // [bloco:demo]
@@ -16173,13 +16173,11 @@ function _mdlFiltrando() {
   ].some(Boolean);
 }
 // [/bloco]
-// [bloco:abas|busca|filtros|exercicio|revisao|!expansao-arvore]
-// volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca, filtro ou exercício passa por aqui
+// volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca, filtro, exercício ou tamanho de página passa por aqui
 function _mdlVoltarAoInicio() {
-  estadoModelo.paginaAtual = 1;   // [bloco:!expansao-arvore]
+  estadoModelo.paginaAtual = 1;
   estadoModelo.qtdMobile = 20;
 }
-// [/bloco]
 // [bloco:expansao-arvore]
 // lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
 function _mdlLoteArvore(itens, n) {
@@ -16187,6 +16185,13 @@ function _mdlLoteArvore(itens, n) {
   for (var k = 0; k < itens.length; k++) if ((itens[k].nivel || 0) === 0 && ++raizes > n) return itens.slice(0, k);
   return itens;
 }
+// página da árvore no computador: o paginador conta só os itens de nível 0, e cada um leva toda a descendência (a página nunca corta um ramo)
+function _mdlPaginaArvore(itens, e) {
+  var ramos = [];
+  itens.forEach(function(i) { if (!(i.nivel || 0) || !ramos.length) ramos.push([]); ramos[ramos.length - 1].push(i); });
+  return [].concat.apply([], uiPaginarLista(ramos, e));
+}
+function _mdlRaizesQtd(itens) { return itens.filter(function(i) { return !(i.nivel || 0); }).length; }
 // [/bloco]
 
 // [bloco:abas]
@@ -16212,27 +16217,26 @@ function mdlRender(anexar) {
   var e = estadoModelo, tbody = document.getElementById('mdl-tbody');
   mdlRevPagina();   // [bloco:revisao]   (situação, faixa, pílulas e decisões em lote)
   var todos = mdlConjunto().itens, nada = !e.itens.length;
-  var total = todos.length;   // [bloco:!expansao-arvore]
+  var total;
+  if (mdlExpansao !== 'arvore') total = todos.length;   // [variante:!expansao-arvore]
+  if (mdlExpansao === 'arvore') total = _mdlRaizesQtd(todos);   // [variante:expansao-arvore]   (a árvore pagina pelos itens de nível 0)
   var colunas = document.querySelectorAll('#mdl-tabela thead th').length;
   // Celular: sem paginador, carrega ao rolar (uiRolagemInfinita); desktop: página a página
   var mobile = window.innerWidth <= 768;
   var pag;
   if (mdlExpansao !== 'arvore') pag = mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);   // [variante:!expansao-arvore]
-  if (mdlExpansao === 'arvore') pag = mobile ? _mdlLoteArvore(todos, e.qtdMobile) : todos;   // [variante:expansao-arvore]
+  if (mdlExpansao === 'arvore') pag = mobile ? _mdlLoteArvore(todos, e.qtdMobile) : _mdlPaginaArvore(todos, e);   // [variante:expansao-arvore]
   if (mdlReorg) pag = todos;   // [bloco:reorganizar]
   if (anexar && e._renderQtd) {
     if (pag.length > e._renderQtd) { _mdlAnexarLinhas(tbody, pag, e._renderQtd, colunas); e._renderQtd = pag.length; _mdlDepoisDeDesenhar(); }
     return;
   }
-  // [bloco:!expansao-arvore]
   if (!document.getElementById('mdl-pag')) document.getElementById('mdl-paginador').innerHTML = uiPaginadorRodapeHTML('mdl-pag', { tamanho: 'pages_modelo.13', anterior: 'pages_modelo.14', pagina: 'pages_modelo.20', proximo: 'pages_modelo.21' });
   uiPaginadorRodapeAtualizar('mdl-pag', e, total);
   // Paginador: só quando há o que paginar (total acima do menor tamanho de página) e fora do celular
   var semPaginador = nada || total <= 10 || mobile;
   if (mdlReorg) semPaginador = true;   // [bloco:reorganizar]
-  if (mdlExpansao === 'arvore') semPaginador = true;   // [bloco:demo]
   document.getElementById('mdl-paginador').classList.toggle('hidden', semPaginador);
-  // [/bloco]
   Array.prototype.forEach.call(document.querySelectorAll('#mdl-tabela [data-achave]'), function(th) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
@@ -17036,10 +17040,10 @@ uiRegistrarAcoes('pages_modelo', {
   '10': function () { mdlLimparFiltros(); },   // [bloco:limpar-filtros]
   '11': function () { mdlSel.limpar(); },   // [bloco:selecao]
   '12': function () { showConfirm('Excluir selecionados', 'Esta ação é só um exemplo do modelo.', function() {}); },   // [bloco:selecao]
-  '13': function () { estadoModelo.itensPorPagina = Number(this.value); _mdlVoltarAoInicio(); mdlRender(); },   // [bloco:!expansao-arvore]
-  '14': function () { estadoModelo.paginaAtual--; mdlRender(); },   // [bloco:!expansao-arvore]
-  '20': function () { estadoModelo.paginaAtual = Number(this.value); mdlRender(); },   // [bloco:!expansao-arvore]
-  '21': function () { estadoModelo.paginaAtual++; mdlRender(); },   // [bloco:!expansao-arvore]
+  '13': function () { estadoModelo.itensPorPagina = Number(this.value); _mdlVoltarAoInicio(); mdlRender(); },
+  '14': function () { estadoModelo.paginaAtual--; mdlRender(); },
+  '20': function () { estadoModelo.paginaAtual = Number(this.value); mdlRender(); },
+  '21': function () { estadoModelo.paginaAtual++; mdlRender(); },
   '15': function () { mdlMenuOrdenar(this); },
   '16': function () { mdlSel.todos(this.checked); },   // [bloco:selecao]
   '17': function () { mdlOrdenar(this.dataset.achave); },
@@ -18793,6 +18797,8 @@ uiRegistrarAcoes('pages_modelo_scratch', {
     </table>
   </div>
 
+  <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar e ele some. A árvore pagina pelos itens de nível 0 (os filhos vão junto do pai). -->
+  <div id="cat-paginador"></div>
 </div>
 
 <script>
@@ -18819,6 +18825,7 @@ var estadoCatalogoIndicadores = {
   tipo: '', status: '', frequencia: '', atribuicao: '', alerta: '',
   exercicio: String(new Date().getFullYear()),   // '' = todos os exercícios; o padrão é o ano corrente
   ordem: 'nome', dir: 'asc',
+  paginaAtual: 1, itensPorPagina: 10,
   qtdMobile: 20
 };
 var catAbertos = {};
@@ -19100,6 +19107,7 @@ function _catFiltrando() {
 }
 // volta ao 1º lote do celular: toda mudança de aba, busca ou filtro passa por aqui
 function _catVoltarAoInicio() {
+  estadoCatalogoIndicadores.paginaAtual = 1;
   estadoCatalogoIndicadores.qtdMobile = 20;
 }
 // lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
@@ -19108,6 +19116,13 @@ function _catLoteArvore(itens, n) {
   for (var k = 0; k < itens.length; k++) if ((itens[k].nivel || 0) === 0 && ++raizes > n) return itens.slice(0, k);
   return itens;
 }
+// página da árvore no computador: o paginador conta só os itens de nível 0, e cada um leva toda a descendência (a página nunca corta um ramo)
+function _catPaginaArvore(itens, e) {
+  var ramos = [];
+  itens.forEach(function(i) { if (!(i.nivel || 0) || !ramos.length) ramos.push([]); ramos[ramos.length - 1].push(i); });
+  return [].concat.apply([], uiPaginarLista(ramos, e));
+}
+function _catRaizesQtd(itens) { return itens.filter(function(i) { return !(i.nivel || 0); }).length; }
 
 // ---- Filtro de exercício: lista suspensa do ano (web) e pílula no cabeçalho (celular); as opções abrem por abrirMenuSelecao (gaveta no celular) ----
 // Opções: os anos com uso em plano vivo, o corrente e o próximo (do mais novo ao mais antigo), e "Todos os exercícios" (spec indicadores_entre_planos §20.3)
@@ -19155,14 +19170,22 @@ function catRenderAbas() {
 function catRender(anexar) {
   var e = estadoCatalogoIndicadores, tbody = document.getElementById('cat-tbody');
   var todos = catConjunto().itens, nada = !e.itens.length;
+  var total;
+  total = _catRaizesQtd(todos);   // a árvore pagina pelos itens de nível 0
   var colunas = document.querySelectorAll('#cat-tabela thead th').length;
+  // Celular: sem paginador, carrega ao rolar (uiRolagemInfinita); desktop: página a página
   var mobile = window.innerWidth <= 768;
   var pag;
-  pag = mobile ? _catLoteArvore(todos, e.qtdMobile) : todos;
+  pag = mobile ? _catLoteArvore(todos, e.qtdMobile) : _catPaginaArvore(todos, e);
   if (anexar && e._renderQtd) {
     if (pag.length > e._renderQtd) { _catAnexarLinhas(tbody, pag, e._renderQtd); e._renderQtd = pag.length; _catDepoisDeDesenhar(); }
     return;
   }
+  if (!document.getElementById('cat-pag')) document.getElementById('cat-paginador').innerHTML = uiPaginadorRodapeHTML('cat-pag', { tamanho: 'pages_catalogo_indicadores.13', anterior: 'pages_catalogo_indicadores.14', pagina: 'pages_catalogo_indicadores.20', proximo: 'pages_catalogo_indicadores.21' });
+  uiPaginadorRodapeAtualizar('cat-pag', e, total);
+  // Paginador: só quando há o que paginar (total acima do menor tamanho de página) e fora do celular
+  var semPaginador = nada || total <= 10 || mobile;
+  document.getElementById('cat-paginador').classList.toggle('hidden', semPaginador);
   Array.prototype.forEach.call(document.querySelectorAll('#cat-tabela [data-achave]'), function(th) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
@@ -19568,6 +19591,10 @@ uiRegistrarAcoes('pages_catalogo_indicadores', {
   '8': function () { catMenuSituacao(this); },
   '9': function () { catLimparSituacao(); },
   '10': function () { catLimparFiltros(); },
+  '13': function () { estadoCatalogoIndicadores.itensPorPagina = Number(this.value); _catVoltarAoInicio(); catRender(); },
+  '14': function () { estadoCatalogoIndicadores.paginaAtual--; catRender(); },
+  '20': function () { estadoCatalogoIndicadores.paginaAtual = Number(this.value); catRender(); },
+  '21': function () { estadoCatalogoIndicadores.paginaAtual++; catRender(); },
   '15': function () { catMenuOrdenar(this); },
   '17': function () { catOrdenar(this.dataset.achave); },
   '18': function () { estadoCatalogoIndicadores.aba = this.dataset.aclick0; _catVoltarAoInicio(); catRenderAbas(); catRender(); },
