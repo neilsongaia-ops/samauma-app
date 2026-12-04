@@ -9,31 +9,7 @@
      (seletor `:is(#det-aba-elementos, ...)`, `.el-tabela`…) ficam no host,
      em pages_plano_detalhe_css. -->
 <style>
-/* CSS do Autocomplete */
-.autocomplete-list {
-  position: absolute; top: 100%; left: 0; right: 0;
-  background: var(--ds-color-surface); border: 1px solid var(--ds-color-border); border-top: none;
-  border-radius: 0 0 var(--ds-r-md) var(--ds-r-md); max-height: 200px; overflow-y: auto;
-  z-index: 100; box-shadow: var(--ds-shadow-2);
-}
-.autocomplete-item { padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--ds-color-border); font-size: 0.9rem; }
-.autocomplete-item:hover { background-color: var(--ds-color-surface-2); }
-
 .el-alerta-ico { font-size: 16px; color: var(--ds-color-warning-fg); flex-shrink: 0; }
-#group-vinculo-contribui { margin-top: var(--ds-space-4); }
-
-/* Peso (1-5): quadrados de seleção única — clicar no já selecionado desmarca (volta ao peso 1) */
-.el-peso-bolas { display: inline-flex; gap: 6px; }
-.el-peso-bola {
-  width: 36px; height: 36px; border-radius: var(--ds-r-md); border: 1px solid var(--ds-color-border);
-  background: var(--ds-color-surface); color: var(--ds-color-text-muted); font-weight: var(--ds-weight-bold); font-size: 0.95rem;
-  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-}
-.el-peso-bola:hover { border-color: var(--ds-color-action); }
-.el-peso-bola.cheia { background: var(--ds-color-action); border-color: var(--ds-color-action); color: var(--ds-color-on-action); }
-body.high-contrast .el-peso-bola { background: #000; border-color: #fff; color: #fff; }
-body.high-contrast .el-peso-bola.cheia { background: var(--ds-color-action); border-color: var(--ds-color-action); }
-
 /* ── MODO ORGANOGRAMA ─────────────────────────── */
 .org-root { display: flex; flex-direction: column; border-top: 2px solid var(--ds-color-border); }
 .org-toolbar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -136,7 +112,6 @@ body.org-fs-active, body.org-fs-active #main-content { overflow: hidden !importa
 .org-card:hover .acoes-linha, .org-card:focus-within .acoes-linha, .org-card.selecionada .acoes-linha,
 .org-card .acoes-linha:has([aria-expanded="true"]) { opacity: 1; pointer-events: auto; }
 .org-root.is-dragging .org-card .acoes-linha { opacity: 0 !important; pointer-events: none !important; }
-
 
 /* Cartão do plano (raiz) */
 .org-card-plano {
@@ -737,7 +712,6 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
   box-sizing: border-box;
 }
 
-
 /* ===== Só da aba Elementos (vieram de pages_plano_detalhe_css.html em 2026-12-04; não são componentes do design system) ===== */
 /* Os modos de visualização deixam o conteúdo transbordar (menus do ⋮ e o organograma em tela cheia não são cortados) */
 #modo-arvore,
@@ -840,268 +814,727 @@ body.high-contrast .gantt-row.selecionada {
 @media (max-width: 768px) { .elimp-opcao { min-height: 44px; } }
 </style>
 
-<div id="modal-novo-elemento" class="modal-overlay hidden" data-app-portal data-fechar="fecharModalElemento" data-on-click="el.1">
-  <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-elemento">
+<!-- MODAL: novo / editar elemento — gerado do modelo do modal (app_elementos_modal.html; entrada elmAbrir) -->
+<!-- ARQUIVO: app_elementos_modal.html
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:acao-data,acordeao,area-texto,aviso,campo-acao,campo-cor,campo-data,campo-texto,contador,contexto,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
+     A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
+     Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela.
+     Modal "Novo elemento" / "Editar elemento" (migrado do antigo #modal-novo-elemento em 2026-12-04; checklist aprovado pelo dono).
+     Entrada: elmAbrir({}) novo · elmAbrir({ idPai }) novo filho · elmAbrir({ id }) edição; nas ações por data-chamada-click, elmAbrirNovo() / elmAbrirFilho(id) / elmAbrirEdicao(id). -->
 
-    <button type="button" class="btn-icon-close" data-on-click="el.4" data-title="Fechar" aria-label="Fechar">
-      <span class="material-symbols-outlined">close</span>
-    </button>
+  <div id="elm-modal" class="modal-overlay hidden" data-app-portal="1" data-fechar="elmCancelar">
+    <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="elm-titulo">
 
-    <div class="ds-wizard">
-      <aside class="ds-wizard__trilha">
-        <div class="ds-wizard__cabecalho">
-          <span class="ds-wizard__contexto" id="elwiz-eyebrow">&nbsp;</span>
-          <h3 class="ds-wizard__titulo" id="titulo-modal-elemento">Novo elemento</h3>
-        </div>
+      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="elmCancelar()" data-title="Fechar" aria-label="Fechar">
+        <span class="material-symbols-outlined">close</span>
+      </button>
 
-        <div id="elwiz-contexto-pai" class="ds-aviso hidden">
-          <span class="material-symbols-outlined">subdirectory_arrow_right</span>
-          <span>Dentro de <strong id="lbl-nome-pai"></strong></span>
-        </div>
+      <div class="ds-wizard">
+        <aside class="ds-wizard__trilha">
+          <div class="ds-wizard__cabecalho">
+            <span class="ds-wizard__contexto" id="elm-contexto"></span>
+            <h3 class="ds-wizard__titulo" id="elm-titulo">Novo elemento</h3>
+          </div>
+          <div class="ds-wizard__etapas" id="elm-etapas"><!-- elmTrilha() --></div>
+          <div class="ds-wizard__andamento">
+            <div class="ds-wizard__barra"><span class="ds-wizard__barra-preenchimento" id="elm-barra"></span></div>
+          </div>
+        </aside>
 
-        <div class="ds-wizard__etapas" id="elwiz-rail-lista"><!-- injetado via JS: _elwizRenderRail() --></div>
-        <div class="ds-wizard__andamento">
-          <div class="ds-wizard__barra"><span class="ds-wizard__barra-preenchimento" id="elwiz-rail-fill"></span></div>
-          <span id="elwiz-rail-contador">Etapa 1 de 4</span>
-        </div>
-      </aside>
+        <div class="ds-wizard__corpo">
+          <div class="ds-wizard__topo">
+            <h2 class="ds-wizard__titulo-etapa" id="elm-etapa-titulo">Identificação</h2>
+            <span class="ds-wizard__passo" id="elm-passo">1 de 4</span>
+          </div>
+          <div class="wizard-steps-viewport" id="elm-rolagem">
+          <form id="elm-form" novalidate>
 
-      <div class="ds-wizard__corpo">
-        <div class="wizard-steps-viewport">
-        <form id="form-novo-elemento" data-on-submit="el.5" novalidate>
-          <input type="hidden" name="idPlano" id="input-el-id-plano">
-          <input type="hidden" id="input-el-id-edicao">
-
-          <!-- ID do Pai Interno (Hidden) - Populado apenas no "Novo Filho" -->
-          <input type="hidden" name="idPaiInterno" id="input-el-pai-interno">
-
-          <!-- ETAPA 1: IDENTIFICAÇÃO (tipo, cor, título, vínculos) -->
-          <div class="wizard-step" data-step="1" id="wizard-step-1">
-            <h2 class="ds-wizard__titulo-etapa">Identificação</h2>
-
-            <!-- Elemento organizador: interruptor que SÓ encurta o formulário (sem prazo, esforço e responsáveis).
-                 Nenhuma regra muda; o marcador fica salvo só para a edição abrir curta também. -->
-            <div class="ds-switch-linha">
-              <label class="ds-switch">
-                <input type="checkbox" role="switch" id="elwiz-org-switch" aria-labelledby="elwiz-org-rotulo" data-on-change="el.6">
-                <span class="ds-switch__trilho"></span>
+            <!-- 1 IDENTIFICAÇÃO -->
+            <section class="wizard-step ds-wizard__grade" id="elm-etapa-1">
+              <!-- Elemento organizador: só agrupa; o interruptor encurta o formulário (sem Prazo e esforço nem Responsáveis) -->
+              <label class="ds-switch-linha ds-wizard__largo">
+                <span class="ds-switch"><input type="checkbox" role="switch" id="elm-org"><span class="ds-switch__trilho"></span></span>
+                <span>Elemento organizador <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Serve para agrupar outros elementos, como um eixo, uma perspectiva ou uma diretriz. Pula prazo, esforço e responsáveis e deixa o formulário mais curto.">info</span></span>
               </label>
-              <div id="elwiz-org-rotulo">Elemento organizador <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Serve para agrupar outros elementos, como um eixo, uma perspectiva ou uma diretriz. Pula prazo, esforço e responsáveis e deixa o formulário mais curto.">info</span></div>
-            </div>
-
-            <div class="ds-form-linha">
-              <div class="ds-field" style="flex:1; position:relative">
-                <label class="ds-label" for="input-el-tipo">Tipo de elemento <span class="ds-obrig">obrigatório</span></label>
-                <div style="position:relative">
-                  <input type="text" name="tipo" id="input-el-tipo" class="ds-input" required minlength="2" maxlength="80"
-                         placeholder="Ex: Objetivo, Ação, Meta..." autocomplete="off"
-                         data-on-input="el.7" data-on-focus="el.8"
-                         data-on-blur="el.9">
-                  <div id="el-tipo-suggestions" class="autocomplete-list hidden"></div>
-                </div>
-                <small class="ds-help ds-help--error hidden" id="input-el-tipo-erro"></small>
-              </div>
-
-              <div class="ds-field" style="flex:0 0 auto">
-                <label class="ds-label" for="input-el-cor" style="display:inline-flex; align-items:center; gap:4px">Cor
-                  <span class="material-symbols-outlined" style="font-size:15px; color:var(--ds-color-text-muted)" data-title="A cor segue o tipo até você escolher manualmente.">info</span>
-                </label>
-                <input type="color" name="cor" id="input-el-cor" class="ds-input" value="#1967d2"
-                       style="width:48px; height:40px; padding:2px; cursor:pointer" data-on-change="el.10">
-                <small class="ds-help ds-help--error hidden" id="input-el-cor-erro"></small>
-              </div>
-            </div>
-
-            <div class="ds-field hidden" id="el-tipo-tags-wrap">
-              <span class="ds-help">Já usados neste plano:</span>
-              <div id="el-tipo-tags"></div>
-            </div>
-
-            <div class="ds-field">
-              <label class="ds-label" for="input-el-titulo">Título <span class="ds-obrig">obrigatório</span></label>
-              <input type="text" name="titulo" id="input-el-titulo" class="ds-input" required minlength="5" maxlength="150"
-                     placeholder="Ex: Implantar novo sistema de gestão documental" autocomplete="off"
-                     data-on-input="el.11">
-              <small class="ds-contador"></small>
-              <small class="ds-help ds-help--error hidden" id="input-el-titulo-erro"></small>
-            </div>
-
-            <div class="ds-divisor"></div>
-
-            <div class="ds-secao-titulo">Vínculos <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Diga onde este elemento fica neste plano e para o que ele contribui nos planos superiores.">info</span></div>
-
-            <!-- Nada a configurar nesta etapa (primeiro elemento do plano e sem plano superior com itens) -->
-            <div id="wizard-el-vinculo-msg-vazio" class="wizard-msg-vazio hidden">
-              <span class="material-symbols-outlined">info</span>
-              <span>Ainda não há nada para vincular.</span>
-            </div>
-
-            <div id="wizard-el-vinculo-campos">
-              <!-- Campo 1 (ÚNICO): posição na árvore deste plano -->
-              <div class="ds-field" id="group-vinculo-interno">
-                <div id="el-selpai"></div>
-              </div>
-
-              <!-- Campo 2 (VÁRIOS): "contribui para", com direção — elementos deste plano e de planos superiores (SeletorLista) -->
-              <div class="ds-field" id="group-vinculo-contribui">
-                <div id="el-selcontrib"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- ETAPA 2: PRAZO E ESFORÇO (vigência, custo, peso) -->
-          <div class="wizard-step hidden" data-step="2" id="wizard-step-2">
-            <h2 class="ds-wizard__titulo-etapa">Prazo e esforço</h2>
-
-            <div class="ds-field">
-              <label class="ds-label">Vigência</label>
-              <div style="margin-bottom:10px">
-                <button type="button" class="ds-chip ds-chip--atalho" id="btn-herdar-datas" aria-pressed="false" data-on-click="el.12">
-                  <span class="material-symbols-outlined" aria-hidden="true">sync</span>
-                  <span id="lbl-herdar-datas">Usar vigência do plano</span>
-                </button>
-              </div>
-              <div class="ds-form-linha">
-                <div class="ds-field" id="campo-data-inicio">
-                  <label class="ds-label" style="font-weight:400">Início</label>
-                  <input type="date" name="inicio" class="ds-input">
-                </div>
-                <div class="ds-field" id="campo-data-fim">
-                  <label class="ds-label" style="font-weight:400">Fim (prazo)</label>
-                  <input type="date" name="fim" class="ds-input">
-                </div>
-              </div>
-            </div>
-
-            <div class="ds-form-linha">
-              <div class="ds-field">
-                <label class="ds-label">Custo estimado</label>
-                <input type="text" name="custo" id="input-el-custo" class="ds-input" placeholder="R$ 0,00" data-on-keyup="el.13">
+              <!-- Aviso de contexto (.ds-aviso): "Dentro de <elemento>" no novo filho -->
+              <div class="ds-aviso ds-wizard__largo hidden" id="elm-aviso-uso">
+                <span class="material-symbols-outlined">subdirectory_arrow_right</span>
+                <span id="elm-aviso-uso-texto"></span>
               </div>
               <div class="ds-field">
-                <label class="ds-label">Peso no desempenho do plano <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Sem definição, assume peso 1 (muito baixa).">info</span></label>
-                <input type="hidden" name="peso" id="input-el-peso" value="1">
-                <div id="el-peso-bolas"></div>
+                <label class="ds-label" for="elm-nome">Tipo de elemento <span class="ds-obrig">obrigatório</span></label>
+                <div class="ds-campo-acao" id="elm-nome-campo">
+                  <input type="text" id="elm-nome" class="ds-input" required minlength="2" maxlength="80" autocomplete="off" placeholder="Ex.: Objetivo, Ação, Meta">
+                  <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" id="elm-usar" aria-label="Escolher um tipo já usado no plano" data-on-click="ui.chamar" data-chamada-click="elmUsarClique()"><span class="material-symbols-outlined">list</span><span>Já usados</span></button>
+                </div>
+                <div class="ds-campo-rodape">
+                  <span class="ds-help hidden" id="elm-nome-sug"></span>
+                  <span class="ds-contador"></span>
+                </div>
               </div>
-            </div>
-          </div>
-
-          <!-- ETAPA 3: RESPONSÁVEIS (execução) -->
-          <div class="wizard-step hidden" data-step="3" id="wizard-step-3">
-            <h2 class="ds-wizard__titulo-etapa">Responsáveis</h2>
-
-            <div class="ds-secao-titulo" id="el-selresp-rotulo">Responsáveis pela execução <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Unidades ou servidores. Pode adicionar mais de um.">info</span></div>
-            <div id="el-selresp"></div>
-          </div>
-
-          <!-- ETAPA 4: DETALHES (opcional) — acordeão. Precisa continuar DENTRO do <form>:
-               handleSalvarElemento lê estes campos por form.<name>.value, como o resto do wizard. -->
-          <div class="wizard-step hidden" data-step="4" id="wizard-step-4">
-          <h2 class="ds-wizard__titulo-etapa">Detalhes</h2>
-
-          <div class="ds-acordeao">
-            <div class="ds-acordeao__item" id="wrap-el-localizacao">
-              <button type="button" class="ds-acordeao__cab" data-on-click="el.14">
-                <span class="material-symbols-outlined">location_on</span>
-                <span class="ds-acordeao__titulo">Localização</span>
-                <span class="material-symbols-outlined ds-acordeao__seta">add</span>
-              </button>
-              <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
-                <div class="ds-field">
-                  <input type="text" name="localizacao" id="input-el-localizacao" class="ds-input" minlength="3" maxlength="150"
-                         placeholder="Ex: Campus Sede">
-                  <small class="ds-contador"></small>
+              <div class="ds-field">
+                <label class="ds-label" for="elm-cor">Cor <span class="material-symbols-outlined ds-info" tabindex="0" data-title="A cor segue o tipo até você escolher outra. Tipos diferentes não repetem a cor no plano.">info</span></label>
+                <input type="color" id="elm-cor" class="ds-input ds-input--cor" value="#1967d2">
+                <div class="ds-campo-rodape"></div>
+              </div>
+              <div class="ds-field ds-wizard__largo">
+                <label class="ds-label" for="elm-titulo-el">Título <span class="ds-obrig">obrigatório</span></label>
+                <input type="text" id="elm-titulo-el" class="ds-input" required minlength="5" maxlength="150" autocomplete="off" placeholder="Ex.: Implantar novo sistema de gestão documental">
+                <div class="ds-campo-rodape">
+                  <span class="ds-contador"></span>
                 </div>
-              </div></div>
-            </div>
+              </div>
+              <div class="ds-field ds-wizard__largo" id="elm-ctx-sel"><div class="js-elm-seletor" id="elm-selelem"></div><div class="ds-campo-rodape"></div></div>
+              <div class="js-elm-seletor ds-wizard__largo" id="elm-selsup"></div>
+            </section>
 
-            <div class="ds-acordeao__item" id="wrap-el-justificativa">
-              <button type="button" class="ds-acordeao__cab" data-on-click="el.16">
-                <span class="material-symbols-outlined">balance</span>
-                <span class="ds-acordeao__titulo">Justificativa</span>
-                <span class="material-symbols-outlined ds-acordeao__seta">add</span>
-              </button>
-              <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
-                <div class="ds-field">
-                  <textarea name="justificativa" id="input-el-justificativa" class="ds-textarea" rows="2" minlength="10" maxlength="200"></textarea>
-                  <small class="ds-contador"></small>
+            <!-- 2 PRAZO E ESFORÇO -->
+            <section class="wizard-step ds-wizard__grade hidden" id="elm-etapa-2">
+              <div class="ds-field">
+                <label class="ds-label" for="elm-data">Início</label>
+                <div class="ds-campo-acao" data-acao-campo-data>
+                <input type="date" id="elm-data" class="ds-input">
+                  <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" id="elm-usar-vigencia" aria-label="Usar a vigência do plano no início e no fim" data-on-click="ui.chamar" data-chamada-click="elmUsarInicioPlano()"><span class="material-symbols-outlined">sync</span><span id="elm-usar-vigencia-rotulo">Vigência do plano</span></button>
                 </div>
-              </div></div>
-            </div>
+                <div class="ds-campo-rodape"></div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-label" for="elm-fim">Fim (prazo)</label>
+                <input type="date" id="elm-fim" class="ds-input">
+                <div class="ds-campo-rodape"></div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-label" for="elm-custo">Custo estimado</label>
+                <input type="text" id="elm-custo" class="ds-input" inputmode="numeric" autocomplete="off" placeholder="R$ 0,00">
+              </div>
+              <div class="ds-field">
+                <label class="ds-label" for="elm-peso">Peso no desempenho do plano <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Quanto este elemento pesa no desempenho do plano. Sem definição, assume peso 1 (muito baixa).">info</span></label>
+                <select id="elm-peso" class="ds-select"><option value="1">1 — Muito baixa</option><option value="2">2 — Baixa</option><option value="3">3 — Média</option><option value="4">4 — Alta</option><option value="5">5 — Muito alta</option></select>
+                <div class="ds-campo-rodape"></div>
+              </div>
+              <!-- Previsão de progresso (§13.3): só em elemento executável sem filhos, fora da lista de verificação, na janela estrutural do plano -->
+              <label class="ds-switch-linha ds-wizard__largo hidden" id="elm-prev-linha">
+                <span class="ds-switch"><input type="checkbox" role="switch" id="elm-prev"><span class="ds-switch__trilho"></span></span>
+                <span>Prever o progresso <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Sem previsão, o esperado cresce em linha reta do início ao fim. Com marcos (data e % acumulado), o esperado passa por eles: serve quando o ritmo não é constante.">info</span></span>
+              </label>
+              <div class="ds-field ds-wizard__largo hidden" id="elm-linhas-campo">
+                <span class="ds-label">Marcos <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Cada marco diz quanto do elemento deve estar pronto até a data (% acumulado, de 1 a 100, sem diminuir). As datas ficam entre o início e o fim do elemento; o fim vale 100 %.">info</span></span>
+                <div id="elm-linhas"></div>
+                <div class="ds-campo-rodape"></div>
+              </div>
+            </section>
 
-            <div class="ds-acordeao__item" id="wrap-el-comofazer">
-              <button type="button" class="ds-acordeao__cab" data-on-click="el.17">
-                <span class="material-symbols-outlined">route</span>
-                <span class="ds-acordeao__titulo">Metodologia</span>
-                <span class="material-symbols-outlined ds-acordeao__seta">add</span>
-              </button>
-              <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
-                <div class="ds-field">
-                  <textarea name="comoFazer" id="input-el-comofazer" class="ds-textarea" rows="2" minlength="10" maxlength="500"></textarea>
-                  <small class="ds-contador"></small>
+            <!-- 3 RESPONSÁVEIS -->
+            <section class="wizard-step ds-wizard__grade hidden" id="elm-etapa-3">
+              <div class="ds-field ds-wizard__largo" id="elm-resp-campo"><div class="js-elm-seletor" id="elm-selresp"></div><div class="ds-campo-rodape"></div></div>
+              <!-- Colaboração externa: fora da janela do plano (ou em plano privado) o interruptor fica desabilitado e o (i) diz por quê (achado 5 da revisão de UX) -->
+              <label class="ds-switch-linha ds-wizard__largo">
+                <span class="ds-switch"><input type="checkbox" role="switch" id="elm-colab"><span class="ds-switch__trilho"></span></span>
+                <span>Aberto à colaboração externa <span class="material-symbols-outlined ds-info" tabindex="0" id="elm-colab-info" data-title="">info</span></span>
+              </label>
+              <div class="ds-field ds-wizard__largo"><div class="js-elm-seletor" id="elm-selindicar"></div></div>
+            </section>
+
+            <!-- 4 DETALHES (só opcionais: opcional nunca leva rótulo) — grupos recolhidos; o que estiver preenchido abre ao editar -->
+            <section class="wizard-step ds-wizard__grade hidden" id="elm-etapa-4">
+              <div class="ds-acordeao ds-wizard__largo">
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="elmAcordeao(this)">
+                    <span class="material-symbols-outlined">location_on</span><span class="ds-acordeao__titulo">Localização</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><input type="text" id="elm-localizacao" class="ds-input" minlength="3" maxlength="150" aria-label="Localização" placeholder="Ex.: Campus Sede"><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
                 </div>
-              </div></div>
-            </div>
-
-            <div class="ds-acordeao__item" id="wrap-el-descricao">
-              <button type="button" class="ds-acordeao__cab" data-on-click="el.18">
-                <span class="material-symbols-outlined">subject</span>
-                <span class="ds-acordeao__titulo">Descrição complementar</span>
-                <span class="material-symbols-outlined ds-acordeao__seta">add</span>
-              </button>
-              <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
-                <div class="ds-field">
-                  <textarea name="descricao" id="input-el-descricao" class="ds-textarea" rows="2" minlength="10" maxlength="200"></textarea>
-                  <small class="ds-contador"></small>
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="elmAcordeao(this)">
+                    <span class="material-symbols-outlined">balance</span><span class="ds-acordeao__titulo">Justificativa</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><textarea id="elm-justificativa" class="ds-textarea" rows="2" minlength="10" maxlength="200" aria-label="Justificativa"></textarea><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
                 </div>
-              </div></div>
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="elmAcordeao(this)">
+                    <span class="material-symbols-outlined">route</span><span class="ds-acordeao__titulo">Metodologia</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><textarea id="elm-comofazer" class="ds-textarea" rows="2" minlength="10" maxlength="500" aria-label="Metodologia"></textarea><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
+                </div>
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="elmAcordeao(this)">
+                    <span class="material-symbols-outlined">subject</span><span class="ds-acordeao__titulo">Descrição complementar</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><textarea id="elm-descricao" class="ds-textarea" rows="2" minlength="10" maxlength="200" aria-label="Descrição complementar"></textarea><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
+                </div>
+              </div>
+            </section>
+          </form>
+          </div>
+
+          <div class="ds-wizard__rodape">
+            <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="elmCancelar()">Cancelar</button>
+            <div class="ds-wizard__rodape-dir">
+              <button type="button" class="ds-btn ds-btn--ghost hidden" id="elm-voltar" data-on-click="ui.chamar" data-chamada-click="elmIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
+              <button type="button" class="ds-btn ds-btn--primary" id="elm-continuar" data-on-click="ui.chamar" data-chamada-click="elmAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
+              <button type="button" class="ds-btn ds-btn--primary hidden" id="elm-salvar" data-on-click="ui.chamar" data-chamada-click="elmSalvar()"><span class="material-symbols-outlined">save</span>Salvar elemento</button>
             </div>
-          </div>
-          </div>
-        </form>
-
-        <!-- ETAPA 3 (continuação): COLABORAÇÃO EXTERNA — ação diferida: só grava ao Salvar
-             (fica fora do <form> pois handleSalvarElemento lê o checkbox por id, como o
-             restante do wizard). Mesmo data-step="3": entra/sai de vista junto com o bloco
-             de Responsáveis, formando uma única etapa visual. -->
-        <div class="wizard-step hidden" data-step="3" id="wizard-step-3-colab">
-          <div class="ds-divisor"></div>
-
-          <div class="ds-secao-titulo">Colaboração externa <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Permite que unidades e servidores fora do escopo deste plano participem deste elemento. As solicitações ficam sujeitas ao aceite de quem já é responsável.">info</span></div>
-          <div class="ds-switch-linha">
-            <label class="ds-switch">
-              <input type="checkbox" role="switch" id="input-el-aberto-colaboracao" aria-labelledby="lbl-el-aberto-colaboracao" data-on-change="el.19">
-              <span class="ds-switch__trilho"></span>
-            </label>
-            <div>
-              <div><span id="lbl-el-aberto-colaboracao">Fechado para colaboração</span><span id="info-el-colab-publico" class="material-symbols-outlined ds-info hidden" tabindex="0">info</span></div>
-            </div>
-          </div>
-          <small id="error-el-colab-janela" class="error-text hidden">Este plano não está mais na janela de colaboração (Elaboração, Análise ou Revisão) — não é possível abrir para colaboração externa agora.</small>
-
-          <div class="ds-divisor"></div>
-
-          <div class="ds-secao-titulo" style="font-size:0.95rem">Indicar colaboradores <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Cada indicado recebe um convite e pode aceitar ou recusar.">info</span><span id="info-el-indicar-privado" class="material-symbols-outlined ds-info hidden" tabindex="0" data-title="Plano privado: o indicado só acessa este elemento e é avisado do dever de sigilo antes de aceitar.">lock</span></div>
-          <div id="el-indicar-wrap">
-            <div id="el-indicar-selresp"></div>
-          </div>
-        </div>
-        </div><!-- /.wizard-steps-viewport -->
-
-        <div class="ds-wizard__rodape">
-          <button type="button" class="ds-btn ds-btn--ghost" data-on-click="el.4">Cancelar</button>
-          <div class="ds-wizard__rodape-dir">
-            <button type="button" class="ds-btn ds-btn--ghost hidden" id="btn-el-voltar" data-on-click="el.20"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
-            <button type="button" class="ds-btn ds-btn--ghost hidden" id="btn-el-detalhes" data-on-click="el.21">Adicionar detalhes</button>
-            <button type="button" class="ds-btn ds-btn--primary" id="btn-el-proximo" data-on-click="el.21">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
-            <button type="submit" form="form-novo-elemento" class="ds-btn ds-btn--primary hidden" id="btn-el-salvar"><span class="material-symbols-outlined">save</span>Salvar elemento</button>
           </div>
         </div>
       </div>
     </div>
-
   </div>
-</div>
+
+<script>
+var ELM_ETAPAS = ['Identificação', 'Prazo e esforço', 'Responsáveis', 'Detalhes'];
+var ELM_ETAPA_PRAZO = 1, ELM_ETAPA_RESP = 2;
+var ELM_JANELA_ESTRUTURAL = ['Em Elaboração', 'Em Análise', 'Em Revisão'];   // mesma janela do servidor (_avaliarJanelaConfig): marcos e colaboração externa
+var elmEtapa = 0, elmSaiu = {}, elmSel = null, elmTimer = null;
+var elmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
+// estado do modal aberto: edição (id, carimbo, elemento lido), pai fixo (novo filho), organizador, cor escolhida à mão, previsão possível
+var elmEd = null, elmUltimaAlteracao = 0, elmIdPai = '', elmOrg = false, elmCorManual = false, elmPrevPossivel = false, elmSalvando = false;
+var elmSusp = null;
+var elmSugDispensada = false, elmSuspAuto = false;
+
+function elmEl(id) { return document.getElementById(id); }
+function elmElemento(id) { return (_elElementos || []).filter(function(e) { return String(e.id) === String(id); })[0] || null; }
+function elmPlano() { return (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.plano) || null; }
+function elmCores() { return (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.coresTipo) || {}; }
+
+// Seletores reais (SeletorLista, SeletorResponsaveis, ListaLinhas). Montados uma vez por modal desenhado.
+function elmIniciarSeletores() {
+  var modal = elmEl('elm-modal');
+  if (modal.dataset.montado) return;   // o app pode ser reinjetado: sem a marca, remonta
+  modal.dataset.montado = '1';
+  elmSel = {};
+  // posição na árvore (pai): só na criação pela opção principal; opcional
+  elmSel.elem = SeletorLista.criar({
+    containerId: 'elm-selelem', semGrupos: true, filtrosTipo: true, unico: true,
+    getOpcoes: elmOpcoesPai, getLimite: function() { return null; }, onChange: function() { elmPaiMudou(); elmMudou(); },
+    textos: { rotulo: 'Onde ele se encaixa neste plano', icone: 'subdirectory_arrow_right', cor: 'elemento', ajuda: 'O elemento deste plano do qual ele é um desdobramento. Define a posição na árvore.', placeholder: 'Nenhum — fica no primeiro nível do plano', vazio: 'Nenhum elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Elemento em que se encaixa', telaTitulo: 'Onde se encaixa', telaBusca: 'Buscar elementos deste plano', remover: 'Remover posição em ' }
+  });
+  // "Contribui para" (com direção): elementos deste plano e dos planos superiores aprovados, num só seletor
+  elmSel.sup = SeletorLista.criar({
+    containerId: 'elm-selsup', filtrosTipo: true, getOpcoes: elmOpcoesContribui,
+    // itens escolhidos continuam "disponíveis" enquanto existirem: só some o de plano que deixou de ser superior (vem em contribuiParaInfo)
+    getTodasOpcoes: function() { return elmOpcoesContribui().concat((_elElementosSuperiores || []).filter(function(e) { return e.motivoNaoVinculavel === 'PLANO'; })); },
+    getAviso: function() { return _elPlanosSemVinculo.length ? 'Não permitem vínculo de elementos: ' + _elPlanosSemVinculo.map(function(p) { return p.nomeCurto || p.nome; }).join(', ') + '.' : ''; },
+    getVazio: function() { return 'Nenhum elemento disponível neste plano nem nos planos superiores.'; },
+    getConfig: function() { return _elConfigElementos; },
+    // os limites são por destino (em cada opção); o seletor só trava de vez quando os dois estão desativados
+    getLimite: function() { var c = _elConfigElementos || {}; return (c.vinculoInternoLimite === 0 && c.vinculoElementoLimite === 0) ? 0 : null; },
+    onChange: elmMudou,
+    textos: { rotulo: 'Contribui para', icone: 'north_east', cor: 'elemento', ajuda: 'Elementos deste plano ou de planos superiores para os quais este contribui. A contribuição tem direção (daqui para o destino) e não muda a posição na árvore.', desativado: 'A contribuição entre elementos está desativada neste plano.', vazio: 'Nenhum elemento disponível.', vazioBusca: ' neste plano ou nos planos superiores', chipsAria: 'Elementos para os quais este contribui', telaTitulo: 'Contribui para', telaBusca: 'Buscar elementos', remover: 'Remover contribuição para ' }
+  });
+  elmSel.resp = SeletorResponsaveis.criar({
+    containerId: 'elm-selresp', label: 'Responsáveis pela execução', helpText: 'Unidades ou servidores. Pode adicionar mais de um.',
+    getLimite: function() { return _elConfigElementos.respElementoLimite; },
+    textoLimite: function(l) { return 'Este plano permite até ' + l + ' responsáve' + (l === 1 ? 'l' : 'is') + ' pela execução por elemento (colaboradores não contam). Remova um para incluir outro.'; },
+    getUnidades: function() { return unidadesContextoPermitidoEl; }, getUsuarios: function() { return cacheUsuariosEl; },
+    filtroUsuarios: function(lista) {
+      var idsPessoal = _elIdsRespPlanoPessoal();
+      if (idsPessoal) return lista.filter(function(u) { return idsPessoal.has(String(u.id)); });
+      var unidades = new Set(unidadesContextoPermitidoEl.map(function(u) { return String(u.id); }));
+      var partes = new Set(_elPartesCooperacao().filter(function(p) { return p.tipo === 'USER'; }).map(function(p) { return String(p.id); }));
+      return lista.filter(function(u) { return partes.has(String(u.id)) || uiUsuarioEmUnidades(u, unidades); });
+    },
+    onChange: elmMudou
+  });
+  // indicar colaboradores: busca deliberadamente irrestrita (fora do escopo do plano); cada indicado recebe um convite
+  elmSel.indicar = SeletorResponsaveis.criar({
+    containerId: 'elm-selindicar', label: 'Indicar colaboradores', helpText: 'Cada indicado recebe um convite e pode aceitar ou recusar.',
+    getUnidades: function() { return cacheUnidadesEl; }, getUsuarios: function() { return cacheUsuariosEl; }, onChange: elmMudou
+  });
+  // marcos da previsão de progresso: data + % acumulado
+  elmSel.linhas = ListaLinhas.criar({
+    containerId: 'elm-linhas', limite: 24, minimo: 1, adicionar: 'Adicionar marco', onChange: elmMudou,
+    campos: [{ chave: 'data', rotulo: 'Data do marco', tipo: 'date', obrigatorio: true }, { chave: 'percentual', rotulo: '% acumulado', placeholder: '% acumulado (1 a 100)', tipo: 'number', min: 1, max: 100, step: 1, obrigatorio: true }]
+  });
+  modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);
+  var form = elmEl('elm-form');
+  form.addEventListener('input', function(e) { elmLimparErro(e.target); elmMudou(); });
+  form.addEventListener('change', function(e) {
+    elmLimparErro(e.target);
+    if (e.target.id === 'elm-org') elmOrgAlternar(e.target.checked);
+    if (e.target.id === 'elm-prev') elmPrevAplicar();
+    if (e.target.id === 'elm-cor') { elmCorManual = true; elmValidarCor(); }
+    elmMudou();
+  });
+  elmEl('elm-custo').addEventListener('input', function() { elmMascaraMoeda(this); });
+  elmEl('elm-nome').addEventListener('input', function() { elmCorPeloTipo(); });
+  modal.addEventListener('click', function() { setTimeout(elmTrilha, 0); });
+  modal.addEventListener('keydown', elmTeclado);
+  elmEl('elm-nome').addEventListener('input', elmNomeDigitado);
+}
+
+// ---------- abrir ----------
+// atalhos de argumento simples (as ações por data-chamada-click não aceitam objeto)
+function elmAbrirNovo() { elmAbrir({}); }
+function elmAbrirFilho(idPai) { elmAbrir({ idPai: idPai }); }
+function elmAbrirEdicao(id) { elmAbrir({ id: id }); }
+// op: {} novo · { idPai } novo filho (pai fixo) · { id } edição (lê o elemento do servidor)
+function elmAbrir(op) {
+  op = op || {};
+  var pl = elmPlano();
+  if (!pl) { showMessage('error', 'Erro', 'Nenhum plano carregado.'); return; }
+  if (!_elCarregado) { showMessage('info', 'Carregando elementos', 'Aguarde um instante: os elementos deste plano ainda estão sendo carregados.'); return; }
+  if (!op.id) { elmMontar(null, op.idPai ? String(op.idPai) : ''); return; }
+  mostrarLoader();
+  _elementosSDK.chamar('apiGetElemento', op.id).then(function(el) { esconderLoader(); elmMontar(el, ''); },
+    function(err) { esconderLoader(); showMessage('error', 'Erro ao carregar elemento', escapeHtml(err.message)); });
+}
+function elmMontar(el, idPai) {
+  var pl = elmPlano();
+  elmEtapa = 0; elmSaiu = {}; elmSalvando = false;
+  elmEd = el; elmUltimaAlteracao = el ? el.ultimaAlteracao : 0; elmIdPai = idPai; elmCorManual = !!el;
+  elmEl('elm-form').reset();
+  var modal = elmEl('elm-modal');
+  modal.querySelectorAll('.ds-campo-rodape > .ds-help--error').forEach(function(e) { e.remove(); });   // só as do modal: o erro dos seletores é deles
+  modal.querySelectorAll('.ds-input--error, .ds-textarea--error, .ds-select--error').forEach(function(c) { c.classList.remove('ds-input--error', 'ds-textarea--error', 'ds-select--error'); });
+  var suc = modal.querySelector('.ds-wizard__sucesso'); if (suc) suc.remove();
+  modal.classList.remove('hidden');
+  elmIniciarSeletores();
+  prepararDadosResponsavelEl();   // unidades e servidores do escopo do plano (cache da aba)
+  elmEl('elm-titulo').textContent = el ? 'Editar elemento' : 'Novo elemento';
+  elmEl('elm-contexto').textContent = pl.nome || pl.nomeCurto || '';   // o nome inteiro: o contexto mostra até 2 linhas (o nome curto já vem cortado)
+  elmEl('elm-salvar').lastChild.textContent = el ? 'Salvar alterações' : 'Salvar elemento';
+  // novo filho: o pai vem fixo (aviso); novo pela opção principal: escolhe a posição; edição: a posição muda por Reorganizar, então o campo some
+  var pai = idPai ? elmElemento(idPai) : null;
+  elmEl('elm-aviso-uso').classList.toggle('hidden', !pai);
+  if (pai) elmEl('elm-aviso-uso-texto').innerHTML = 'Dentro de <strong>' + escapeHtml(((pai.codigo || '') + ' ' + pai.titulo).trim()) + '</strong>';
+  elmEl('elm-ctx-sel').classList.toggle('hidden', !!(el || pai) || !(_elElementos || []).length);
+  elmSel.elem.limpar();
+  // campos
+  elmEl('elm-nome').value = el ? (el.tipo || '') : elmTipoSugerido(idPai);
+  elmEl('elm-titulo-el').value = el ? el.titulo || '' : '';
+  elmEl('elm-cor').value = el ? (el.cor || COR_TIPO_PADRAO) : COR_TIPO_PADRAO;
+  if (!el) elmCorPeloTipo();
+  elmEl('elm-data').value = el ? el.inicio || '' : '';
+  elmEl('elm-fim').value = el ? el.fim || '' : '';
+  elmEl('elm-custo').value = el ? el.custo || '' : '';
+  elmEl('elm-peso').value = String((el && el.peso) || 1);
+  elmEl('elm-localizacao').value = el ? el.localizacao || '' : '';
+  elmEl('elm-justificativa').value = el ? el.justificativa || '' : '';
+  elmEl('elm-comofazer').value = el ? el.comoFazer || '' : '';
+  elmEl('elm-descricao').value = el ? el.descricao || '' : '';
+  elmEl('elm-usar-vigencia-rotulo').textContent = idPai ? 'Datas do superior' : 'Vigência do plano';
+  elmSel.sup.setLista(el ? _elContribuiInfoParaSeletor(el.contribuiParaInfo) : []);
+  elmSel.resp.setLista(el ? (el.responsaveis || []) : []);
+  elmSel.indicar.limpar();
+  // previsão de progresso: só em folha executável fora da lista de verificação, na janela estrutural
+  var temFilhos = !!(el && (_elElementos || []).some(function(e) { return String(e.idPai) === String(el.id); }));
+  elmPrevPossivel = ELM_JANELA_ESTRUTURAL.indexOf(pl.status) > -1 && !temFilhos && !(el && el.progressoPorTarefas);
+  var marcos = (el && el.marcos) || [];
+  elmEl('elm-prev').checked = marcos.length > 0;
+  elmSel.linhas.setLinhas(marcos.map(function(m) { return { data: String(m.data || '').slice(0, 10), percentual: String(m.percentual) }; }));
+  // colaboração externa e indicação
+  elmEl('elm-colab').checked = !!(el && el.abertoColaboracao);
+  elmAtualizarColaboracao();
+  // detalhes: abre o que tem conteúdo (edição)
+  modal.querySelectorAll('.ds-acordeao__item').forEach(function(i) {
+    var campo = i.querySelector('.ds-input, .ds-textarea'), aberto = !!(campo && campo.value.trim());
+    i.classList.toggle('is-aberto', aberto); i.querySelector('.ds-acordeao__cab').setAttribute('aria-expanded', String(aberto));
+  });
+  if (elmSusp) elmSusp.fechar(true);
+  elmSugDispensada = false; elmEl('elm-nome-sug').classList.add('hidden');   // a sugestão só abre quando a pessoa digita
+  elmOrg = !!(el && el.organizador);
+  elmEl('elm-org').checked = elmOrg;
+  elmPrevAplicar();
+  bloquearFundo();
+  elmAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
+  elmRender(0);
+  SeletorOpcao.sincronizar(modal);
+  uiContadoresAtualizar(modal);
+}
+function elmFechar() { clearTimeout(elmTimer); elmEl('elm-modal').classList.add('hidden'); desbloquearFundo(); elmEd = null; }
+// Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
+function elmMudou() { elmAlterado = true; elmTrilha(); }
+function elmCancelar() {
+  if (!elmAlterado) { elmFechar(); return; }
+  showConfirm('Descartar alterações?', 'O que foi preenchido neste formulário será perdido.', elmFechar);
+}
+
+// ---------- regras do elemento (opções dos seletores, tipo, cor, datas, previsão, colaboração) ----------
+function elmOpcoesPai() {
+  var cores = elmCores();
+  return (_elElementos || []).slice().sort(function(a, b) { return compararCodigos(a.codigo, b.codigo); })
+    .map(function(e) { return { id: e.id, titulo: e.titulo, codigo: e.codigo, tipo: e.tipo, cor: cores[e.tipo] || COR_TIPO_PADRAO }; });
+}
+function elmPaiAtual() { return elmIdPai || (elmSel && elmSel.elem && elmSel.elem.getIds()[0]) || (elmEd && elmEd.idPai) || ''; }
+function elmPaiMudou() {
+  elmEl('elm-usar-vigencia-rotulo').textContent = elmPaiAtual() ? 'Datas do superior' : 'Vigência do plano';
+  if (!elmEd) { elmEl('elm-nome').value = elmTipoSugerido(elmPaiAtual()) || elmEl('elm-nome').value; elmCorPeloTipo(); }
+}
+// fora: o próprio, os ancestrais e os descendentes (a árvore já diz "é parte de")
+function elmForaDaContribuicao(idBase, idPaiPrevisto) {
+  var porId = {}, filhos = {}, fora = {};
+  (_elElementos || []).forEach(function(e) { porId[String(e.id)] = e; var p = String(e.idPai || ''); if (p) (filhos[p] = filhos[p] || []).push(String(e.id)); });
+  if (idBase) fora[String(idBase)] = true;
+  var atual = idBase ? porId[String(idBase)] : null, pai = atual ? String(atual.idPai || '') : String(idPaiPrevisto || '');
+  while (pai && porId[pai] && !fora[pai]) { fora[pai] = true; pai = String(porId[pai].idPai || ''); }
+  var fila = idBase ? (filhos[String(idBase)] || []).slice() : [];
+  while (fila.length) { var d = fila.shift(); if (fora[d]) continue; fora[d] = true; (filhos[d] || []).forEach(function(x) { fila.push(x); }); }
+  return fora;
+}
+// limites separados: configElementos.vinculoInternoLimite (neste plano) e vinculoElementoLimite (planos superiores); o servidor repete tudo
+function elmOpcoesContribui() {
+  var fora = elmForaDaContribuicao(elmEd ? elmEd.id : '', elmPaiAtual());
+  var cores = elmCores(), idPlano = (_elCtx && _elCtx.idPlano) || '', cfg = _elConfigElementos || {};
+  var ids = elmSel && elmSel.sup ? elmSel.sup.getIds() : [], internos = ids.filter(function(id) { return (_elElementos || []).some(function(e) { return String(e.id) === String(id); }); }).length, externos = ids.length - internos;
+  var internas = cfg.vinculoInternoLimite === 0 ? [] : (_elElementos || []).filter(function(e) { return !fora[String(e.id)]; })
+    .sort(function(a, b) { return String(a.codigo || '').localeCompare(String(b.codigo || ''), 'pt-BR', { numeric: true }); })
+    .map(function(e) {
+      var cheio = cfg.vinculoInternoLimite > 0 && internos >= cfg.vinculoInternoLimite;
+      return { id: e.id, titulo: e.titulo, codigo: e.codigo, tipo: e.tipo, cor: cores[e.tipo] || COR_TIPO_PADRAO, idPlanoOrigem: idPlano, nomePlanoOrigem: 'Este plano', grupoPrimeiro: true, motivoNaoVinculavel: cheio ? 'LIMITE' : '', textoLimite: ' · limite neste plano atingido' };
+    });
+  var externas = cfg.vinculoElementoLimite === 0 ? [] : (_elElementosSuperiores || []).filter(function(e) { return e.motivoNaoVinculavel !== 'PLANO'; }).map(function(e) {
+    return cfg.vinculoElementoLimite > 0 && externos >= cfg.vinculoElementoLimite ? Object.assign({}, e, { motivoNaoVinculavel: 'LIMITE', textoLimite: ' · limite para planos superiores atingido' }) : e;
+  });
+  return internas.concat(externas);
+}
+// tipos já usados no plano, mais usados primeiro
+function elmTipos() {
+  var cont = {};
+  (_elElementos || []).forEach(function(e) { var t = String(e.tipo || '').trim(); if (t) cont[t] = (cont[t] || 0) + 1; });
+  return Object.keys(cont).sort(function(a, b) { return (cont[b] - cont[a]) || a.localeCompare(b, 'pt'); }).map(function(t) { return { id: t, titulo: t, meta: cont[t] + (cont[t] === 1 ? ' elemento' : ' elementos') }; });
+}
+// tipo sugerido: o mais recorrente no MESMO nível do novo elemento (nível do pai + 1)
+function elmTipoSugerido(idPai) {
+  var porId = {};
+  (_elElementos || []).forEach(function(e) { porId[String(e.id)] = e; });
+  var nivel = function(id) { var n = 0, a = id, p = 0; while (a && porId[String(a)] && p++ < 60) { n++; a = porId[String(a)].idPai; } return n; };
+  var alvo = idPai ? nivel(idPai) + 1 : 1, cont = {}, melhor = '', max = 0;
+  (_elElementos || []).forEach(function(e) { var t = String(e.tipo || '').trim(); if (t && nivel(e.id) === alvo) cont[t] = (cont[t] || 0) + 1; });
+  Object.keys(cont).forEach(function(t) { if (cont[t] > max) { max = cont[t]; melhor = t; } });
+  return melhor;
+}
+// a cor segue o tipo até ser escolhida à mão; tipo novo pega a primeira cor livre do plano
+function elmCorPeloTipo() {
+  if (!elmCorManual) elmEl('elm-cor').value = elmCores()[String(elmEl('elm-nome').value || '').trim()] || elmCorLivre();
+  elmValidarCor();
+}
+function elmCorEmConflito() {
+  var t = String(elmEl('elm-nome').value || '').trim(), c = String(elmEl('elm-cor').value || '').toLowerCase(), cores = elmCores();
+  if (!t || !c) return '';
+  return Object.keys(cores).filter(function(k) { return k !== t && String(cores[k] || '').toLowerCase() === c; })[0] || '';
+}
+function elmValidarCor() { var outro = elmCorEmConflito(); elmErro(elmEl('elm-cor'), outro ? 'Esta cor já é usada pelo tipo "' + outro + '".' : ''); }
+function elmHslHex(h, s, l) {
+  s /= 100; l /= 100;
+  var a = s * Math.min(l, 1 - l), f = function(n) { var k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return '#' + f(0) + f(8) + f(4);
+}
+function elmCorLivre() {
+  var usadas = Object.values(elmCores()).map(function(c) { return String(c).toLowerCase(); });
+  if (usadas.indexOf(COR_TIPO_PADRAO.toLowerCase()) < 0) return COR_TIPO_PADRAO;
+  for (var k = 1; k < 72; k++) { var hex = elmHslHex((k * 47) % 360, 65, 45); if (usadas.indexOf(hex) < 0) return hex; }
+  return COR_TIPO_PADRAO;
+}
+function elmMascaraMoeda(input) {
+  var v = input.value.replace(/\D/g, '');
+  if (!v) { input.value = ''; return; }
+  input.value = 'R$ ' + (Number(v) / 100).toFixed(2).replace('.', ',').replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
+}
+// datas herdadas: o ancestral mais próximo com início e fim; sem ele, a vigência do plano
+function elmDatasHerdadas(idPai) {
+  var a = idPai, p = 0;
+  while (a && p++ < 60) {
+    var anc = elmElemento(a); if (!anc) break;
+    var i = _ddmmyyyyParaISO(anc.inicio), f = _ddmmyyyyParaISO(anc.fim);
+    if (i && f) return { inicio: i, fim: f };
+    a = anc.idPai;
+  }
+  var pl = elmPlano() || {};
+  return { inicio: pl.dataInicio || '', fim: pl.dataFim || '' };
+}
+// organizador: o formulário fica só com Identificação e Detalhes
+function elmPassos() { return ELM_ETAPAS.map(function(n, k) { return k; }).filter(function(k) { return !elmOrg || (k !== ELM_ETAPA_PRAZO && k !== ELM_ETAPA_RESP); }); }
+function elmOrgAlternar(ligado) {
+  elmOrg = !!ligado;
+  if (elmPassos().indexOf(elmEtapa) < 0) elmEtapa = 0;
+  elmRender(0);
+}
+// previsão: o interruptor só existe onde a previsão vale; ligado, os marcos são obrigatórios
+function elmPrevAplicar() {
+  elmEl('elm-prev-linha').classList.toggle('hidden', !elmPrevPossivel);
+  elmEl('elm-linhas-campo').classList.toggle('hidden', !elmPrevPossivel || !elmEl('elm-prev').checked);
+}
+function elmPlanoPublico() { var p = elmPlano(); return !p || p.visibilidade !== 'Privado'; }
+// colaboração externa: abrir só na janela do plano e em plano público; fechar é sempre possível; indicar só na janela
+function elmAtualizarColaboracao() {
+  var pl = elmPlano() || {}, janela = ELM_JANELA_ESTRUTURAL.indexOf(pl.status) > -1, publico = elmPlanoPublico();
+  var chk = elmEl('elm-colab'), info = elmEl('elm-colab-info');
+  chk.disabled = !chk.checked && (!janela || !publico);
+  if (!publico) chk.checked = false;
+  var dica = 'Permite que unidades e servidores fora do escopo deste plano participem deste elemento. As solicitações ficam sujeitas ao aceite de quem já é responsável.';
+  if (!publico) dica += ' Disponível apenas em planos públicos.';
+  else if (!janela) dica += ' Só se abre enquanto o plano está em Elaboração, Análise ou Revisão; fechar é sempre possível.';
+  info.setAttribute('data-title', dica);
+  if (elmSel) elmSel.indicar.setDisabled(!janela);
+}
+
+// ---------- etapas ----------
+// obrigatórios da etapa k: campos [required] à vista, os marcos (com a previsão ligada) e o que a tela confere além do vazio (tamanho mínimo, cor repetida)
+function elmObrigatorios(k) {
+  var etapa = elmEl('elm-etapa-' + (k + 1)), lista = [];
+  // a etapa fora da tela também fica hidden: só conta como oculto o campo escondido DENTRO dela (ex.: marcos com a previsão desligada)
+  var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
+  etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) { if (!oculto(c)) lista.push({ el: c, ok: String(c.value || '').trim() !== '' }); });
+  etapa.querySelectorAll('[minlength]').forEach(function(c) { var v = String(c.value || '').trim(); if (v && v.length < c.minLength) lista.push({ el: c, ok: false, msg: 'Use pelo menos ' + c.minLength + ' caracteres.' }); });
+  if (etapa.contains(elmEl('elm-cor')) && elmCorEmConflito()) lista.push({ el: elmEl('elm-cor'), ok: false, msg: 'Esta cor já é usada pelo tipo "' + elmCorEmConflito() + '".' });
+  if (etapa.contains(elmEl('elm-linhas-campo')) && !elmEl('elm-linhas-campo').classList.contains('hidden')) lista.push({ el: elmEl('elm-linhas-campo'), sel: true, linhas: true, ok: elmSel.linhas.completa() });
+  return lista;
+}
+function elmCompleta(k) { return elmObrigatorios(k).every(function(c) { return c.ok; }); }
+function elmConcluida(k) { return !!elmSaiu[k] && elmCompleta(k); }
+
+function elmTrilha() {
+  if (!elmSel) return;
+  var passos = elmPassos();
+  elmEl('elm-etapas').innerHTML = passos.map(function(k, i) {
+    var ativa = k === elmEtapa, ok = !ativa && elmConcluida(k);
+    return '<button type="button" class="ds-wizard__etapa' + (ativa ? ' is-ativa' : ok ? ' is-concluida' : '') + '"' + (ativa ? ' aria-current="step"' : '') + ' data-on-click="ui.chamar" data-chamada-click="elmIrPara(' + k + ')">'
+      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined">check</span>' : String(i + 1)) + '</span>'
+      + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(ELM_ETAPAS[k]) + '</span></span></button>';
+  }).join('');
+  elmEl('elm-passo').textContent = (passos.indexOf(elmEtapa) + 1) + ' de ' + passos.length;
+}
+
+function elmRender(sentido) {
+  var passos = elmPassos(), pos = passos.indexOf(elmEtapa);
+  ELM_ETAPAS.forEach(function(n, k) {
+    var p = elmEl('elm-etapa-' + (k + 1));
+    p.classList.toggle('hidden', k !== elmEtapa);
+    p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
+    if (k === elmEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
+  });
+  var ultima = pos === passos.length - 1;
+  elmEl('elm-etapa-titulo').textContent = ELM_ETAPAS[elmEtapa];
+  elmEl('elm-voltar').classList.toggle('hidden', pos === 0);
+  elmEl('elm-continuar').classList.toggle('hidden', ultima);
+  elmEl('elm-salvar').classList.toggle('hidden', !ultima);
+  elmEl('elm-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
+  elmEl('elm-rolagem').scrollTop = 0;
+  elmTrilha();
+  setTimeout(elmFocarPrimeiro, 60);
+}
+function elmFocarPrimeiro() {
+  var etapa = elmEl('elm-etapa-' + (elmEtapa + 1));
+  var alvo = Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=color]), textarea, select, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
+  if (alvo) alvo.focus({ preventScroll: true });
+}
+function elmIrPara(k) {
+  if (k === elmEtapa || elmPassos().indexOf(k) < 0) return;
+  clearTimeout(elmTimer);
+  elmSaiu[elmEtapa] = true;
+  var sentido = k > elmEtapa ? 1 : -1;
+  elmEtapa = k; elmRender(sentido);
+}
+function elmIr(delta) {
+  var passos = elmPassos(), i = passos.indexOf(elmEtapa) + delta;
+  if (i >= 0 && i < passos.length) elmIrPara(passos[i]);
+}
+function elmAvancar() { if (elmValidar()) elmIr(1); }
+
+// ---------- validação: só ao tentar avançar ----------
+function elmRodapeDe(el) { var f = el.closest('.ds-field'); return f && f.querySelector(':scope > .ds-campo-rodape'); }
+function elmErro(el, texto) {
+  var rod = elmRodapeDe(el); if (!rod) return;
+  var e = rod.querySelector('.ds-help--error');
+  if (!texto) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement('small'); e.className = 'ds-help ds-help--error'; e.setAttribute('role', 'alert'); rod.insertBefore(e, rod.firstChild); }
+  e.innerHTML = '<span class="material-symbols-outlined">error</span>' + escapeHtml(texto);
+}
+function elmMarcar(c, erro) {
+  if (c.sel || c.cartao) return;
+  var cls = c.el.tagName === 'TEXTAREA' ? 'ds-textarea--error' : c.el.tagName === 'SELECT' ? 'ds-select--error' : 'ds-input--error';
+  c.el.classList.toggle(cls, erro);
+}
+function elmLimparErro(el) {
+  if (!el || !el.closest) return;
+  if (String(el.value || '').trim() !== '') { elmMarcar({ el: el }, false); elmErro(el, ''); }
+}
+function elmValidar() {
+  var lista = elmObrigatorios(elmEtapa), falhas = lista.filter(function(c) { return !c.ok; });
+  lista.forEach(function(c) { elmMarcar(c, !c.ok); elmErro(c.el, c.ok ? '' : c.msg ? c.msg : c.linhas ? 'Preencha a data e o percentual de cada marco.' : c.sel ? 'Adicione ao menos um item.' : 'Preencha este campo.'); });
+  lista.forEach(function(c) { if (c.linhas) elmSel.linhas.validar(); });
+  if (!falhas.length) return true;
+  var campo = falhas[0].el.closest('.ds-field') || falhas[0].el;
+  campo.classList.remove('ds-treme'); void campo.offsetWidth; campo.classList.add('ds-treme');
+  var foco = falhas[0].sel ? campo.querySelector('input, button') : falhas[0].el;
+  if (foco) foco.focus();
+  return false;
+}
+
+// ---------- tipos já usados: botão fantasma dentro do campo Tipo ----------
+// O botão abre os tipos do plano (suspensa no computador, tela cheia no celular); escolher preenche o campo, que continua editável.
+function elmUsarClique() {
+  if (elmSusp) { elmSusp.fechar(); return; }
+  if (window.matchMedia('(max-width: 768px)').matches) elmExistentesTela(); else elmSuspAbrir();
+}
+function elmUsar(e) {
+  var nome = elmEl('elm-nome');
+  if (e) { nome.value = e.titulo; elmLimparErro(nome); elmCorPeloTipo(); elmMudou(); }
+  elmSugerir();
+  uiContadoresAtualizar(elmEl('elm-etapa-1'));
+  elmTrilha();
+}
+// parecido = o tipo contém o texto digitado (sem acento nem caixa) e não é igual a ele; texto vazio = todos
+function elmSemAcento(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function elmExistentesFiltrar(termo) {
+  var t = elmSemAcento(termo).trim();
+  return elmTipos().filter(function(x) { var n = elmSemAcento(x.titulo); return !t || (n.indexOf(t) >= 0 && n !== t); });
+}
+function elmExistentesHtml(busca) {
+  var lista = elmExistentesFiltrar(busca);
+  return lista.length ? lista.map(function(x) { return SeletorTela.item({ id: x.id, titulo: x.titulo, meta: x.meta }, false, elmEl('elm-nome').value.trim() === x.titulo); }).join('')
+    : '<div class="ds-vazio ds-vazio--compacto"><span class="material-symbols-outlined ds-vazio__icone">category</span><p class="ds-vazio__titulo">Nenhum tipo neste plano</p></div>';
+}
+function elmExistentesPorId(id) { return elmTipos().filter(function(x) { return x.id === String(id); })[0]; }
+// computador: lista suspensa sob o campo; o texto já digitado filtra
+function elmSuspAbrir(auto) {
+  elmSuspAuto = !!auto;
+  elmSusp = SeletorTela.suspensa({
+    ancora: elmEl('elm-nome-campo'),
+    aoClicar: function(ev) {
+      var o = ev.target.closest('[data-id]'); if (!o) return; elmUsar(elmExistentesPorId(o.dataset.id)); elmSusp.fechar();
+    },
+    aoFechar: function(semDispensar) {
+      if (elmSuspAuto && !semDispensar) elmSugDispensada = true;
+      elmSusp = null;
+      elmSuspAuto = false;
+    }
+  });
+  elmSuspDesenhar();
+  if (!auto) elmEl('elm-nome').focus();
+}
+function elmSuspDesenhar() { elmSusp.lista(elmExistentesHtml(elmSuspAuto ? elmEl('elm-nome').value : '')); }
+// celular: a mesma tela cheia dos seletores (escolha única: tocar escolhe e fecha)
+function elmExistentesTela() {
+  var busca = '';
+  function desenhar() { t.lista(elmExistentesHtml(busca)); }
+  var t = SeletorTela.abrir({
+    host: elmEl('elm-modal').querySelector('.ds-wizard'), uid: 'elm-exist', titulo: 'Tipos já usados', busca: 'Buscar tipos', multiplo: false,
+    aoBuscar: function(v) { busca = v; desenhar(); },
+    aoClicar: function(ev) {
+      var o = ev.target.closest('[data-id]'); if (!o) return; elmUsar(elmExistentesPorId(o.dataset.id)); t.fechar();
+    },
+    aoFechar: function() { t.fechar(); }
+  });
+  desenhar();
+}
+
+// ---------- sugestão: digitar parte de um tipo já usado abre a lista sozinha no computador (só os parecidos) e, no celular,
+// avisa embaixo do campo. Fechar a sugestão (Esc ou clique fora) a dispensa até o campo ser apagado ----------
+function elmNomeDigitado() {
+  if (!elmEl('elm-nome').value.trim()) elmSugDispensada = false;
+  elmSugerir();
+}
+function elmSugerir() {
+  var nome = elmEl('elm-nome').value.trim(), sug = elmEl('elm-nome-sug');
+  var parecidos = nome.length >= 2 ? elmExistentesFiltrar(nome) : [];
+  var celular = window.matchMedia('(max-width: 768px)').matches;
+  sug.classList.toggle('hidden', !(celular && parecidos.length && !elmSugDispensada));
+  if (celular && parecidos.length) sug.textContent = 'Tipos parecidos já usados: ' + parecidos.slice(0, 3).map(function(p) { return p.titulo; }).join(', ') + '. Toque no ícone do campo para escolher.';
+  if (celular) return;
+  if (elmSusp) { if (elmSuspAuto && !parecidos.length) { elmSuspAuto = false; elmSusp.fechar(true); } else elmSuspDesenhar(); return; }
+  if (parecidos.length && !elmSugDispensada) elmSuspAbrir(true);
+}
+
+// ---------- ação dentro do campo de data: preenche início e fim com a vigência do plano (ou as datas do elemento superior) ----------
+function elmUsarInicioPlano() {
+  var d = elmDatasHerdadas(elmPaiAtual());
+  elmEl('elm-data').value = d.inicio; elmEl('elm-fim').value = d.fim;
+  elmLimparErro(elmEl('elm-data')); elmLimparErro(elmEl('elm-fim')); elmMudou();
+}
+
+// ---------- grupo recolhido: o cabeçalho abre e fecha ----------
+function elmAcordeao(cab) { var item = cab.closest('.ds-acordeao__item'), aberto = item.classList.toggle('is-aberto'); cab.setAttribute('aria-expanded', String(aberto)); }
+
+// ---------- salvar: leva à 1ª etapa incompleta; se tudo certo, grava, indica os colaboradores, sucesso na casca e fecha ----------
+function elmDados() {
+  var d = {
+    idPlano: (_elCtx && _elCtx.idPlano) || elmPlano().id,
+    tipo: elmEl('elm-nome').value.trim(), titulo: elmEl('elm-titulo-el').value.trim(), cor: elmEl('elm-cor').value,
+    inicio: elmEl('elm-data').value, fim: elmEl('elm-fim').value, custo: elmEl('elm-custo').value, peso: elmEl('elm-peso').value,
+    responsaveis: elmSel.resp.getLista().map(function(r) { return { id: r.id, tipo: r.tipo }; }),
+    localizacao: elmEl('elm-localizacao').value, justificativa: elmEl('elm-justificativa').value, comoFazer: elmEl('elm-comofazer').value, descricao: elmEl('elm-descricao').value,
+    abertoColaboracao: elmEl('elm-colab').checked,
+    // "Contribui para" (com direção): na edição o conjunto enviado SUBSTITUI o atual
+    idsContribuiPara: elmSel.sup.getIds(),
+    organizador: elmOrg
+  };
+  // previsão: só onde vale; desligada = sem marcos (na edição, apaga os que havia); fora dela o campo não vai (o servidor não mexe)
+  if (elmPrevPossivel && !elmOrg) d.marcos = elmEl('elm-prev').checked ? elmSel.linhas.getLinhas().map(function(m) { return { data: m.data, percentual: Number(m.percentual) }; }) : [];
+  // organizador: as etapas escondidas não vão; o servidor mantém o que já existia
+  if (elmOrg) { delete d.inicio; delete d.fim; delete d.custo; delete d.peso; delete d.responsaveis; delete d.abertoColaboracao; }
+  if (elmEd) { d.id = elmEd.id; d.ultimaAlteracao = elmUltimaAlteracao; }
+  else d.idPaiInterno = elmIdPai || elmSel.elem.getIds()[0] || '';
+  return d;
+}
+function elmSalvar() {
+  if (elmSalvando) return;
+  var passos = elmPassos();
+  for (var i = 0; i < passos.length; i++) {
+    if (!elmCompleta(passos[i])) { if (passos[i] !== elmEtapa) elmIrPara(passos[i]); setTimeout(elmValidar, 120); return; }
+  }
+  var dados = elmDados(), edicao = !!elmEd;
+  elmSalvando = true;
+  mostrarLoader();
+  _elementosSDK.chamar(edicao ? 'apiAtualizarElemento' : 'apiSalvarElemento', dados).then(function(res) {
+    var id = edicao ? dados.id : res.id, codigo = edicao ? (elmEd.codigo || '') : (res.codigo || '');
+    elmIndicarColaboradores(id, function(falhas) {
+      esconderLoader();
+      var s = document.createElement('div');
+      s.className = 'ds-wizard__sucesso'; s.setAttribute('role', 'status');
+      s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone">check</span><h3 class="ds-wizard__titulo">' + (edicao ? 'Elemento atualizado' : 'Elemento criado') + '</h3>'
+        + '<p class="ds-help">' + escapeHtml((codigo + ' ' + dados.titulo).trim()) + '</p>';
+      elmEl('elm-modal').querySelector('.modal-card').appendChild(s);
+      atualizarConteudoPlano();
+      setTimeout(function() { elmFechar(); if (falhas) showMessage('warning', 'Algumas indicações falharam', falhas); }, 1400);
+    });
+  }, function(err) {
+    esconderLoader(); elmSalvando = false;
+    if (elmErroContribuicao(err)) return;
+    showMessage('error', 'Erro ao salvar', escapeHtml(_selsupSepararErroEl(err.message).mensagem));
+  });
+}
+// cada colaborador indicado vira um convite, só possível depois que o elemento existe; falha aqui nunca desfaz o salvamento, só avisa
+function elmIndicarColaboradores(idElemento, fim) {
+  var lista = elmOrg ? [] : elmSel.indicar.getLista();
+  if (!lista.length) { fim(null); return; }
+  var restantes = lista.length, falhas = [];
+  lista.forEach(function(item) {
+    _elementosSDK.chamar('apiIndicarColaboradorElemento', idElemento, item.tipo, item.id, '').then(feito, function(err) { falhas.push(escapeHtml(item.nome) + ': ' + escapeHtml(err.message)); feito(); });
+  });
+  function feito() { if (--restantes === 0) fim(falhas.length ? falhas.join('<br>') : null); }
+}
+// erro que pertence ao campo "Contribui para" (chip culpado ou limite): volta à Identificação e mostra sob o campo
+function elmErroContribuicao(err) {
+  var e = _selsupSepararErroEl(err && err.message);
+  var doCampo = !!e.idElemento || /^Cada elemento pode ter no máximo|^A contribuição entre elementos|^O vínculo de elementos com planos superiores|^Um elemento não pode contribuir|é parte da mesma árvore|mesmo plano|plano superior vinculado|circular/.test(e.mensagem);
+  if (!doCampo) return false;
+  elmSel.sup.setErro(e.mensagem, e.idElemento);
+  if (elmEtapa !== 0) elmIrPara(0);
+  return true;
+}
+
+// ---------- teclado ----------
+function elmTeclado(e) {
+  if (e.key === 'Escape') { if (!elmEl('elm-modal').querySelector('.selsup-tela')) { e.preventDefault(); elmCancelar(); } return; }
+  if (e.key === 'Enter' && !e.shiftKey) {
+    var t = e.target;
+    if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-elm-seletor')) return;
+    e.preventDefault();
+    var passos = elmPassos();
+    if (elmEtapa === passos[passos.length - 1]) elmSalvar(); else elmAvancar();
+  }
+}
+</script>
+
 
 
       <!-- Conteúdo injetado em #elementos-conteudo (dentro do #det-aba-elementos
@@ -1230,7 +1663,7 @@ body.high-contrast .gantt-row.selecionada {
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-atualizar-el" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar"><span class="material-symbols-outlined">refresh</span></button>
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-reorganizar" data-on-click="el.39" data-title="Reorganizar" aria-label="Reorganizar"><span class="material-symbols-outlined">low_priority</span></button>
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-expandir-arvore" data-on-click="el.40" data-title="Expandir Tudo" aria-label="Expandir Tudo"><span class="material-symbols-outlined">unfold_more</span></button>
-                      <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-imprimir-elem" data-on-click="el.41" data-title="Imprimir" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>
+                      <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-imprimir-elem" aria-disabled="true" data-title="Em breve" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-exportar-elem" data-on-click="el.42" data-title="Exportar" aria-label="Exportar"><span class="material-symbols-outlined">download</span></button>
                     </span>
                     <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="el.77" data-title="Opções" aria-label="Opções" aria-haspopup="true"><span class="material-symbols-outlined">more_vert</span></button>
@@ -1318,7 +1751,7 @@ body.high-contrast .gantt-row.selecionada {
             <div class="el-th-acoes">
               <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar">
                 <span class="material-symbols-outlined">refresh</span></button>
-              <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.41" data-title="Imprimir" aria-label="Imprimir">
+              <button type="button" class="ds-icon-action ds-icon-action--compacto" aria-disabled="true" data-title="Em breve" aria-label="Imprimir">
                 <span class="material-symbols-outlined">print</span></button>
               <button type="button" class="ds-icon-action ds-icon-action--compacto" data-on-click="el.42" data-title="Exportar" aria-label="Exportar">
                 <span class="material-symbols-outlined">download</span></button>
@@ -1375,7 +1808,7 @@ body.high-contrast .gantt-row.selecionada {
                     <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="el.78">Prazo<span class="material-symbols-outlined ds-th-ord__icone" data-ord-prazo></span></span>
                     <span class="ds-th-ferramentas__extras">
                       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar"><span class="material-symbols-outlined">refresh</span></button>
-                      <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-imprimir-w5" data-on-click="el.41" data-title="Imprimir" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>
+                      <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-imprimir-w5" aria-disabled="true" data-title="Em breve" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-exportar-w5" data-on-click="el.42" data-title="Exportar" aria-label="Exportar"><span class="material-symbols-outlined">download</span></button>
                     </span>
                     <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="el.77" data-title="Opções" aria-label="Opções" aria-haspopup="true"><span class="material-symbols-outlined">more_vert</span></button>
@@ -1432,79 +1865,21 @@ var _elElementosSuperiores = [];
 var _elPlanosSemVinculo = []; // planos superiores que NÃO permitem vincular elementos (config do plano superior)
 var _elCarregado = false;
 
-// Caches
+// Caches de unidades e servidores (escopo de responsáveis do modal de elemento, app_elementos_modal)
 let cacheUnidadesEl = [];
 let cacheUsuariosEl = [];
-let _elUltimaAlteracao = 0; // carimbo (ultimaAlteracao) do elemento aberto para edição: o servidor só grava se ninguém alterou depois
 let unidadesContextoPermitidoEl = [];
-let seletorRespElemento = null;
-let seletorIndicarColaboradorElemento = null;
-
-// --- WIZARD COM TRILHA LATERAL: 4 etapas fixas (Identificação, Prazo e esforço,
-// Responsáveis, Detalhes — opcional). Só a Etapa 1 tem campos obrigatórios fora
-// dela mesma (tipo/título), então o wizard nunca pula etapa — diferente da versão
-// anterior (9 etapas), aqui as 4 etapas SEMPRE existem e sempre começam na 1ª. ---
-let estadoWizardEl = { atual: 1, passos: [1, 2, 3, 4] };
-// Elemento organizador (só marcador de formulário) — ver "ELEMENTO ORGANIZADOR" mais abaixo.
-var _elwizOrg = { ativo: false };
-let estadoColabJanelaAbertaEl = false;
-let _elwizCorManual = false; // true depois que o usuário escolhe uma cor na paleta (para de seguir o tipo)
-const WIZARD_EL_TITULOS = [
-  { titulo: 'Identificação', desc: 'O que é este elemento e onde ele se encaixa.' },
-  { titulo: 'Prazo e esforço', desc: 'Vigência, custo estimado e relevância no plano.' },
-  { titulo: 'Responsáveis', desc: 'Quem executa e quem pode colaborar.' },
-  { titulo: 'Detalhes', desc: 'Informações complementares.' }
-];
-
-// Resumo do que já foi preenchido, mostrado na trilha no lugar da descrição
-// quando a etapa é a atual (e já tem algo digitado) — mesma ideia do protótipo.
-const ELWIZ_MSGS_CAMPO = {
-  'input-el-tipo':   { valueMissing: 'Informe o tipo do elemento.' },
-  'input-el-titulo': { valueMissing: 'Informe um título.', tooShort: 'O título precisa de pelo menos 5 caracteres.' }
-};
-(function () {
-  const form = document.getElementById('form-novo-elemento');
-  if (!form) return;
-  form.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA') return;
-    e.preventDefault();
-    if (!document.getElementById('btn-el-salvar').classList.contains('hidden')) {
-      document.getElementById('btn-el-salvar').click();
-    } else {
-      _wizardElProximo();
-    }
-  });
-})();
-
-// Contador "N/limite" ao lado de campos com maxlength
-
-
-var seletorContribuiEl = null;
 // configElementos do último apiGetAbaElementos (limites/interruptores já resolvidos pelo servidor)
 var _elConfigElementos = { vinculoElementoLimite: null, vinculoInternoLimite: null };
-
-// Posição na árvore (pai: no máximo 1) — mesmo componente, em modo de seleção única. Só na criação.
-var seletorPaiEl = null;
 const COR_TIPO_PADRAO = '#1967d2';
-
-// Sincroniza o seletor de cor com a cor já definida para o tipo neste plano —
-// só quando o usuário ainda não escolheu manualmente (ver _elwizCorManual).
-document.addEventListener('click', function(e) {
-  if (!e.target.closest('#el-tipo-suggestions') && !e.target.closest('#input-el-tipo')) {
-    const lista = document.getElementById('el-tipo-suggestions');
-    if (lista) lista.classList.add('hidden');
-  }
-});
-
-// Acordeão da Etapa 4 (Detalhes)
 var EL_CHIPS_VINCULO_MAX = 3;
 var EL_REL_TIP_MAX = 12, _elRelMapa = { src: null, len: -1, map: null };
 let _filtrosElementos = { texto: '', tipo: '', resp: '', decisao: '' };   // decisao: filtro da revisão item a item (app_elementos_revisao)
 // Ações da aba no botão flutuante do celular (host: DET_ACOES_ABA da casca pages_plano_detalhe.html)
 if (typeof DET_ACOES_ABA !== 'undefined') DET_ACOES_ABA.elementos = function() {
   return [
-    { icone: 'add', rotulo: 'Novo elemento', onclick: 'abrirModalNovoElemento()', oculto: !((_elCtx && _elCtx.permissoes) || {}).gerenciarElementos },
-    { icone: 'upload', rotulo: 'Importar elementos', onclick: "showMessage('info', 'Em Desenvolvimento', 'A importação de elementos será liberada em breve.')" }
+    { icone: 'add', rotulo: 'Novo elemento', onclick: 'elmAbrirNovo()', oculto: !((_elCtx && _elCtx.permissoes) || {}).gerenciarElementos },
+    { icone: 'upload', rotulo: 'Importar elementos', desabilitado: true }
   ];
 };
 document.addEventListener('click', function(e) {
@@ -1615,87 +1990,6 @@ _elementosSDK.aoTecla(function(evt) {
 
 // app_elementos_api — chamadas ao servidor (SDK / google.script.run / apiX)
 
-function abrirModalEdicaoElemento(idElemento) {
-  mostrarLoader();
-  _elementosSDK.chamar('apiGetElemento', idElemento).then(function(el) {
-      esconderLoader();
-
-      const form = document.getElementById('form-novo-elemento');
-      form.reset();
-      document.querySelectorAll('#modal-novo-elemento .ds-input, #modal-novo-elemento .ds-textarea, #modal-novo-elemento .ds-select')
-        .forEach(_elwizLimparErro);
-      _initSeletorRespElemento();
-      if (seletorRespElemento) seletorRespElemento.limpar();
-      _resetarToggleDatas();
-
-      document.getElementById('input-el-id-edicao').value   = el.id;
-      _elUltimaAlteracao = el.ultimaAlteracao;
-      document.getElementById('input-el-id-plano').value    = el.idPlano;
-      document.getElementById('input-el-pai-interno').value = el.idPai || '';
-      document.getElementById('titulo-modal-elemento').innerText = 'Editar elemento';
-      document.getElementById('elwiz-eyebrow').textContent = (dadosDetalhados && dadosDetalhados.plano && (dadosDetalhados.plano.nomeCurto || dadosDetalhados.plano.nome) || '').toUpperCase();
-
-      // Colaboração externa: só é possível ABRIR enquanto o plano está antes da
-      // execução ou em revisão (mesma janela validada no backend); fechar é sempre permitido.
-      const statusPlanoAtual = (dadosDetalhados && dadosDetalhados.plano) ? dadosDetalhados.plano.status : '';
-      estadoColabJanelaAbertaEl = ['Em Elaboração', 'Em Análise', 'Em Revisão'].indexOf(statusPlanoAtual) > -1;
-      document.getElementById('error-el-colab-janela').classList.toggle('hidden', estadoColabJanelaAbertaEl);
-      document.getElementById('input-el-aberto-colaboracao').checked = !!el.abertoColaboracao;
-      _wizardElAtualizarLabelColaboracao();
-      _initSeletorIndicarColaboradorElemento();
-      seletorIndicarColaboradorElemento.limpar();
-      _wizardElAtualizarBloqueioIndicar();
-
-      // Oculta contexto de pai (não aplicável em edição)
-      document.getElementById('elwiz-contexto-pai').classList.add('hidden');
-
-      // Tags de tipo do plano (sugestões clicáveis)
-      _renderTagsTipo();
-
-      // Preenche campos
-      form.querySelector('[name="titulo"]').value      = el.titulo;
-      form.querySelector('[name="localizacao"]').value = el.localizacao  || '';
-      form.querySelector('[name="justificativa"]').value = el.justificativa || '';
-      form.querySelector('[name="comoFazer"]').value   = el.comoFazer    || '';
-      form.querySelector('[name="descricao"]').value   = el.descricao    || '';
-      form.querySelector('[name="inicio"]').value      = el.inicio       || '';
-      form.querySelector('[name="fim"]').value         = el.fim          || '';
-      document.getElementById('input-el-custo').value  = el.custo        || '';
-      _wizardElPesoRenderizar(el.peso || 1);
-      document.getElementById('input-el-tipo').value   = el.tipo || '';
-      _elwizCorManual = true; // respeita a cor já gravada, não recalcula pelo tipo
-      document.getElementById('input-el-cor').value = el.cor || COR_TIPO_PADRAO;
-
-      // Campos opcionais: abre os que já têm conteúdo e atualiza os contadores
-      _resetarCamposOpcionaisElemento(el);
-      uiContadoresAtualizar(document.getElementById('modal-novo-elemento'));
-
-      // "Contribui para" (N:N, com direção) — os já gravados vêm descritos pelo servidor (contribuiParaInfo), inclusive os de plano que deixou de ser
-      // superior (chip "indisponível"). O vínculo interno (pai na árvore) não é alterado na edição — usar Reorganizar na árvore.
-      _initSeletorContribuiEl();
-      seletorContribuiEl.setLista(_elContribuiInfoParaSeletor(el.contribuiParaInfo));
-
-      // Responsáveis (lista completa; fallback para o campo single de sessões antigas)
-      prepararDadosResponsavelEl();
-      if (seletorRespElemento) {
-        if (el.responsaveis && el.responsaveis.length) {
-          seletorRespElemento.setLista(el.responsaveis);
-        } else if (el.idResponsavel && el.nomeResponsavel) {
-          seletorRespElemento.setLista([{ id: el.idResponsavel, tipo: el.tipoResponsavel || 'UNIDADE', nome: el.nomeResponsavel }]);
-        }
-      }
-
-      _elwizOrgIniciar(el); // elemento criado pelo formulário curto reabre curto
-      _wizardElIniciar(null); // edição não usa vínculo interno como filho fixo
-
-      document.getElementById('modal-novo-elemento').classList.remove('hidden');
-      if (typeof bloquearFundo === 'function') bloquearFundo();
-  }, function(err) {
-      esconderLoader();
-      showMessage('error', 'Erro ao carregar elemento', escapeHtml(err.message));
-  });
-}
-
 // --- COLABORAÇÃO EXTERNA (diferida: só grava junto com o resto do form ao Salvar) ---
 
 function prepararDadosResponsavelEl() {
@@ -1722,112 +2016,10 @@ function carregarUsuariosEl() {
   });
 }
 
-// Regra de Responsável por Elemento/Indicador (recursiva): quando o plano é
-// Plano de Unidade (responsável = Unidade), só podem ser escolhidas como Responsável
-// a própria Unidade do plano e as Unidades DESCENDENTES dela (via UNIDADES.IdUnidadePai);
-// servidores elegíveis = quem está lotado numa dessas Unidades. Em planos
-// Pessoal/Negociado o responsável do plano é uma pessoa, não uma Unidade — não há
-// "Unidade dona" pra ancorar a árvore, então não se aplica restrição alguma.
-// Plano PESSOAL: só o(s) servidor(es) responsável(is) do próprio plano (sem Unidades nem terceiros).
-function _wizardElTalvezIndicarColaboradores(idElemento, callbackFinal) {
-  if (_elwizOrg.ativo) { callbackFinal(null); return; } // formulário curto não tem a etapa de colaboração
-  const lista = seletorIndicarColaboradorElemento ? seletorIndicarColaboradorElemento.getLista() : [];
-  if (lista.length === 0) { callbackFinal(null); return; }
-
-  let restantes = lista.length;
-  const falhas = [];
-  lista.forEach(function(item) {
-    _elementosSDK.chamar('apiIndicarColaboradorElemento', idElemento, item.tipo, item.id, '').then(finalizarItem, function(err) {
-        falhas.push(escapeHtml(item.nome) + ': ' + escapeHtml(err.message));
-        finalizarItem();
-    });
-  });
-  function finalizarItem() {
-    restantes--;
-    if (restantes === 0) callbackFinal(falhas.length ? falhas.join('<br>') : null);
-  }
-}
-
 // Valida TODOS os campos do form antes de salvar, não só a etapa atual — os
 // dots/trilha permitem pular etapa sem passar pelo botão Próximo. Ao achar um
 // campo inválido, navega até a etapa dele (agora visível) e mostra a mensagem
 // em linha, com foco no campo.
-
-function handleSalvarElemento(e) {
-  e.preventDefault();
-  if (!_wizardElValidarTudoAntesDeSalvar()) return;
-  const form = e.target;
-  const idEdicao = document.getElementById('input-el-id-edicao').value;
-  const custoRaw = document.getElementById('input-el-custo').value;
-  const responsaveis = seletorRespElemento
-    ? seletorRespElemento.getLista().map(r => ({ id: r.id, tipo: r.tipo }))
-    : [];
-
-  const dados = {
-    idPlano:          form.idPlano.value,
-    tipo:             form.tipo.value,
-    titulo:           form.titulo.value,
-    inicio:           form.inicio.value,
-    fim:              form.fim.value,
-    custo:            custoRaw,
-    peso:             form.peso.value,
-    responsaveis:     responsaveis,
-    localizacao:      form.localizacao.value,
-    justificativa:    form.justificativa.value,
-    comoFazer:        form.comoFazer.value,
-    descricao:        form.descricao.value,
-    cor:              document.getElementById('input-el-cor').value,
-    abertoColaboracao: document.getElementById('input-el-aberto-colaboracao').checked,
-    // "Contribui para" (com direção): mesmo plano e planos superiores, num só conjunto; na edição o conjunto enviado SUBSTITUI o atual
-    idsContribuiPara: seletorContribuiEl ? seletorContribuiEl.getIds() : []
-  };
-  // Marcador do formulário curto: as etapas escondidas (prazo, esforço, responsáveis, colaboração) não são enviadas;
-  // o servidor só grava o que chega, então o que já existia no elemento permanece.
-  dados.organizador = _elwizOrg.ativo;
-  if (_elwizOrg.ativo) {
-    delete dados.inicio; delete dados.fim; delete dados.custo; delete dados.peso; delete dados.responsaveis;
-    delete dados.abertoColaboracao;
-  }
-
-  mostrarLoader();
-
-  if (idEdicao) {
-    dados.id = idEdicao;
-    dados.ultimaAlteracao = _elUltimaAlteracao;
-    _elementosSDK.chamar('apiAtualizarElemento', dados).then(function() {
-        _wizardElTalvezIndicarColaboradores(idEdicao, function(avisoFalhas) {
-          esconderLoader();
-          fecharModalElemento();
-          showMessage('success', 'Atualizado', 'Elemento atualizado com sucesso.', function() {
-            // Recarrega apenas a base do plano (mantém a aba ativa e os caches)
-            if (typeof atualizarConteudoPlano === 'function') atualizarConteudoPlano();
-            if (avisoFalhas) showMessage('warning', 'Algumas indicações falharam', avisoFalhas);
-          });
-        });
-    }, function(err) {
-        esconderLoader();
-        if (_selsupTratarErroSalvarEl(err)) return;
-        showMessage('error', 'Erro ao Salvar', escapeHtml(_selsupSepararErroEl(err.message).mensagem));
-    });
-  } else {
-    dados.idPaiInterno      = form.idPaiInterno.value;
-    _elementosSDK.chamar('apiSalvarElemento', dados).then(function(res) {
-        _wizardElTalvezIndicarColaboradores(res.id, function(avisoFalhas) {
-          esconderLoader();
-          fecharModalElemento();
-          showMessage('success', 'Item Criado', `Elemento criado com código: ${res.codigo}`, function() {
-            // Recarrega apenas a base do plano (mantém a aba ativa e os caches)
-            if (typeof atualizarConteudoPlano === 'function') atualizarConteudoPlano();
-            if (avisoFalhas) showMessage('warning', 'Algumas indicações falharam', avisoFalhas);
-          });
-        });
-    }, function(err) {
-        esconderLoader();
-        if (_selsupTratarErroSalvarEl(err)) return;
-        showMessage('error', 'Erro ao Salvar', escapeHtml(_selsupSepararErroEl(err.message).mensagem));
-    });
-  }
-}
 
 function _confirmarReordenacaoTabela() {
   _atualizarCabecalhoReorganizar(true);
@@ -1989,7 +2181,7 @@ function atualizarConteudoPlano() {
     _elElementosSuperiores = res.elementosSuperiores || [];
     _elPlanosSemVinculo = res.planosSuperioresSemPermissao || [];
     _elPosDiagrama = res.posicoesDiagrama || {}; _orgEst.relCache = null;
-    if (res.configElementos) { _elConfigElementos = res.configElementos; if (seletorContribuiEl) seletorContribuiEl.atualizar(); if (seletorRespElemento && seletorRespElemento.atualizarLimite) seletorRespElemento.atualizarLimite(); }
+    if (res.configElementos) { _elConfigElementos = res.configElementos; if (typeof elmSel !== 'undefined' && elmSel) { elmSel.sup.atualizar(); if (elmSel.resp.atualizarLimite) elmSel.resp.atualizarLimite(); } }
     renderizarTabelaEstrutura();
     renderizarGantt();
     renderizarTabelaDetalhes();
@@ -2015,7 +2207,7 @@ function _elIniciar() {
     _elElementosSuperiores = res.elementosSuperiores || [];
     _elPlanosSemVinculo = res.planosSuperioresSemPermissao || [];
     _elPosDiagrama = res.posicoesDiagrama || {}; _orgEst.relCache = null;
-    if (res.configElementos) { _elConfigElementos = res.configElementos; if (seletorContribuiEl) seletorContribuiEl.atualizar(); if (seletorRespElemento && seletorRespElemento.atualizarLimite) seletorRespElemento.atualizarLimite(); }
+    if (res.configElementos) { _elConfigElementos = res.configElementos; if (typeof elmSel !== 'undefined' && elmSel) { elmSel.sup.atualizar(); if (elmSel.resp.atualizarLimite) elmSel.resp.atualizarLimite(); } }
     renderizarTabelaEstrutura();
     renderizarGantt();
     renderizarTabelaDetalhes();
@@ -2030,38 +2222,6 @@ function _elIniciar() {
 // ================================================================
 
 
-// app_elementos_regras — regras de tela e utilitários: seletores do wizard, datas, tipo, contexto de responsáveis, informações de vínculo, modo de exibição
-function _initSeletorRespElemento() {
-  if (seletorRespElemento) return;
-  seletorRespElemento = SeletorResponsaveis.criar({
-    containerId: 'el-selresp',
-    limiteAncoraId: 'el-selresp-rotulo',
-    getLimite: function() { return _elConfigElementos.respElementoLimite; },
-    textoLimite: function(l) { return 'Este plano permite até ' + l + ' responsáve' + (l === 1 ? 'l' : 'is') + ' pela execução por elemento (colaboradores não contam). Remova um para incluir outro.'; },
-    getUnidades: function() { return unidadesContextoPermitidoEl; },
-    getUsuarios: function() { return cacheUsuariosEl; },
-    filtroUsuarios: function(lista) {
-      const idsPessoal = _elIdsRespPlanoPessoal();
-      if (idsPessoal) return lista.filter(user => idsPessoal.has(String(user.id)));
-      const setUnidadeIds = new Set(unidadesContextoPermitidoEl.map(u => String(u.id)));
-      const idsPartes = new Set(_elPartesCooperacao().filter(p => p.tipo === 'USER').map(p => String(p.id)));
-      return lista.filter(user => idsPartes.has(String(user.id)) || uiUsuarioEmUnidades(user, setUnidadeIds));
-    }
-  });
-}
-
-// Seletor de indicação de colaborador(es) externo(s) — mesmo componente de
-// múltiplos responsáveis (chips), SEM o filtro de escopo hierárquico do plano
-// (unidadesContextoPermitidoEl), já que aqui a busca é deliberadamente irrestrita.
-function _initSeletorIndicarColaboradorElemento() {
-  if (seletorIndicarColaboradorElemento) return;
-  seletorIndicarColaboradorElemento = SeletorResponsaveis.criar({
-    containerId: 'el-indicar-selresp',
-    getUnidades: function() { return cacheUnidadesEl; },
-    getUsuarios: function() { return cacheUsuariosEl; }
-  });
-}
-
 // Bloqueia (input/toggle desabilitados) o campo de indicar colaborador fora
 // da janela de colaboração, com tooltip explicando o motivo no wrapper (não
 // no próprio campo desabilitado, pra garantir que o hover funcione mesmo com
@@ -2074,32 +2234,9 @@ function _ddmmyyyyParaISO(str) {
   return p[2] + '-' + p[1].padStart(2,'0') + '-' + p[0].padStart(2,'0');
 }
 
-function _resetarToggleDatas() {
-  const btn = document.getElementById('btn-herdar-datas');
-  if (btn) btn.setAttribute('aria-pressed', 'false');
-}
-
 // Sobe na hierarquia a partir de idPai até achar um ancestral com início E fim
 // definidos; sem ancestral com datas, usa a vigência do plano.
 
-function toggleHerdarDatas() {
-  const btn = document.getElementById('btn-herdar-datas');
-  const form = document.getElementById('form-novo-elemento');
-  const ativo = btn.getAttribute('aria-pressed') !== 'true';
-  btn.setAttribute('aria-pressed', String(ativo));
-
-  if (ativo) {
-    // Preenche com as datas do ancestral mais próximo que tiver datas
-    // (ou a vigência do plano); os campos permanecem editáveis
-    const idPai = document.getElementById('input-el-pai-interno').value;
-    const datas = _buscarDatasHerdadas(idPai);
-    form.querySelector('[name="inicio"]').value = datas.inicio;
-    form.querySelector('[name="fim"]').value    = datas.fim;
-  } else {
-    form.querySelector('[name="inicio"]').value = '';
-    form.querySelector('[name="fim"]').value    = '';
-  }
-}
 function _elIdsRespPlanoPessoal() {
   const p = dadosDetalhados && dadosDetalhados.plano;
   if (!p || p.categoria !== 'PESSOAL') return null;
@@ -2154,102 +2291,6 @@ function definirContextoPermitidoEl() {
   }
   unidadesContextoPermitidoEl = listaPermitida;
 }
-function _opcoesPaiEl() {
-  return (_elElementos || []).slice().sort(function (a, b) { return compararCodigos(a.codigo, b.codigo); })
-    .map(function (e) {
-      var cores = (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.coresTipo) || {};
-      return { id: e.id, titulo: e.titulo, codigo: e.codigo, tipo: e.tipo, cor: cores[e.tipo] || COR_TIPO_PADRAO };
-    });
-}
-function _initSeletorPaiEl() {
-  if (seletorPaiEl) return;
-  seletorPaiEl = SeletorLista.criar({
-    containerId: 'el-selpai',
-    semGrupos: true,
-    filtrosTipo: true,
-    unico: true,
-    getOpcoes: _opcoesPaiEl,
-    getLimite: function () { return null; },
-    onChange: function () { selecionarPaiInterno(seletorPaiEl.getIds()[0] || ''); },
-    textos: {
-      rotulo: 'Onde ele se encaixa neste plano', icone: 'subdirectory_arrow_right', cor: 'elemento',
-      ajuda: 'O elemento deste plano do qual ele é um desdobramento. Define a posição na árvore.',
-      placeholder: 'Nenhum — fica no primeiro nível do plano',
-      vazio: 'Nenhum elemento neste plano.', vazioBusca: ' neste plano',
-      chipsAria: 'Elemento em que se encaixa', telaTitulo: 'Onde se encaixa', telaBusca: 'Buscar elementos deste plano',
-      remover: 'Remover posição em '
-    }
-  });
-}
-
-// "Contribui para" (com direção): elementos deste plano e de planos superiores aprovados, num só seletor. Opções do plano: todos os outros elementos
-// menos o próprio, os ancestrais e os descendentes (a árvore já diz "é parte de"). Limites separados: configElementos.vinculoInternoLimite (neste plano) e
-// vinculoElementoLimite (planos superiores); o servidor repete tudo.
-function _elIdsAncestraisEDescendentesEl(idBase, idPaiPrevisto) {
-  var porId = {}, filhos = {};
-  (_elElementos || []).forEach(function (e) { porId[String(e.id)] = e; var p = String(e.idPai || ''); if (p) (filhos[p] = filhos[p] || []).push(String(e.id)); });
-  var fora = {};
-  if (idBase) fora[String(idBase)] = true;
-  var atual = idBase ? porId[String(idBase)] : null, pai = atual ? String(atual.idPai || '') : String(idPaiPrevisto || '');
-  while (pai && porId[pai] && !fora[pai]) { fora[pai] = true; pai = String(porId[pai].idPai || ''); }
-  var fila = idBase ? (filhos[String(idBase)] || []).slice() : [];
-  while (fila.length) { var d = fila.shift(); if (fora[d]) continue; fora[d] = true; (filhos[d] || []).forEach(function (x) { fila.push(x); }); }
-  return fora;
-}
-function _elContribuiEhInterno(id) {
-  return (_elElementos || []).some(function (e) { return String(e.id) === String(id); });
-}
-function _elContribuiContagem() {
-  var ids = seletorContribuiEl ? seletorContribuiEl.getIds() : [], interno = 0;
-  ids.forEach(function (id) { if (_elContribuiEhInterno(id)) interno++; });
-  return { interno: interno, externo: ids.length - interno };
-}
-function _opcoesContribuiEl() {
-  var idProprio = (document.getElementById('input-el-id-edicao') || {}).value || '';
-  var idPaiNovo = (document.getElementById('input-el-pai-interno') || {}).value || (seletorPaiEl && seletorPaiEl.getIds ? (seletorPaiEl.getIds()[0] || '') : '');
-  var fora = _elIdsAncestraisEDescendentesEl(idProprio, idPaiNovo);
-  var cores = (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.coresTipo) || {};
-  var idPlano = (typeof _elCtx !== 'undefined' && _elCtx && _elCtx.idPlano) || '';
-  var cfg = _elConfigElementos || {}, cont = _elContribuiContagem();
-  var limInt = cfg.vinculoInternoLimite, limExt = cfg.vinculoElementoLimite;
-  var internas = (limInt === 0) ? [] : (_elElementos || []).filter(function (e) { return !fora[String(e.id)]; })
-    .sort(function (a, b) { return String(a.codigo || '').localeCompare(String(b.codigo || ''), 'pt-BR', { numeric: true }); })
-    .map(function (e) {
-      var cheio = limInt > 0 && cont.interno >= limInt;
-      return { id: e.id, titulo: e.titulo, codigo: e.codigo, tipo: e.tipo, cor: cores[e.tipo] || COR_TIPO_PADRAO, idPlanoOrigem: idPlano, nomePlanoOrigem: 'Este plano', grupoPrimeiro: true,
-        motivoNaoVinculavel: cheio ? 'LIMITE' : '', textoLimite: ' · limite neste plano atingido' };
-    });
-  var externas = (limExt === 0) ? [] : (_elElementosSuperiores || []).filter(function (e) { return e.motivoNaoVinculavel !== 'PLANO'; }).map(function (e) {
-    var cheio = limExt > 0 && cont.externo >= limExt;
-    return cheio ? Object.assign({}, e, { motivoNaoVinculavel: 'LIMITE', textoLimite: ' · limite para planos superiores atingido' }) : e;
-  });
-  return internas.concat(externas);
-}
-function _initSeletorContribuiEl() {
-  if (seletorContribuiEl) return;
-  seletorContribuiEl = SeletorLista.criar({
-    containerId: 'el-selcontrib',
-    filtrosTipo: true,
-    getOpcoes: _opcoesContribuiEl,
-    // Itens escolhidos continuam "disponíveis" enquanto existirem: só some o de plano que deixou de ser superior (vem do servidor em contribuiParaInfo).
-    getTodasOpcoes: function () { return _opcoesContribuiEl().concat((_elElementosSuperiores || []).filter(function (e) { return e.motivoNaoVinculavel === 'PLANO'; })); },
-    getAviso: function () {
-      if (!_elPlanosSemVinculo.length) return '';
-      return 'Não permitem vínculo de elementos: ' + _elPlanosSemVinculo.map(function (p) { return p.nomeCurto || p.nome; }).join(', ') + '.';
-    },
-    getVazio: function () { return 'Nenhum elemento disponível neste plano nem nos planos superiores.'; },
-    getConfig: function () { return _elConfigElementos; },
-    // Os limites são por tipo de destino (acima, em cada opção); o seletor só trava de vez quando os dois estão desativados.
-    getLimite: function () { var c = _elConfigElementos || {}; return (c.vinculoInternoLimite === 0 && c.vinculoElementoLimite === 0) ? 0 : null; },
-    textos: {
-      rotulo: 'Contribui para', icone: 'north_east', cor: 'elemento',
-      ajuda: 'Escolha para quais elementos deste plano ou de planos superiores este elemento contribui. A contribuição tem direção (daqui para o destino) e não muda a posição na árvore.',
-      desativado: 'A contribuição entre elementos está desativada neste plano.',
-      vazio: 'Nenhum elemento disponível.', vazioBusca: ' neste plano ou nos planos superiores',
-      chipsAria: 'Elementos para os quais este contribui', telaTitulo: 'Contribui para', telaBusca: 'Buscar elementos', remover: 'Remover contribuição para '
-    }
-  });
-}
 // Itens gravados vêm de contribuiParaInfo (campos *Destino); o seletor lê *Origem para agrupar e rotular o plano.
 function _elContribuiInfoParaSeletor(infos) {
   return (infos || []).map(function (i) {
@@ -2282,133 +2323,6 @@ function processarHierarquiaEl(lista) {
     }
   });
   return { mapa, raizesGlobais };
-}
-
-function _tiposDoPlanoAtual() {
-  if (!dadosDetalhados || !_elElementos) return [];
-  const contagem = {};
-  _elElementos.forEach(e => {
-    const t = String(e.tipo || '').trim();
-    if (t) contagem[t] = (contagem[t] || 0) + 1;
-  });
-  // Mais usados no plano primeiro; empate resolve por ordem alfabética
-  return Object.keys(contagem).sort((a, b) =>
-    (contagem[b] - contagem[a]) || a.localeCompare(b, 'pt'));
-}
-
-// Monta as tags clicáveis abaixo do campo (escondidas se o plano ainda não tem tipos)
-function _atualizarCorPeloTipo() {
-  if (!_elwizCorManual) {
-    const tipo = String(document.getElementById('input-el-tipo').value || '').trim();
-    const cores = (dadosDetalhados && dadosDetalhados.coresTipo) || {};
-    document.getElementById('input-el-cor').value = cores[tipo] || _elCorLivre();
-  }
-  _elValidarCor();
-}
-
-// Tipos diferentes não repetem a cor no plano (o servidor recusa por conta própria; aqui a tela avisa e barra o Salvar pelo campo inválido)
-function _elCorEmConflito(tipo, cor) {
-  const t = String(tipo || '').trim(), c = String(cor || '').toLowerCase();
-  if (!t || !c) return '';
-  const cores = (dadosDetalhados && dadosDetalhados.coresTipo) || {};
-  return Object.keys(cores).find(function(k) { return k !== t && String(cores[k] || '').toLowerCase() === c; }) || '';
-}
-function _elValidarCor() {
-  const campo = document.getElementById('input-el-cor');
-  const outro = _elCorEmConflito(document.getElementById('input-el-tipo').value, campo.value);
-  campo.setCustomValidity(outro ? 'Esta cor já é usada pelo tipo "' + outro + '". Escolha outra.' : '');
-  if (outro) _elwizExibirErro(campo); else _elwizLimparErro(campo);
-}
-// Primeira cor ainda não usada por nenhum tipo do plano: a padrão e, se ocupada, matizes espaçados (HSL → #rrggbb)
-function _elHslHex(h, s, l) {
-  s /= 100; l /= 100;
-  const a = s * Math.min(l, 1 - l);
-  const f = function(n) { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
-  return '#' + f(0) + f(8) + f(4);
-}
-function _elCorLivre() {
-  const usadas = Object.values((dadosDetalhados && dadosDetalhados.coresTipo) || {}).map(function(c) { return String(c).toLowerCase(); });
-  if (usadas.indexOf(COR_TIPO_PADRAO.toLowerCase()) < 0) return COR_TIPO_PADRAO;
-  for (let k = 1; k < 72; k++) {
-    const hex = _elHslHex((k * 47) % 360, 65, 45);
-    if (usadas.indexOf(hex) < 0) return hex;
-  }
-  return COR_TIPO_PADRAO;
-}
-
-// Escolha do pai pelo seletor de vínculo interno (criação pela opção principal)
-function _autocompleteTipo(texto) {
-  const listaDiv = document.getElementById('el-tipo-suggestions');
-  const termo = String(texto || '').trim().toLowerCase();
-  if (!termo) { listaDiv.classList.add('hidden'); return; }
-
-  const resultados = _tiposDoPlanoAtual().filter(t =>
-    t.toLowerCase().includes(termo) && t.toLowerCase() !== termo);
-  if (!resultados.length) { listaDiv.classList.add('hidden'); return; }
-
-  listaDiv.innerHTML = '';
-  resultados.slice(0, 10).forEach(t => {
-    const item = document.createElement('div');
-    item.className = 'autocomplete-item';
-    item.textContent = t;
-    item.onclick = () => _selecionarTagTipo(t);
-    listaDiv.appendChild(item);
-  });
-  listaDiv.classList.remove('hidden');
-}
-
-// Pré-preenche o tipo com o mais recorrente entre os elementos do MESMO
-// nível hierárquico do novo elemento (nível do pai + 1; raiz = nível 1).
-// Automatiza o preenchimento mantendo o campo editável.
-function _sugerirTipoPorNivel(idPai) {
-  if (!dadosDetalhados || !_elElementos) return;
-  const todos = _elElementos;
-  const idMap = {};
-  todos.forEach(e => { idMap[String(e.id)] = e; });
-
-  // Profundidade subindo pela cadeia de pais (raiz = 1)
-  const nivelDe = (id) => {
-    let n = 0, atual = id, passos = 0;
-    while (atual && passos < 60) {
-      const el = idMap[String(atual)];
-      if (!el) break;
-      n++;
-      atual = el.idPai;
-      passos++;
-    }
-    return n;
-  };
-
-  const nivelNovo = idPai ? nivelDe(idPai) + 1 : 1;
-
-  const contagem = {};
-  todos.forEach(e => {
-    if (nivelDe(e.id) !== nivelNovo) return;
-    const t = String(e.tipo || '').trim();
-    if (t) contagem[t] = (contagem[t] || 0) + 1;
-  });
-
-  let melhor = '', max = 0;
-  Object.keys(contagem).forEach(t => {
-    if (contagem[t] > max) { max = contagem[t]; melhor = t; }
-  });
-  if (melhor) document.getElementById('input-el-tipo').value = melhor;
-}
-
-// Fecha a lista de sugestões de tipo ao clicar fora do campo
-function _resetarCamposOpcionaisElemento(el) {
-  _elwizSetCampoOpcional('wrap-el-localizacao',   !!(el && String(el.localizacao || '').trim()));
-  _elwizSetCampoOpcional('wrap-el-justificativa', !!(el && String(el.justificativa || '').trim()));
-  _elwizSetCampoOpcional('wrap-el-comofazer',     !!(el && String(el.comoFazer || '').trim()));
-  _elwizSetCampoOpcional('wrap-el-descricao',     !!(el && String(el.descricao || '').trim()));
-}
-
-function mascaraMoeda(input) {
-  let valor = input.value.replace(/\D/g, "");
-  valor = (valor / 100).toFixed(2) + "";
-  valor = valor.replace(".", ",");
-  valor = valor.replace(/(\d)(?=(\d{3})+(?!\d))/g, "$1.");
-  input.value = "R$ " + valor;
 }
 
 // Para cada colaborador indicado na Etapa 3 (0, 1 ou vários — chips do
@@ -2463,7 +2377,7 @@ function obterInfoSuperioresElemento(el) {
 // Vínculo sem efeito (plano desvinculado ou pedido de vínculo ainda pendente) continua contando e ganha o triângulo de
 // aviso (relógio roxo quando é só pedido de vínculo aguardando aprovação); só some quando os órfãos são excluídos de vez (aba Vínculos). Mais de 3 planos: o resto vira "+N".
 function _tipVinculoPlanoEl(g) {
-  var t = (g.nome || 'Plano superior') + ': ' + (g.itens || []).filter(Boolean).join('; ');
+  var t = 'Contribui para, em ' + (g.nome || 'plano superior') + ': ' + (g.itens || []).filter(Boolean).join('; ');
   if (g.semEfeito) t += g.pendente ? '  (sem efeito: vínculo entre os planos aguardando aprovação)' : '  (sem efeito: plano desvinculado)';
   return t;
 }
@@ -2532,9 +2446,6 @@ function mudarModoElementos(modo) {
 
 // --- MENU "MAIS" DA ABA ELEMENTOS (seta do botão dividido: Importar) ---
 
-function imprimirElementos() {
-  showMessage('info', 'Em Breve', 'A funcionalidade de impressão será implementada em breve.');
-}
 
 function toggleExpandirTudo() {
   arvoreTotalmenteExpandida = !arvoreTotalmenteExpandida;
@@ -2552,6 +2463,7 @@ function toggleExpandirTudo() {
       btn.classList.toggle('is-aberto', arvoreTotalmenteExpandida);
       btn.setAttribute('aria-label', arvoreTotalmenteExpandida ? 'Recolher' : 'Expandir');
     });
+    tbody.querySelectorAll('tr[aria-expanded]').forEach(tr => tr.setAttribute('aria-expanded', String(arvoreTotalmenteExpandida)));
     elAtualizarGruposArvore();
   }
 
@@ -3640,6 +3552,7 @@ function elToggleFilhos(ev, parentId) {
   if (!btn) return;
   var expanded = btn.classList.toggle('is-aberto');
   btn.setAttribute('aria-label', expanded ? 'Recolher' : 'Expandir');
+  var trPai = btn.closest('tr'); if (trPai && trPai.hasAttribute('aria-expanded')) trPai.setAttribute('aria-expanded', String(expanded));
 
   // Abrir revela só o próximo nível (os netos abrem quando o filho for aberto); recolher esconde todos os descendentes e fecha as setas deles
   var parentIds = new Set([parentId]), novas = [];
@@ -3654,6 +3567,7 @@ function elToggleFilhos(ev, parentId) {
       if (subBtn) {
         subBtn.classList.remove('is-aberto');
         subBtn.setAttribute('aria-label', 'Expandir');
+        if (tr.hasAttribute('aria-expanded')) tr.setAttribute('aria-expanded', 'false');
       }
       parentIds.add(tr.dataset.id);
     }
@@ -3693,10 +3607,6 @@ function construirHierarquia(lista) {
   
   arvore.sort((a,b) => compararCodigos(a.codigo, b.codigo));
   return arvore;
-}
-
-function prepararNovoFilho(idPai) {
-  abrirModalNovoElemento(idPai);
 }
 
 // Botão "Atualizar" da aba Elementos: recarrega só os dados de Elementos
@@ -3769,24 +3679,6 @@ function _elImpAtualizarBotao() {
   if (b) b.disabled = !_elImpDecisaoValida();
 }
 
-// app_elementos_lista — render de lista/tabela/árvore, filtros, ordenação, paginação, menus
-function _buscarDatasHerdadas(idPai) {
-  let atual = idPai, passos = 0;
-  while (atual && dadosDetalhados && _elElementos && passos < 60) {
-    const anc = _elElementos.find(el => String(el.id) === String(atual));
-    if (!anc) break;
-    const dIni = _ddmmyyyyParaISO(anc.inicio);
-    const dFim = _ddmmyyyyParaISO(anc.fim);
-    if (dIni && dFim) return { inicio: dIni, fim: dFim };
-    atual = anc.idPai;
-    passos++;
-  }
-  return {
-    inicio: (dadosDetalhados && dadosDetalhados.plano && dadosDetalhados.plano.dataInicio) || '',
-    fim:    (dadosDetalhados && dadosDetalhados.plano && dadosDetalhados.plano.dataFim)    || ''
-  };
-}
-
 function achatarArvoreEl(noRaiz, nivelInicial) {
   let resultado = [];
   let stack = [{ no: noRaiz, nivel: nivelInicial }];
@@ -3812,51 +3704,7 @@ function achatarArvoreEl(noRaiz, nivelInicial) {
 }
 
 // --- TIPO DE ELEMENTO: texto livre com tags do próprio plano ---
-// As categorias são derivadas dos tipos já usados nos elementos do plano
-// (sem tabela auxiliar): sempre em sincronia com a base.
-function _renderTagsTipo() {
-  const wrap = document.getElementById('el-tipo-tags-wrap');
-  const div = document.getElementById('el-tipo-tags');
-  const tipoAtual = String(document.getElementById('input-el-tipo').value || '').trim();
-  const tipos = _tiposDoPlanoAtual();
-  if (!tipos.length) {
-    div.innerHTML = '';
-    wrap.classList.add('hidden');
-    return;
-  }
-  div.innerHTML = tipos.map(t =>
-    `<button type="button" class="ds-chip ds-chip--atalho" aria-pressed="${t === tipoAtual}" data-on-click="el.62" data-aclick0="${escapeJsAttr(t)}">${escapeHtml(t)}</button>`
-  ).join('');
-  wrap.classList.remove('hidden');
-}
-
-function _selecionarTagTipo(tipo) {
-  document.getElementById('input-el-tipo').value = tipo;
-  document.getElementById('el-tipo-suggestions').classList.add('hidden');
-  _elwizLimparErro(document.getElementById('input-el-tipo'));
-  _renderTagsTipo();
-  _atualizarCorPeloTipo();
-}
-
 // --- COR: seletor nativo (<input type="color">, espectro completo) ---
-// A cor segue automaticamente o tipo até o usuário escolher manualmente no
-// seletor (onchange do próprio input marca _elwizCorManual = true).
-function selecionarPaiInterno(idPai) {
-  document.getElementById('input-el-pai-interno').value = idPai || '';
-  const lblHerdar = document.getElementById('lbl-herdar-datas');
-  if (lblHerdar) lblHerdar.textContent = idPai ? 'Usar datas do elemento superior' : 'Usar vigência do plano';
-  // Se o botão de herdar datas já está ativo, atualiza as datas para o novo pai
-  const btnHerdar = document.getElementById('btn-herdar-datas');
-  if (btnHerdar && btnHerdar.getAttribute('aria-pressed') === 'true') {
-    const form = document.getElementById('form-novo-elemento');
-    const datas = _buscarDatasHerdadas(idPai);
-    form.querySelector('[name="inicio"]').value = datas.inicio;
-    form.querySelector('[name="fim"]').value    = datas.fim;
-  }
-  _sugerirTipoPorNivel(idPai);
-  _atualizarCorPeloTipo();
-}
-
 // Autocomplete: enquanto digita, sugere as categorias já cadastradas no plano
 function _chipVinculoUnicoHTML(qtd, semEfeito, tip, rotulo, pendente) {
   // O ícone único do badge diz o estado: clipe = vínculo válido; relógio roxo = aguardando aprovação; clipe cortado vermelho = desvinculado
@@ -3869,7 +3717,7 @@ function _chipVinculoUnicoHTML(qtd, semEfeito, tip, rotulo, pendente) {
 function chipsVinculoElementoHTML(el, supInfo) {
   var grupos = el && el.vinculosPlanos;
   if (!grupos) {  // dado antigo, sem agrupamento por plano
-    return supInfo ? _chipVinculoUnicoHTML(supInfo.total, false, (supInfo.total > 1 ? 'Vínculos superiores: ' : 'Vínculo superior: ') + supInfo.tituloCompleto, supInfo.rotulo) : '';
+    return supInfo ? _chipVinculoUnicoHTML(supInfo.total, false, 'Contribui para: ' + supInfo.tituloCompleto, supInfo.rotulo) : '';
   }
   var html = grupos.slice(0, EL_CHIPS_VINCULO_MAX).map(function (g) { return _chipVinculoUnicoHTML(g.qtd, g.semEfeito, _tipVinculoPlanoEl(g), null, g.pendente); }).join('');
   var resto = grupos.slice(EL_CHIPS_VINCULO_MAX);
@@ -4194,16 +4042,16 @@ function _elAtualizarSelecaoVisual() {
       var elId = Array.from(_elSelecionados)[0];
       var elObj = (_elElementos || []).find(function(e) { return String(e.id) === elId; });
       acoesCont.innerHTML = acoesLinhaHTML('elsel-' + elId, [
-        { icone: 'add', rotulo: 'Adicionar filho', onclick: "prepararNovoFilho('" + elId + "')", principal: true, oculto: !podeEditar },
+        { icone: 'add', rotulo: 'Adicionar filho', onclick: "elmAbrirFilho('" + elId + "')", principal: true, oculto: !podeEditar },
         { icone: 'speed', rotulo: 'Adicionar indicador', onclick: "imdAbrirDoElemento('" + elId + "')", principal: true, oculto: !podeEditar },
         { icone: 'shield', rotulo: 'Adicionar risco', onclick: "rscAbrirModalDoElemento('" + elId + "')", principal: true, oculto: !podeEditar },
-        { icone: 'edit', rotulo: 'Editar', onclick: "abrirModalEdicaoElemento('" + elId + "')", principal: true, oculto: !podeEditar },
+        { icone: 'edit', rotulo: 'Editar', onclick: "elmAbrirEdicao('" + elId + "')", principal: true, oculto: !podeEditar },
         { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "abrirDetalhesElementoPainel('" + elId + "')", principal: true },
         { icone: 'delete', rotulo: 'Excluir', onclick: "confirmarExclusaoElemento('" + elId + "','" + escapeJsAttr(elObj ? elObj.titulo : '') + "')", cor: 'var(--ds-color-danger-fg)', oculto: !podeEditar }
       ], { maxDireto: 6 });
     } else {
       acoesCont.innerHTML = podeEditar
-        ? '<button type="button" class="ds-icon-action" style="color:var(--ds-color-danger-fg)" data-on-click="el.63" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>'
+        ? '<button type="button" class="ds-icon-action ds-icon-action--perigo" aria-disabled="true" data-title="Em breve" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>'
         : '';
     }
     // revisão item a item: Aprovar/Recusar os selecionados (só a Lista decide; decisão do dono, 2026-12-04)
@@ -4213,41 +4061,19 @@ function _elAtualizarSelecaoVisual() {
   uiPaginaMedir(document.getElementById('page-plano-detalhe'));
 }
 
-// --- Gerenciamento inteligente de atalhos de teclado na página de detalhes ---
-// Hierarquia do Esc (LIFO - Last In, First Out):
-// 1º Modais do sistema (interceptados e fechados prioritariamente em components_header.html com stopImmediatePropagation)
-// 2º Barra lateral de detalhes (#detp-panel: detalhes do plano, elementos, riscos ou indicadores)
-// 3º Desmarcação de seleção ativa na aba corrente (Elementos, Riscos, Metas, Vínculos)
-function elExcluirSelecionados() {
-  var ids = Array.from(_elSelecionados);
-  if (ids.length === 1) {
-    var el = _elElementos.find(function(e) { return String(e.id) === ids[0]; });
-    confirmarExclusaoElemento(ids[0], el ? el.titulo : '');
-  } else {
-    if (!confirm('Excluir ' + ids.length + ' elementos selecionados?')) return;
-    // TODO: implementar exclusão em lote
-    showMessage('info', 'Em Desenvolvimento', 'Exclusão em lote será implementada em breve.');
-  }
-}
-
-function popularFiltrosElementos() {
-  // Chip-filters são populados sob demanda via _elFiltrosDef.getData()
-  // Nada a fazer aqui no novo layout
-}
 // Celular: as ferramentas da lista (que no desktop ficam na última coluna do cabeçalho) abrem numa gaveta
 function elAbrirMenuLista() {
   const lista = [
     { icone: 'low_priority', rotulo: 'Reorganizar', onclick: 'toggleModoReorganizar()', oculto: !((_elCtx && _elCtx.permissoes) || {}).gerenciarElementos },
     { icone: 'unfold_more', rotulo: 'Expandir tudo', onclick: 'toggleExpandirTudo()' },
-    { icone: 'print', rotulo: 'Imprimir', onclick: 'imprimirElementos()' },
+    { icone: 'print', rotulo: 'Imprimir', desabilitado: true },
     { icone: 'download', rotulo: 'Exportar', onclick: 'exportarElementosCSV()' }
   ].map(_acoesLinhaNormalizar);
   uiSheetAbrir({ titulo: 'Lista', corpo: '<div role="menu">' + _acoesLinhaItensHTML(lista.filter(function(i) { return !i.oculto; }), 'uiSheetFechar(); ') + '</div>' });
 }
 function abrirMenuElementosMais(ev) {
   const itens = [
-    { icone: 'upload', rotulo: 'Importar elementos', descricao: 'Carregar elementos a partir de uma planilha',
-      onclick: "showMessage('info', 'Em Desenvolvimento', 'A importação de elementos será liberada em breve.')" }
+    { icone: 'upload', rotulo: 'Importar elementos', descricao: 'Carregar elementos a partir de uma planilha', desabilitado: true }
   ];
   const lista = itens.map(_acoesLinhaNormalizar);
   _acoesLinhaReg['elementos-mais'] = { menu: lista, todos: lista };
@@ -4559,10 +4385,10 @@ function renderizarGantt() {
 
     var tbId = 'gantt-tb-' + el.id;
     var acoes = typeof acoesLinhaHTML === 'function' ? acoesLinhaHTML(tbId, [
-      { icone: 'add', rotulo: 'Adicionar filho', onclick: "prepararNovoFilho('" + el.id + "')", principal: true, oculto: !podeEditarElemento },
+      { icone: 'add', rotulo: 'Adicionar filho', onclick: "elmAbrirFilho('" + el.id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'speed', rotulo: 'Adicionar indicador', onclick: "imdAbrirDoElemento('" + el.id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'shield', rotulo: 'Adicionar risco', onclick: "rscAbrirModalDoElemento('" + el.id + "')", principal: true, oculto: !podeEditarElemento },
-      { icone: 'edit', rotulo: 'Editar', onclick: "abrirModalEdicaoElemento('" + el.id + "')", oculto: !podeEditarElemento },
+      { icone: 'edit', rotulo: 'Editar', onclick: "elmAbrirEdicao('" + el.id + "')", oculto: !podeEditarElemento },
       { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "abrirDetalhesElementoPainel('" + el.id + "')", principal: true },
       { icone: 'delete', rotulo: 'Excluir', onclick: "confirmarExclusaoElemento('" + el.id + "','" + escapeJsAttr(el.titulo) + "')", perigo: true, oculto: !podeEditarElemento }
     ], { maxDireto: 2 }) : '';
@@ -4698,6 +4524,8 @@ function renderizarTabelaEstrutura() {
     }
     if (sel && !_modoReorganizar) tr.classList.add('is-selecionada');
     if (!_modoReorganizar) {
+      tr.tabIndex = 0;   // teclado: ↑/↓ entre as linhas, Enter abre, →/← expandem (uiAtalhosLista, ligado abaixo)
+      if (temFilhos) tr.setAttribute('aria-expanded', String(!!(temFiltroAtivo || _modoReorganizar)));
       tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "elCliqueLinha(event, '" + id + "')");
       tr.setAttribute('data-on-dblclick', 'ui.chamar'); tr.setAttribute('data-chamada-dblclick', "elDuploCliqueLinha(event, '" + id + "')");
     }
@@ -4780,10 +4608,10 @@ function renderizarTabelaEstrutura() {
     // Ações
     var tbId = 'el-tb-' + id;
     var acoesItem = [
-      { icone: 'add', rotulo: 'Adicionar filho', onclick: "prepararNovoFilho('" + id + "')", principal: true, oculto: !podeEditarElemento },
+      { icone: 'add', rotulo: 'Adicionar filho', onclick: "elmAbrirFilho('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'speed', rotulo: 'Adicionar indicador', onclick: "imdAbrirDoElemento('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'shield', rotulo: 'Adicionar risco', onclick: "rscAbrirModalDoElemento('" + id + "')", principal: true, oculto: !podeEditarElemento },
-      { icone: 'edit', rotulo: 'Editar', onclick: "abrirModalEdicaoElemento('" + id + "')", oculto: !podeEditarElemento },
+      { icone: 'edit', rotulo: 'Editar', onclick: "elmAbrirEdicao('" + id + "')", oculto: !podeEditarElemento },
       { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "abrirDetalhesElementoPainel('" + id + "')", principal: true },
       { icone: 'delete', rotulo: 'Excluir', onclick: "confirmarExclusaoElemento('" + id + "','" + escapeJsAttr(no.titulo) + "')", perigo: true, oculto: !podeEditarElemento }
     ];
@@ -4812,6 +4640,12 @@ function renderizarTabelaEstrutura() {
 
   visiveis.forEach(function(no) { achatarNo(no, 0, false); });
   elAtualizarGruposArvore();
+  if (!tbody._elAtalhos) {
+    tbody._elAtalhos = true;
+    uiAtalhosLista({ pagina: document.getElementById('modo-arvore'), corpo: tbody,
+      aoAbrir: function(id) { abrirDetalhesElementoPainel(id); },
+      aoExpandir: function(id) { elToggleFilhos(null, id); } });
+  }
   if (!tbody._elToqueLongo) {
     tbody._elToqueLongo = true;
     uiToqueLongo(tbody, 'tr.ds-linha-clicavel', function(tr) {
@@ -4982,10 +4816,10 @@ function renderizarOrganograma() {
     var indHtml = uiChipPrazoHTML(el.prazo || el.fim) + (nInd ? '<span class="ds-badge ds-badge--ico-indicador" data-title="' + nInd + (nInd === 1 ? ' indicador' : ' indicadores') + '"><span class="material-symbols-outlined">speed</span><span>' + nInd + '</span></span>' : '');
 
     var acoes = acoesLinhaHTML('org-tb-' + id, [
-      { icone: 'add', rotulo: 'Adicionar filho', onclick: "prepararNovoFilho('" + id + "')", principal: true, oculto: !podeEditar },
+      { icone: 'add', rotulo: 'Adicionar filho', onclick: "elmAbrirFilho('" + id + "')", principal: true, oculto: !podeEditar },
       { icone: 'speed', rotulo: 'Adicionar indicador', onclick: "imdAbrirDoElemento('" + id + "')", principal: true, oculto: !podeEditar },
       { icone: 'shield', rotulo: 'Adicionar risco', onclick: "rscAbrirModalDoElemento('" + id + "')", principal: true, oculto: !podeEditar },
-      { icone: 'edit', rotulo: 'Editar', onclick: "abrirModalEdicaoElemento('" + id + "')", oculto: !podeEditar },
+      { icone: 'edit', rotulo: 'Editar', onclick: "elmAbrirEdicao('" + id + "')", oculto: !podeEditar },
       { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "abrirDetalhesElementoPainel('" + id + "')", principal: true },
       { icone: 'delete', rotulo: 'Excluir', onclick: "confirmarExclusaoElemento('" + id + "','" + escapeJsAttr(el.titulo) + "')", perigo: true, oculto: !podeEditar }
     ], { maxDireto: 2 });
@@ -5091,7 +4925,7 @@ function renderizarTabelaDetalhes() {
     var tdCheck = '<td class="w5-col-check"><input type="checkbox" data-on-change="el.69" data-achange0="' + id + '"' + (sel ? ' checked' : '') + ' aria-label="Selecionar"></td>';
 
     // Código
-    var tdCod = '<td class="w5-col-cod"><span class="el-codigo" title="' + escapeHtml(item.codigo || '') + '">' + escapeHtml(item.codigo || '') + '</span></td>';
+    var tdCod = '<td class="w5-col-cod"><span class="el-codigo" data-title="' + escapeHtml(item.codigo || '') + '">' + escapeHtml(item.codigo || '') + '</span></td>';
 
     // Item (O Quê)
     var tipoHtml = '';
@@ -5155,10 +4989,10 @@ function renderizarTabelaDetalhes() {
     // Ações
     var tbId = 'w5-tb-' + id;
     var acoes = acoesLinhaHTML(tbId, [
-      { icone: 'add', rotulo: 'Adicionar filho', onclick: "prepararNovoFilho('" + id + "')", principal: true, oculto: !podeEditarElemento },
+      { icone: 'add', rotulo: 'Adicionar filho', onclick: "elmAbrirFilho('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'speed', rotulo: 'Adicionar indicador', onclick: "imdAbrirDoElemento('" + id + "')", principal: true, oculto: !podeEditarElemento },
       { icone: 'shield', rotulo: 'Adicionar risco', onclick: "rscAbrirModalDoElemento('" + id + "')", principal: true, oculto: !podeEditarElemento },
-      { icone: 'edit', rotulo: 'Editar', onclick: "abrirModalEdicaoElemento('" + id + "')", oculto: !podeEditarElemento },
+      { icone: 'edit', rotulo: 'Editar', onclick: "elmAbrirEdicao('" + id + "')", oculto: !podeEditarElemento },
       { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "abrirDetalhesElementoPainel('" + id + "')", principal: true },
       { icone: 'delete', rotulo: 'Excluir', onclick: "confirmarExclusaoElemento('" + id + "','" + escapeJsAttr(item.titulo) + "')", perigo: true, oculto: !podeEditarElemento }
     ], { maxDireto: 2 });
@@ -5363,9 +5197,9 @@ function elRevPedirMotivo(ids, dec) {
   setTimeout(function() { var t = document.getElementById('el-rev-motivo'); if (t) t.focus(); elRevValidar(); }, 60);
 }
 // Campos que o revisor pode recusar num elemento: os de PARECER_CAMPOS_RECUSAVEIS.ELEMENTO (servidor, que confere cada um). O título não entra: item recusado sempre tem o título riscado.
-var EL_REV_CAMPOS = [{ k: 'TipoElemento', r: 'Tipo' }, { k: 'IdElementoPai', r: 'Elemento pai' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'Descricao', r: 'Descrição' },
-  { k: 'Prazo', r: 'Prazo' }, { k: 'CustoEstimado', r: 'Custo estimado' }, { k: 'Localizacao', r: 'Localização' }, { k: 'Justificativa', r: 'Justificativa' },
-  { k: 'ComoFazer', r: 'Como fazer' }, { k: 'Peso', r: 'Peso' }, { k: 'ContribuiPara', r: 'Contribui para' }];
+var EL_REV_CAMPOS = [{ k: 'TipoElemento', r: 'Tipo' }, { k: 'IdElementoPai', r: 'Elemento pai' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'Descricao', r: 'Descrição complementar' },
+  { k: 'Prazo', r: 'Vigência' }, { k: 'CustoEstimado', r: 'Custo estimado' }, { k: 'Localizacao', r: 'Localização' }, { k: 'Justificativa', r: 'Justificativa' },
+  { k: 'ComoFazer', r: 'Metodologia' }, { k: 'Peso', r: 'Peso' }, { k: 'ContribuiPara', r: 'Contribui para' }];
 function elRevCampoValor(e, k) {
   var pai = e.idPai ? _elRevElemento(e.idPai) : null;
   return {
@@ -5418,7 +5252,7 @@ function elRevAtividade(id) {
   if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum parecer para este item.</p>';
 }
 // Corrigir = editar o elemento; gravado, o servidor passa o item a "alterado"
-function elRevCorrigir(id) { abrirModalEdicaoElemento(id); }
+function elRevCorrigir(id) { elmAbrir({ id: id }); }
 function elRevPodeCorrigir(id) { return !!elRev && elRev.devolvida && planoPermiteEdicao() && elRevEstado(id).st === 'RECUSADO'; }
 // parecer do item: o aviso/badge "Aprovado"/"Recusado" abre o que o revisor escreveu; o ⋮ → Atividade segue sendo o histórico inteiro
 function elRevParecerAttr(id) { return ' role="button" tabindex="0" data-on-click="ui.chamar" data-chamada-click="elRevParecer(\'' + id + '\')"'; }
@@ -5487,422 +5321,11 @@ function elRevAcoesLote() {
 // o aviso do item encolhe até virar reticências.
 function elRevAvisoRecusado(id) { return elRevRecusado(id) ? '<span class="ds-badge ds-badge--danger"' + elRevParecerAttr(String(id)) + '><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Recusado</span>' : ''; }
 
-// app_elementos_modais — modais e wizards (abrir, validar, salvar)
-function _elwizResumoPasso(n) {
-  if (n === 1) {
-    const tipo = (document.getElementById('input-el-tipo') || {}).value || '';
-    const titulo = (document.getElementById('input-el-titulo') || {}).value || '';
-    if (tipo || titulo) return [tipo, titulo].filter(Boolean).join(' · ');
-  }
-  return '';
-}
-
-function _elwizRenderRail() {
-  const wrap = document.getElementById('elwiz-rail-lista');
-  const contador = document.getElementById('elwiz-rail-contador');
-  if (!wrap) return;
-  const passos = estadoWizardEl.passos;
-  const idxAtual = passos.indexOf(estadoWizardEl.atual);
-
-  // Esqueleto das 4 etapas criado uma vez; depois só atualizamos classes/textos no lugar — assim as
-  // etapas 2 e 3 recolhem com animação (.is-oculta) quando o formulário encurta (elemento organizador) e voltam ao desfazer.
-  if (wrap.children.length !== WIZARD_EL_TITULOS.length) {
-    wrap.innerHTML = WIZARD_EL_TITULOS.map((info, i) =>
-      '<button type="button" class="ds-wizard__etapa" data-on-click="el.61" data-rclick0="' + (i + 1) + '">'
-      + '<span class="ds-wizard__num"></span>'
-      + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(info.titulo) + '</span>'
-      + '<span class="ds-wizard__resumo"></span></span></button>').join('');
-  }
-  WIZARD_EL_TITULOS.forEach((info, i) => {
-    const p = i + 1;
-    const btn = wrap.children[i];
-    const idx = passos.indexOf(p);
-    const visivel = idx > -1;
-    const atual = p === estadoWizardEl.atual;
-    const concluido = visivel && idx < idxAtual;
-    btn.tabIndex = visivel ? 0 : -1;
-    btn.className = 'ds-wizard__etapa' + (atual ? ' is-ativa' : (concluido ? ' is-concluida' : '')) + (visivel ? '' : ' is-oculta');
-    if (atual) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
-    if (visivel) {
-      btn.querySelector('.ds-wizard__num').innerHTML = concluido ? '<span class="material-symbols-outlined">check</span>' : String(idx + 1);
-    }
-    const resumo = atual ? _elwizResumoPasso(p) : '';
-    btn.querySelector('.ds-wizard__resumo').textContent = resumo || info.desc;
-  });
-  const pct = Math.round(((idxAtual + 1) / passos.length) * 100);
-  const fill = document.getElementById('elwiz-rail-fill');
-  if (fill) fill.style.width = pct + '%';
-  if (contador) contador.textContent = 'Etapa ' + (idxAtual + 1) + ' de ' + passos.length;
-}
-
-// direcao (opcional): 'frente' | 'tras' — aplica um pequeno efeito de slide na
-// etapa que está saindo antes de trocar; chamadas sem direção (clique na
-// trilha, _wizardElIniciar) trocam instantaneamente.
-function _wizardElIrPara(n, direcao) {
-  const trocarAgora = () => {
-    estadoWizardEl.atual = n;
-    document.querySelectorAll('#modal-novo-elemento .wizard-step').forEach(el => {
-      el.classList.toggle('hidden', Number(el.dataset.step) !== n);
-    });
-    _elwizRenderRail();
-    const passos = estadoWizardEl.passos;
-    const primeiro = passos[0];
-    const ultimo = passos[passos.length - 1];
-    // Formulário curto (organizador) salva já na Etapa 1 (Detalhes é opcional: botão "Adicionar detalhes")
-    const mostraSalvar = n === ultimo || (_elwizOrg.ativo && n === 1);
-    document.getElementById('btn-el-voltar').classList.toggle('hidden', n === primeiro);
-    document.getElementById('btn-el-proximo').classList.toggle('hidden', mostraSalvar);
-    document.getElementById('btn-el-salvar').classList.toggle('hidden', !mostraSalvar);
-    document.getElementById('btn-el-detalhes').classList.toggle('hidden', !(_elwizOrg.ativo && n === 1));
-    const viewport = document.querySelector('#modal-novo-elemento .wizard-steps-viewport');
-    if (viewport) viewport.scrollTop = 0;
-    estadoWizardEl.transicionando = false;
-  };
-
-  const atualEl = document.getElementById('wizard-step-' + estadoWizardEl.atual);
-  if (!direcao || !atualEl || Number(atualEl.dataset.step) === n || estadoWizardEl.transicionando) {
-    trocarAgora();
-    return;
-  }
-  estadoWizardEl.transicionando = true;
-  const saiClasse = direcao === 'frente' ? 'wizard-slide-out-left' : 'wizard-slide-out-right';
-  document.querySelectorAll('#modal-novo-elemento .wizard-step[data-step="' + estadoWizardEl.atual + '"]').forEach(el => el.classList.add(saiClasse));
-  setTimeout(() => {
-    document.querySelectorAll('#modal-novo-elemento .wizard-step.' + saiClasse).forEach(el => el.classList.remove(saiClasse));
-    trocarAgora();
-  }, 180);
-}
-
-// Clique na trilha: avançar (n > atual) valida a etapa atual primeiro — igual ao
-// botão Continuar; voltar (n <= atual) é sempre livre, os dados já digitados
-// continuam preenchidos.
-function _elwizIrParaRail(n) {
-  if (n === estadoWizardEl.atual) return;
-  if (n > estadoWizardEl.atual && !_wizardElValidarPassoAtual()) return;
-  _wizardElIrPara(n, n > estadoWizardEl.atual ? 'frente' : 'tras');
-}
-
-// =====================================================================================
-// ELEMENTO ORGANIZADOR: só agrupa (fora do progresso, sem registro de execução nem tarefas; pode ter responsável e indicador). O interruptor também
-// ENCURTA o formulário (Identificação + Detalhes). As etapas escondidas não são enviadas: na criação ficam vazias e, na edição, o servidor mantém o
-// que já existia (prazo, responsáveis…) intacto.
-// =====================================================================================
-
-function _elwizPassosVisiveis() { return _elwizOrg.ativo ? [1, 4] : [1, 2, 3, 4]; }
-
-// el = elemento carregado (edição) ou null (criação)
-function _elwizOrgIniciar(el) {
-  _elwizOrg = { ativo: !!(el && el.organizador) };
-  const sw = document.getElementById('elwiz-org-switch');
-  if (sw) sw.checked = _elwizOrg.ativo;
-  _elwizOrgAplicar();
-}
-function _elwizOrgAlternar(ligado) { _elwizOrg.ativo = !!ligado; _elwizOrgAplicar(); }
-function _elwizOrgAplicar() {
-  // Trilha encurtada: se a etapa atual deixou de existir (2/3), volta à Etapa 1
-  estadoWizardEl.passos = _elwizPassosVisiveis();
-  _wizardElIrPara(estadoWizardEl.passos.indexOf(estadoWizardEl.atual) > -1 ? estadoWizardEl.atual : 1);
-}
-
-// --- VALIDAÇÃO EM LINHA (mensagem abaixo do campo + borda vermelha) ---
-// Nunca inventa regra nova: só reorganiza o que required/minlength/maxlength já
-// validam nativamente (docs/principios_produto.md §2), trocando o balão nativo
-// do navegador por uma mensagem fixa no layout, como no design do Claude Design.
-function _elwizClasseErro(campo) {
-  return campo.tagName === 'SELECT' ? 'ds-select--error' : campo.tagName === 'TEXTAREA' ? 'ds-textarea--error' : 'ds-input--error';
-}
-function _elwizMsgCampo(campo) {
-  const v = campo.validity;
-  const overrides = ELWIZ_MSGS_CAMPO[campo.id] || {};
-  if (v.valueMissing) return overrides.valueMissing || 'Preencha este campo.';
-  if (v.tooShort) return overrides.tooShort || ('Use pelo menos ' + campo.minLength + ' caracteres.');
-  if (v.tooLong) return overrides.tooLong || ('Use no máximo ' + campo.maxLength + ' caracteres.');
-  if (v.typeMismatch || v.badInput) return overrides.invalido || 'Valor inválido.';
-  return campo.validationMessage || 'Verifique este campo.';
-}
-function _elwizExibirErro(campo) {
-  campo.classList.add(_elwizClasseErro(campo));
-  const erro = document.getElementById(campo.id + '-erro');
-  if (erro) { erro.textContent = _elwizMsgCampo(campo); erro.classList.remove('hidden'); }
-}
-function _elwizLimparErro(campo) {
-  campo.classList.remove('ds-input--error', 'ds-select--error', 'ds-textarea--error');
-  const erro = document.getElementById(campo.id + '-erro');
-  if (erro) { erro.classList.add('hidden'); erro.textContent = ''; }
-}
-
-// Bloqueia o avanço por qualquer campo inválido já visível na etapa atual — não
-// só os obrigatórios: minlength/maxlength valem também para campos opcionais
-// preenchidos. Como os passos ficam com display:none quando não são o atual
-// (barrados de constraint validation) e o Salvar fica fora do fluxo normal de
-// submit em alguns pontos, a checagem por etapa é a rede real de validação.
-function _wizardElValidarPassoAtual() {
-  const stepsAtuais = document.querySelectorAll('#modal-novo-elemento .wizard-step[data-step="' + estadoWizardEl.atual + '"]');
-  for (const stepEl of stepsAtuais) {
-    const campos = stepEl.querySelectorAll('input, textarea, select');
-    for (const campo of campos) {
-      if (campo.closest('.hidden')) continue;
-      if (!campo.checkValidity()) { _elwizExibirErro(campo); campo.focus(); return false; }
-    }
-  }
-  return true;
-}
-
-function _wizardElProximo() {
-  if (!_wizardElValidarPassoAtual()) return;
-  const passos = estadoWizardEl.passos;
-  const idx = passos.indexOf(estadoWizardEl.atual);
-  if (idx < passos.length - 1) _wizardElIrPara(passos[idx + 1], 'frente');
-}
-
-function _wizardElVoltar() {
-  const passos = estadoWizardEl.passos;
-  const idx = passos.indexOf(estadoWizardEl.atual);
-  if (idx > 0) _wizardElIrPara(passos[idx - 1], 'tras');
-}
-
-// Enter avança em vez de enviar o form direto (o botão de submit real fica fora
-// da etapa visível na maior parte do fluxo)
-
-// Decide o que a seção "Vínculos" (dentro da Etapa 1) mostra: some com o
-// seletor de pai interno se não há outros elementos no plano (ou se veio fixo
-// pela árvore), e some com o vínculo externo se não há plano superior com
-// itens. Se não sobrar nada, mostra só uma nota explicativa.
-function _wizardElPrepararPasso1(idPaiInternoFixo) {
-  const mostraBanner = !!idPaiInternoFixo;
-  // Posição na árvore só se define na CRIAÇÃO (na edição, o pai muda por "Reorganizar" na árvore): na edição o campo
-  // não aparece, em vez de mostrar uma escolha que não seria gravada.
-  const emEdicao = !!document.getElementById('input-el-id-edicao').value;
-  const mostraInterno = !idPaiInternoFixo && !emEdicao && !!(dadosDetalhados && _elElementos && _elElementos.length > 0);
-  // "Contribui para": há outros elementos no plano, itens em planos superiores aprovados (ou que não aceitam, para o aviso) OU o elemento já tem contribuições
-  // (edição — inclusive para plano que deixou de ser superior, que precisam continuar visíveis e removíveis).
-  const temGravadas = !!(seletorContribuiEl && seletorContribuiEl.getQuantidade() > 0);
-  const mostraContribui = !!(dadosDetalhados && (_opcoesContribuiEl().length > 0 || temGravadas || _elPlanosSemVinculo.length > 0));
-
-  document.getElementById('group-vinculo-interno').classList.toggle('hidden', !mostraInterno);
-  document.getElementById('group-vinculo-contribui').classList.toggle('hidden', !mostraContribui);
-  document.getElementById('wizard-el-vinculo-campos').classList.toggle('hidden', !(mostraInterno || mostraContribui));
-
-  document.getElementById('wizard-el-vinculo-msg-vazio').classList.toggle('hidden', mostraBanner || mostraInterno || mostraContribui);
-}
-
-// Zera o wizard e sempre começa na Etapa 1
-function _wizardElIniciar(idPaiInternoFixo) {
-  _wizardElPrepararPasso1(idPaiInternoFixo);
-  _wizardElIrPara(1);
-}
-
-// Cria (uma única vez) o seletor múltiplo de responsáveis do elemento.
-// Unidades restritas ao contexto do plano (subárvore da Unidade responsável);
-// servidores restritos às lotações dentro desse mesmo contexto.
-// Abrir o elemento à colaboração espontânea só existe em plano Público (regra do servidor): em plano Privado o
-// toggle fica desabilitado e desmarcado, com (i) explicando. Indicar colaborador vale em qualquer plano (só a janela é exigida).
-function _elPlanoPublico() {
-  const p = dadosDetalhados && dadosDetalhados.plano;
-  return !p || p.visibilidade !== 'Privado';
-}
-function _wizardElAtualizarBloqueioIndicar() {
-  const publico = _elPlanoPublico();
-  const dicaPublico = 'Disponível apenas em planos públicos';
-  const chk = document.getElementById('input-el-aberto-colaboracao');
-  chk.disabled = !publico;
-  if (!publico) chk.checked = false;
-  _wizardElAtualizarLabelColaboracao();
-  const icoColab = document.getElementById('info-el-colab-publico');
-  icoColab.classList.toggle('hidden', publico);
-  if (publico) icoColab.removeAttribute('data-title'); else icoColab.setAttribute('data-title', dicaPublico);
-  document.getElementById('info-el-indicar-privado').classList.toggle('hidden', publico);
-  document.getElementById('error-el-colab-janela').classList.toggle('hidden', estadoColabJanelaAbertaEl);
-  seletorIndicarColaboradorElemento.setDisabled(!estadoColabJanelaAbertaEl);
-  const wrap = document.getElementById('el-indicar-wrap');
-  if (estadoColabJanelaAbertaEl) {
-    wrap.removeAttribute('data-title');
-  } else {
-    wrap.setAttribute('data-title', 'Só é possível indicar colaboradores enquanto o plano está em Elaboração, em Análise, ou em Revisão.');
-  }
-}
-
-// --- PESO (1-5): quadrados de seleção única — clicar no já selecionado
-// desmarca (volta ao padrão, peso 1). ---
-
-function _wizardElPesoHTML(valor) {
-  let html = '<span class="el-peso-bolas" data-sel="' + valor + '">';
-  for (let i = 1; i <= 5; i++) {
-    html += '<button type="button" class="el-peso-bola' + (i === valor ? ' cheia' : '') + '" data-i="' + i + '" ' +
-      'data-title="' + i + ' - ' + ['', 'Muito baixa', 'Baixa', 'Média', 'Alta', 'Muito alta'][i] + '" ' +
-      'onclick="_wizardElPesoSelecionar(' + i + ')">' + i + '</button>';
-  }
-  return html + '</span>';
-}
-function _wizardElPesoSelecionar(v) {
-  const w = document.querySelector('#el-peso-bolas .el-peso-bolas');
-  if (!w) return;
-  const atual = Number(w.dataset.sel || 0);
-  const novo = atual === v ? 0 : v; // clicar na já selecionada desmarca
-  w.dataset.sel = novo;
-  Array.from(w.children).forEach(b => b.classList.toggle('cheia', Number(b.dataset.i) === novo));
-  document.getElementById('input-el-peso').value = String(novo || 1);
-}
-function _wizardElPesoRenderizar(valorInicial) {
-  const v = Number(valorInicial) || 1;
-  document.getElementById('el-peso-bolas').innerHTML = _wizardElPesoHTML(v);
-  document.getElementById('input-el-peso').value = String(v);
-}
-
-function abrirModalNovoElemento(idPaiInterno = null) {
-  if (!dadosDetalhados || !dadosDetalhados.plano) {
-    showMessage('error', 'Erro', 'Nenhum plano carregado.');
-    return;
-  }
-  // Os dados do plano atual ainda estão chegando: abrir agora mostraria tipos/superiores do plano anterior.
-  if (!_elCarregado) {
-    showMessage('info', 'Carregando elementos', 'Aguarde um instante: os elementos deste plano ainda estão sendo carregados.');
-    return;
-  }
-
-  const form = document.getElementById('form-novo-elemento');
-  form.reset();
-  document.querySelectorAll('#modal-novo-elemento .ds-input, #modal-novo-elemento .ds-textarea, #modal-novo-elemento .ds-select')
-    .forEach(_elwizLimparErro);
-  _initSeletorRespElemento();
-  if (seletorRespElemento) seletorRespElemento.limpar();
-  _resetarToggleDatas();
-  _resetarCamposOpcionaisElemento(null);
-  _wizardElPesoRenderizar(1);
-  document.getElementById('input-el-aberto-colaboracao').checked = false;
-  _wizardElAtualizarLabelColaboracao();
-
-  document.getElementById('input-el-id-edicao').value = '';
-  document.getElementById('titulo-modal-elemento').innerText = 'Novo elemento';
-  document.getElementById('elwiz-eyebrow').textContent = (dadosDetalhados.plano.nomeCurto || dadosDetalhados.plano.nome || '').toUpperCase();
-  document.getElementById('input-el-id-plano').value = dadosDetalhados.plano.id;
-  document.getElementById('input-el-pai-interno').value = '';
-
-  // Colaboração externa: disponível também na criação, dentro da janela de status do plano
-  estadoColabJanelaAbertaEl = ['Em Elaboração', 'Em Análise', 'Em Revisão'].indexOf(dadosDetalhados.plano.status) > -1;
-  document.getElementById('error-el-colab-janela').classList.toggle('hidden', estadoColabJanelaAbertaEl);
-  _initSeletorIndicarColaboradorElemento();
-  seletorIndicarColaboradorElemento.limpar();
-  _wizardElAtualizarBloqueioIndicar();
-
-  // 1. Configurar Contexto (Raiz vs Filho)
-  const boxContexto = document.getElementById('elwiz-contexto-pai');
-  const lblNomePai = document.getElementById('lbl-nome-pai');
-  const lblHerdar = document.getElementById('lbl-herdar-datas');
-
-  if (idPaiInterno) {
-    // Modo: NOVO FILHO (aberto direto pela árvore) — pai fixo, esconde o seletor interno
-    const pai = _elElementos.find(el => String(el.id) === String(idPaiInterno));
-    if (pai) {
-      document.getElementById('input-el-pai-interno').value = idPaiInterno;
-      boxContexto.classList.remove('hidden');
-      lblNomePai.innerText = `${pai.codigo || ''} ${pai.titulo}`;
-      if (lblHerdar) lblHerdar.textContent = 'Usar datas do elemento superior';
-    }
-  } else {
-    // Modo: PRINCIPAL — oferece o seletor de elemento interno (pai opcional)
-    boxContexto.classList.add('hidden');
-    if (lblHerdar) lblHerdar.textContent = 'Usar vigência do plano';
-    _initSeletorPaiEl();
-    seletorPaiEl.limpar();
-  }
-
-  // Tags de tipo do plano + sugestão pelo tipo mais recorrente do nível + cor do tipo
-  _elwizCorManual = false;
-  _renderTagsTipo();
-  _sugerirTipoPorNivel(idPaiInterno);
-  _atualizarCorPeloTipo();
-
-  // 2. Carrega Dados Auxiliares
-  prepararDadosResponsavelEl();
-  _initSeletorContribuiEl();
-  seletorContribuiEl.limpar(); // opções = outros elementos deste plano e os dos planos superiores aprovados
-  _elwizOrgIniciar(null);  // criação: formulário completo por padrão
-
-  _wizardElIniciar(idPaiInterno);
-  document.getElementById('modal-novo-elemento').classList.remove('hidden');
-  if (typeof bloquearFundo === 'function') bloquearFundo();
-}
-
-function fecharModalElemento() {
-  _elwizOrg = { ativo: false };
-  document.getElementById('modal-novo-elemento').classList.add('hidden');
-  document.getElementById('input-el-id-edicao').value = '';
-  if (typeof desbloquearFundo === 'function') desbloquearFundo();
-}
-
-function _wizardElToggleColaboracao(chk) {
-  // O aviso fixo (#error-el-colab-janela) já comunica permanentemente a
-  // restrição enquanto o plano está fora da janela — só reverte o clique aqui.
-  if (chk.checked && !estadoColabJanelaAbertaEl) chk.checked = false;
-  _wizardElAtualizarLabelColaboracao();
-}
-
-// Label dinâmica: setar `.checked` via JS (abrir/editar modal) não dispara
-// onchange, por isso é chamada também explicitamente ao abrir o modal.
-function _wizardElAtualizarLabelColaboracao() {
-  const chk = document.getElementById('input-el-aberto-colaboracao');
-  document.getElementById('lbl-el-aberto-colaboracao').textContent =
-    chk.checked ? 'Aberto para colaboração' : 'Fechado para colaboração';
-}
-
-// --- LÓGICA DE RESPONSÁVEIS ---
-// A interação (toggle Unidade/Servidor, autocomplete, chips com "x") vive no
-// componente compartilhado SeletorResponsaveis; aqui só carregamos os dados.
-function _selsupTratarErroSalvarEl(err) {
-  var e = _selsupSepararErroEl(err && err.message);
-  var doCampo = !!e.idElemento || /^Cada elemento pode ter no máximo|^A contribuição entre elementos|^O vínculo de elementos com planos superiores|^Um elemento não pode contribuir|é parte da mesma árvore|mesmo plano|plano superior vinculado|circular/.test(e.mensagem);
-  if (!doCampo || !seletorContribuiEl) return false;
-  seletorContribuiEl.setErro(e.mensagem, e.idElemento);
-  _wizardElIrPara(1, 'tras');
-  return true;
-}
-function _elwizToggleAcordeon(id) {
-  const item = document.getElementById(id);
-  if (item) item.classList.toggle('is-aberto');
-}
-function _elwizSetCampoOpcional(id, aberto) {
-  const item = document.getElementById(id);
-  if (item) item.classList.toggle('is-aberto', !!aberto);
-}
-
-// Campos opcionais: recolhe todos ou abre os que têm conteúdo (edição)
-function _wizardElValidarTudoAntesDeSalvar() {
-  const form = document.getElementById('form-novo-elemento');
-  const campos = form.querySelectorAll('input, textarea, select');
-  for (const campo of campos) {
-    if (campo.checkValidity()) continue;
-    const stepEl = campo.closest('.wizard-step');
-    if (stepEl) _wizardElIrPara(Number(stepEl.dataset.step));
-    _elwizExibirErro(campo);
-    campo.focus();
-    return false;
-  }
-  return true;
-}
-
 // app_elementos_eventos — registro das ações delegadas (uiRegistrarAcoes)
 uiRegistrarAcoes('el', {
   '1': function (event) { if(event.target===this) window[this.dataset.fechar](); },
   '2': function (event) { elImpFechar(); },
   '3': function (event) { elImpConfirmar(); },
-  '4': function (event) { fecharModalElemento(); },
-  '5': function (event) { handleSalvarElemento(event); },
-  '6': function (event) { _elwizOrgAlternar(this.checked); },
-  '7': function (event) { _autocompleteTipo(this.value); _elwizLimparErro(this); },
-  '8': function (event) { _autocompleteTipo(this.value); },
-  '9': function (event) { _atualizarCorPeloTipo(); },
-  '10': function (event) { _elwizCorManual=true; _elValidarCor(); },
-  '11': function (event) { _elwizLimparErro(this); },
-  '12': function (event) { toggleHerdarDatas(); },
-  '13': function (event) { mascaraMoeda(this); },
-  '14': function (event) { _elwizToggleAcordeon('wrap-el-localizacao'); },
-  '16': function (event) { _elwizToggleAcordeon('wrap-el-justificativa'); },
-  '17': function (event) { _elwizToggleAcordeon('wrap-el-comofazer'); },
-  '18': function (event) { _elwizToggleAcordeon('wrap-el-descricao'); },
-  '19': function (event) { _wizardElToggleColaboracao(this); },
-  '20': function (event) { _wizardElVoltar(); },
-  '21': function (event) { _wizardElProximo(); },
   '22': function (event) { elAbrirBusca(); },
   '23': function (event) { aplicarFiltrosElementos(); },
   '24': function (event) { elLimparBusca(); },
@@ -5915,14 +5338,13 @@ uiRegistrarAcoes('el', {
   '31': function (event) { mudarModoElementos('organograma'); },
   '32': function (event) { mudarModoElementos('tabela'); },
   '33': function (event) { mudarModoElementos('gantt'); },
-  '34': function (event) { abrirModalNovoElemento(); },
+  '34': function (event) { elmAbrir({}); },
   '35': function (event) { abrirMenuElementosMais(event); },
   '36': function (event) { elCancelarSelecao(); },
   '37': function (event) { elToggleSelectAll(this.checked); },
   '38': function (event) { atualizarConteudoPlano(); },
   '39': function (event) { toggleModoReorganizar(); },
   '40': function (event) { toggleExpandirTudo(); },
-  '41': function (event) { imprimirElementos(); },
   '42': function (event) { exportarElementosCSV(); },
   '43': function (event) { _cliqueReorgPrincipal(); },
   '44': function (event) { _restaurarOrdemOriginal(); },
@@ -5940,9 +5362,6 @@ uiRegistrarAcoes('el', {
   '58': function (event) { orgDesfazer(); },
   '59': function (event) { orgDescartar(); },
   '60': function (event) { orgSalvar(); },
-  '61': function (event) { _elwizIrParaRail(uiArgLit(this.dataset.rclick0)); },
-  '62': function (event) { _selecionarTagTipo(uiArgJs(this.dataset.aclick0)); },
-  '63': function (event) { elExcluirSelecionados(); },
   '64': function (event) { elCliqueLinha(event, uiArgJs(this.dataset.aclick0)); },
   '65': function (event) { elDuploCliqueLinha(event, uiArgJs(this.dataset.adblclick0)); },
   '66': function (event) { ganttZoom(1/1.4); },

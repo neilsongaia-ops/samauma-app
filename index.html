@@ -1167,6 +1167,7 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-input, .ds-select { min-height: 40px; }
 .ds-textarea { min-height: 72px; resize: vertical; }
 .ds-input--codigo { letter-spacing: 8px; text-align: center; font-size: var(--ds-text-xl); }
+.ds-input--cor { width: 48px; height: 40px; padding: var(--ds-space-0-5); cursor: pointer; }   /* input type=color: a amostra da cor no lugar do texto */
 .ds-input:focus, .ds-textarea:focus, .ds-select:focus {
   outline: none; border-color: var(--ds-color-action); box-shadow: var(--ds-shadow-focus);
 }
@@ -4852,9 +4853,10 @@ var SeletorOpcao = (function () {
 </script>
 
     <script>
-// Lista de linhas do design system (.ds-lista-linhas): linhas repetidas de dois campos de texto (um curto e um longo), com "adicionar" e remover por linha.
+// Lista de linhas do design system (.ds-lista-linhas): linhas repetidas de campos (texto, data ou número), com "adicionar" e remover por linha.
 // Ex.: variáveis do indicador consolidado (nome + rótulo). Uso:
-//   var lista = ListaLinhas.criar({ containerId, campos: [{ chave, rotulo, placeholder, maxlength, obrigatorio }, { … }], limite, minimo, adicionar, onChange });
+//   var lista = ListaLinhas.criar({ containerId, campos: [{ chave, rotulo, placeholder, maxlength, obrigatorio, tipo?, min?, max?, step? }, { … }], limite, minimo, adicionar, onChange });
+//   tipo: 'date' ou 'number' (padrão: texto); min/max/step valem para os dois.
 //   lista.getLinhas() → [{ chave: valor }] · lista.setLinhas([{…}]) · lista.completa() → todos os campos obrigatórios preenchidos? · lista.validar() → idem, marcando os vazios em vermelho.
 // Só a validação de obrigatório é daqui; nome repetido, formato e limites de verdade são do servidor.
 var ListaLinhas = (function () {
@@ -4873,8 +4875,10 @@ var ListaLinhas = (function () {
     }
     function linhaHtml(v) {
       return '<div class="ds-lista-linhas__linha">' + campos.map(function (c) {
-        return '<input type="text" class="ds-input" data-chave="' + c.chave + '" aria-label="' + escapeHtml(c.rotulo) + '" placeholder="' + escapeHtml(c.placeholder || c.rotulo) + '"'
-          + (c.maxlength ? ' maxlength="' + c.maxlength + '"' : '') + ' value="' + escapeHtml((v && v[c.chave]) || '') + '">';
+        var tipo = c.tipo === 'date' || c.tipo === 'number' ? c.tipo : 'text';
+        return '<input type="' + tipo + '" class="ds-input" data-chave="' + c.chave + '" aria-label="' + escapeHtml(c.rotulo) + '" placeholder="' + escapeHtml(c.placeholder || c.rotulo) + '"'
+          + (c.maxlength ? ' maxlength="' + c.maxlength + '"' : '')
+          + ['min', 'max', 'step'].map(function (a) { return c[a] != null ? ' ' + a + '="' + escapeHtml(String(c[a])) + '"' : ''; }).join('') + ' value="' + escapeHtml((v && v[c.chave]) || '') + '">';
       }).join('') + '<button type="button" class="ds-icon-action ds-icon-action--sm ds-icon-action--perigo" data-remover data-title="Remover" aria-label="Remover"><span class="material-symbols-outlined">close</span></button></div>';
     }
     function render(linhas) {
@@ -6937,7 +6941,7 @@ var DETEL_BADGE_STATUS = {
  * HTML do corpo do painel. m = {
  *   tipo, corTipo (opcional, #rrggbb), codigo, titulo, status, progresso (número ou ''), peso, prazos (texto), custo (texto), localizacao, abertoColaboracao,
  *   pai (texto), superiores: [{ texto, plano, planoCompleto }], relacionados: [texto],
- *   descricao, descricaoComplementar, justificativa, comoFazer,
+ *   descricao, justificativa, comoFazer,
  *   responsaveis: [{ nome, tipo, papel }], indicadores: [{ nome, unidade }],
  *   registro: { criadoPor, criadoEm, alteradoPor, alteradoEm }, acoesHtml }
  * Só entra a linha/seção que tem valor.
@@ -6956,30 +6960,24 @@ function detelHTML(m) {
     _detpLinha('Status', statusBadge) +
     _detpLinha('Progresso', temProgresso ? escapeHtml(String(Math.round(Number(m.progresso) * 10) / 10)) + '%' : '') +
     _detpLinha('Peso', (m.peso !== undefined && m.peso !== null && m.peso !== '') ? escapeHtml(String(m.peso)) : '') +
-    _detpLinha('Prazos', m.prazos ? escapeHtml(m.prazos) : '') +
+    _detpLinha('Vigência', m.prazos ? escapeHtml(m.prazos) : '') +
     _detpLinha('Custo estimado', m.custo ? escapeHtml(m.custo) : '') +
     _detpLinha('Localização', m.localizacao ? escapeHtml(m.localizacao) : '') +
-    _detpLinha('Aberto à colaboração', m.abertoColaboracao ? 'Sim' : '');
+    _detpLinha('Colaboração externa', m.abertoColaboracao ? 'Aberta' : '');
 
   var vinculos = _detpLinha('Elemento pai', m.pai ? escapeHtml(m.pai) : '');
-  var sup = m.superiores || [];
-  if (sup.length) {
-    vinculos += _detpLinha(sup.length > 1 ? 'Elementos superiores' : 'Elemento superior', sup.map(function(s) {
+  // "Contribui para" (o mesmo nome do modal): elementos deste plano e dos planos superiores, numa linha só
+  var contrib = (m.relacionados || []).map(function(t) { return '<div class="detp-vinc-item">' + escapeHtml(t) + '</div>'; })
+    .concat((m.superiores || []).map(function(s) {
       return '<div class="detp-vinc-item">' + escapeHtml(s.texto) +
         (s.plano ? ' <span class="detp-vinc-plano" data-title="' + escapeHtml(s.planoCompleto || s.plano) + '">· ' + escapeHtml(s.plano) + '</span>' : '') + '</div>';
-    }).join(''));
-  }
-  var rel = m.relacionados || [];
-  if (rel.length) {
-    vinculos += _detpLinha(rel.length > 1 ? 'Elementos relacionados' : 'Elemento relacionado',
-      rel.map(function(t) { return '<div class="detp-vinc-item">' + escapeHtml(t) + '</div>'; }).join(''));
-  }
+    }));
+  if (contrib.length) vinculos += _detpLinha('Contribui para', contrib.join(''));
 
   var detalhamento =
-    _detpBlocoTexto('Descrição', m.descricao) +
-    _detpBlocoTexto('Descrição complementar', m.descricaoComplementar) +
+    _detpBlocoTexto('Descrição complementar', m.descricao) +
     _detpBlocoTexto('Justificativa', m.justificativa) +
-    _detpBlocoTexto('Metodologia / Como fazer', m.comoFazer);
+    _detpBlocoTexto('Metodologia', m.comoFazer);
 
   var responsaveis = (m.responsaveis || []).map(function(q) {
     return '<div class="detp-resp-item"><span class="material-symbols-outlined">' + (q.tipo === 'USER' ? 'person' : 'apartment') + '</span>' +
@@ -9343,7 +9341,7 @@ function _cfgNotificarAlteracao(chave) {
       dadosDetalhados.plano.visibilidade = it.valor ? 'Público' : 'Privado';
       if (typeof _detpRenderDetalhes === 'function') _detpRenderDetalhes();
       // Colaboração externa depende da visibilidade: atualiza o wizard de elemento se já montado
-      if (typeof _wizardElAtualizarBloqueioIndicar === 'function' && typeof seletorIndicarColaboradorElemento !== 'undefined' && seletorIndicarColaboradorElemento) _wizardElAtualizarBloqueioIndicar();
+      if (typeof elmAtualizarColaboracao === 'function' && typeof elmSel !== 'undefined' && elmSel) elmAtualizarColaboracao();
     }
   }
   if (typeof atualizarConteudoPlano === 'function') { try { atualizarConteudoPlano(); } catch (e) { /* aba Elementos ainda não carregada */ } }
@@ -18853,8 +18851,9 @@ function mdcRevCarregar() {
   var n = ++_mdcRevSeq;
   return _mdcRevLer().then(function(rev) { if (n !== _mdcRevSeq) return; mdcRev = rev; mdcRevLido = true; mdcRevAplicar(); });
 }
-// a aba registra o receptor e recebe na hora o estado já lido (a montagem do app pode terminar depois da leitura)
-function mdcRevisaoRegistrar(id, fn) { MDC_REVISAO_ABA[id] = fn; if (mdcRevLido) fn(mdcRev); }
+// a aba registra o receptor e recebe o estado já lido (a montagem do app pode terminar depois da leitura); a entrega espera o script
+// do app terminar, porque o app registra no meio do próprio script, antes de declarar o resto
+function mdcRevisaoRegistrar(id, fn) { MDC_REVISAO_ABA[id] = fn; if (mdcRevLido) setTimeout(function() { if (MDC_REVISAO_ABA[id] === fn) fn(mdcRev); }, 0); }
 // a casca relê a revisão depois de qualquer gravação (o shim das rotas chama este ponto)
 function mdcAposGravacao() { clearTimeout(_mdcRevTimer); _mdcRevTimer = setTimeout(mdcRevCarregar, 400); }   // várias gravações seguidas = uma releitura
 function mdcRevAplicar() {
@@ -18998,7 +18997,7 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
   <div id="mmd-modal" class="modal-overlay hidden" data-fechar="mmdFechar">
     <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="mmd-titulo">
 
-      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="mmdFechar()" data-title="Fechar" aria-label="Fechar">
+      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="mmdCancelar()" data-title="Fechar" aria-label="Fechar">
         <span class="material-symbols-outlined">close</span>
       </button>
 
@@ -19054,6 +19053,12 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
                 <span class="ds-switch"><input type="checkbox" role="switch" id="mmd-compartilhar"><span class="ds-switch__trilho"></span></span>
                 <span>Compartilhar com outras unidades <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Ligado, outras unidades podem usar este indicador com o mesmo nome e a mesma medida. Só você continua podendo alterá-lo.">info</span></span>
               </label>
+              <!-- [/bloco] -->
+              <!-- [bloco:campo-cor] -->
+              <div class="ds-field">
+                <label class="ds-label" for="mmd-cor">Cor <span class="material-symbols-outlined ds-info" tabindex="0" data-title="A cor que identifica o item nas listas e nos diagramas.">info</span></label>
+                <input type="color" id="mmd-cor" class="ds-input ds-input--cor" value="#1967d2">
+              </div>
               <!-- [/bloco] -->
             </section>
 
@@ -19155,7 +19160,10 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
               <!-- [bloco:campo-data] -->
               <div class="ds-field">
                 <label class="ds-label" for="mmd-data">Data de referência <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Marco zero: quando o índice base foi apurado.">info</span></label>
+                <div class="ds-campo-acao" data-acao-campo-data> <!-- [bloco:acao-data] -->
                 <input type="date" id="mmd-data" class="ds-input">
+                  <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" aria-label="Usar o início do plano" data-on-click="ui.chamar" data-chamada-click="mmdUsarInicioPlano()"><span class="material-symbols-outlined">sync</span><span>Início do plano</span></button> <!-- [bloco:acao-data] -->
+                </div> <!-- [bloco:acao-data] -->
               </div>
               <!-- [/bloco] -->
               <!-- [bloco:campo-url] -->
@@ -19167,12 +19175,25 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
                 </div>
               </div>
               <!-- [/bloco] -->
+              <!-- Grupo recolhido (.ds-acordeao): campos opcionais que só se abrem quando precisa; o que estiver preenchido abre ao editar -->
+              <!-- [bloco:acordeao] -->
+              <div class="ds-acordeao ds-wizard__largo">
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="mmdAcordeao(this)">
+                    <span class="material-symbols-outlined">subject</span><span class="ds-acordeao__titulo">Observações</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><input type="text" id="mmd-obs" class="ds-input" maxlength="200" aria-label="Observações" placeholder="Ex.: dados revisados pela pró-reitoria"></div>
+                  </div></div>
+                </div>
+              </div>
+              <!-- [/bloco] -->
             </section>
           </form>
           </div>
 
           <div class="ds-wizard__rodape">
-            <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="mmdFechar()">Cancelar</button>
+            <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="mmdCancelar()">Cancelar</button>
             <div class="ds-wizard__rodape-dir">
               <button type="button" class="ds-btn ds-btn--ghost hidden" id="mmd-voltar" data-on-click="ui.chamar" data-chamada-click="mmdIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
               <button type="button" class="ds-btn ds-btn--primary" id="mmd-continuar" data-on-click="ui.chamar" data-chamada-click="mmdAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
@@ -19225,6 +19246,8 @@ var MMD_CARTOES = [
 // [/bloco]
 var mmdEtapa = 0, mmdSaiu = {}, mmdSel = null, mmdTimer = null;
 var mmdCartao = -1;   // [bloco:cartoes]
+var mmdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
+var MMD_INICIO_PLANO = '2026-01-01';   // [bloco:acao-data]
 var mmdExistente = null, mmdSusp = null, mmdSuspFiltro = '';   // [bloco:campo-acao]
 var mmdSugDispensada = false, mmdSuspAuto = false;   // [bloco:sugestao-parecidos]
 
@@ -19240,43 +19263,43 @@ function mmdIniciarSeletores() {
   // [bloco:seletor-unico]
   mmdSel.elem = SeletorLista.criar({
     containerId: 'mmd-selelem', semGrupos: true, filtrosTipo: true, unico: true,
-    getOpcoes: function() { return MMD_ELEMENTOS; }, getLimite: function() { return null; }, onChange: function() { mmdTrilha(); },
+    getOpcoes: function() { return MMD_ELEMENTOS; }, getLimite: function() { return null; }, onChange: mmdMudou,
     textos: { rotulo: 'Elemento do plano', icone: 'category', cor: 'elemento', obrigatorio: true, ajuda: '', placeholder: 'Selecione o elemento', vazio: 'Nenhum elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Elemento do plano escolhido', telaTitulo: 'Elemento do plano', telaBusca: 'Buscar elementos deste plano', remover: 'Remover ' }
   });
   // [/bloco]
   // [bloco:seletor-multiplo]
   mmdSel.extra = SeletorLista.criar({
     containerId: 'mmd-selelemextra', semGrupos: true, filtrosTipo: true,
-    getOpcoes: function() { return MMD_ELEMENTOS; }, getLimite: function() { return null; }, onChange: function() { mmdTrilha(); },
+    getOpcoes: function() { return MMD_ELEMENTOS; }, getLimite: function() { return null; }, onChange: mmdMudou,
     textos: { rotulo: 'Também aferido em', icone: 'category', cor: 'elemento', ajuda: 'Outros elementos deste plano em que este mesmo indicador também é aferido. O elemento do plano continua sendo o principal.', vazio: 'Nenhum outro elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Outros elementos escolhidos', telaTitulo: 'Também aferido em', telaBusca: 'Buscar elementos deste plano', remover: 'Remover ' }
   });
   // [/bloco]
   // [bloco:seletor-grupos]
   mmdSel.sup = SeletorLista.criar({
     containerId: 'mmd-selsup', getOpcoes: function() { return MMD_SUPERIORES; }, getTodasOpcoes: function() { return MMD_SUPERIORES; },
-    getLimite: function() { return null; }, onChange: function() { mmdTrilha(); },
+    getLimite: function() { return null; }, onChange: mmdMudou,
     textos: { rotulo: 'Contribui para indicador superior', icone: 'north_east', cor: 'indicador', ajuda: 'Indicadores que serão impactados pelos resultados deste indicador.', vazio: 'Nenhum indicador disponível.', vazioBusca: ' entre os indicadores disponíveis', desativado: 'O vínculo com indicadores superiores está desativado neste plano.', chipsAria: 'Indicadores superiores escolhidos', telaTitulo: 'Contribui para', telaBusca: 'Buscar indicadores', remover: 'Remover vínculo com ' }
   });
   // [/bloco]
   // [bloco:seletor-responsaveis]
   mmdSel.resp = SeletorResponsaveis.criar({
     containerId: 'mmd-selresp', label: 'Responsáveis pela coleta', helpText: 'Unidades ou servidores que lançam os resultados deste indicador. Pode adicionar mais de um.', filtroCompetencia: false,
-    getUnidades: function() { return MMD_UNIDADES; }, getUsuarios: function() { return MMD_USUARIOS; }
+    getUnidades: function() { return MMD_UNIDADES; }, getUsuarios: function() { return MMD_USUARIOS; }, onChange: mmdMudou
   });
   // [/bloco]
   // [bloco:lista-linhas]
   mmdSel.linhas = ListaLinhas.criar({
-    containerId: 'mmd-linhas', limite: 20, minimo: 1, adicionar: 'Adicionar variável', onChange: function() { mmdTrilha(); },
+    containerId: 'mmd-linhas', limite: 20, minimo: 1, adicionar: 'Adicionar variável', onChange: mmdMudou,
     campos: [{ chave: 'nome', rotulo: 'Nome da variável', placeholder: 'Ex.: D', maxlength: 30, obrigatorio: true }, { chave: 'rotulo', rotulo: 'Rótulo', placeholder: 'Ex.: Docentes', maxlength: 100 }]
   });
   // [/bloco]
   modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);   // [bloco:select-rico|campo-numero-unidade]
   var form = mmdEl('mmd-form');
-  form.addEventListener('input', function(e) { mmdLimparErro(e.target); mmdTrilha(); });
+  form.addEventListener('input', function(e) { mmdLimparErro(e.target); mmdMudou(); });
   form.addEventListener('change', function(e) {
     mmdLimparErro(e.target);
     if (e.target.id === 'mmd-freq') mmdContinuo();   // [bloco:campos-condicionais]
-    mmdTrilha();
+    mmdMudou();
   });
   modal.addEventListener('click', function() { setTimeout(mmdTrilha, 0); });
   modal.addEventListener('keydown', mmdTeclado);
@@ -19296,13 +19319,21 @@ function mmdAbrir() {
   mmdSel.linhas.setLinhas([]);   // [bloco:lista-linhas]
   mmdSel.elem.setLista([MMD_ELEMENTOS[1]]);   // [bloco:seletor-unico]   (aberto a partir de um elemento: o campo já vem preenchido)
   mmdUsar(null);   // [bloco:campo-acao]
+  modal.querySelectorAll('.ds-acordeao__item').forEach(function(i) { i.classList.remove('is-aberto'); i.querySelector('.ds-acordeao__cab').setAttribute('aria-expanded', 'false'); });   // [bloco:acordeao]
   bloquearFundo();
   mmdContinuo();   // [bloco:campos-condicionais]
+  mmdAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
   mmdRender(0);
   SeletorOpcao.sincronizar(modal);   // [bloco:select-rico|campo-numero-unidade]
   uiContadoresAtualizar(modal);   // [bloco:contador]
 }
 function mmdFechar() { clearTimeout(mmdTimer); mmdEl('mmd-modal').classList.add('hidden'); desbloquearFundo(); }
+// Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
+function mmdMudou() { mmdAlterado = true; mmdTrilha(); }
+function mmdCancelar() {
+  if (!mmdAlterado) { mmdFechar(); return; }
+  showConfirm('Descartar alterações?', 'O que foi preenchido neste formulário será perdido.', mmdFechar);
+}
 
 // ---------- etapas ----------
 // obrigatórios da etapa k: campos [required] e [data-obrig-cond] à vista, mais os seletores e os cartões que estiverem NELA (a posição vem do HTML, não do número da etapa)
@@ -19500,6 +19531,16 @@ function mmdSugerir() {
 }
 // [/bloco]
 
+// [bloco:acao-data]
+// ---------- ação dentro do campo de data: preenche com uma data conhecida (no modelo, o início do plano) ----------
+function mmdUsarInicioPlano() { var d = mmdEl('mmd-data'); d.value = MMD_INICIO_PLANO; mmdLimparErro(d); mmdMudou(); }
+// [/bloco]
+
+// [bloco:acordeao]
+// ---------- grupo recolhido: o cabeçalho abre e fecha ----------
+function mmdAcordeao(cab) { var item = cab.closest('.ds-acordeao__item'), aberto = item.classList.toggle('is-aberto'); cab.setAttribute('aria-expanded', String(aberto)); }
+// [/bloco]
+
 // [bloco:cartoes]
 // ---------- cartões: escolha única obrigatória, abre sem nada marcado ----------
 function mmdCartoesRender() {
@@ -19538,7 +19579,7 @@ function mmdSalvar() {
 
 // ---------- teclado ----------
 function mmdTeclado(e) {
-  if (e.key === 'Escape') { if (!mmdEl('mmd-modal').querySelector('.selsup-tela')) { e.preventDefault(); mmdFechar(); } return; }
+  if (e.key === 'Escape') { if (!mmdEl('mmd-modal').querySelector('.selsup-tela')) { e.preventDefault(); mmdCancelar(); } return; }
   if (e.key === 'Enter' && !e.shiftKey) {
     var t = e.target;
     if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-mmd-seletor')) return;
@@ -21820,8 +21861,9 @@ function detRevCarregar() {
   var n = ++_detRevSeq;
   return _detRevLer().then(function(rev) { if (n !== _detRevSeq) return; detRev = rev; detRevLido = true; detRevAplicar(); });
 }
-// a aba registra o receptor e recebe na hora o estado já lido (a montagem do app pode terminar depois da leitura)
-function detRevisaoRegistrar(id, fn) { DET_REVISAO_ABA[id] = fn; if (detRevLido) fn(detRev); }
+// a aba registra o receptor e recebe o estado já lido (a montagem do app pode terminar depois da leitura); a entrega espera o script
+// do app terminar, porque o app registra no meio do próprio script, antes de declarar o resto
+function detRevisaoRegistrar(id, fn) { DET_REVISAO_ABA[id] = fn; if (detRevLido) setTimeout(function() { if (DET_REVISAO_ABA[id] === fn) fn(detRev); }, 0); }
 // a casca relê a revisão depois de qualquer gravação (o shim das rotas chama este ponto)
 function detAposGravacao() { clearTimeout(_detRevTimer); _detRevTimer = setTimeout(detRevCarregar, 400); }   // várias gravações seguidas = uma releitura
 function detRevAplicar() {
@@ -23351,7 +23393,7 @@ function abrirDetalhesElementoPainel(id) {
     tipo: el.tipo, corTipo: _corDoTipo(el.tipo), codigo: el.codigo, titulo: el.titulo, status: el.status, progresso: _detpPercentualElemento(el), peso: el.peso,
     prazos: (el.inicio || el.fim) ? (el.inicio || '?') + ' – ' + (el.fim || '?') : '', custo: custoFmt, localizacao: el.localizacao, abertoColaboracao: el.abertoColaboracao,
     pai: el.idPai ? (elPai ? rotulo(elPai) : 'Elemento #' + el.idPai) : '', superiores: superiores, relacionados: relacionados,
-    descricao: el.descricao, descricaoComplementar: el.descricaoComplementar, justificativa: el.justificativa, comoFazer: el.comoFazer || el.metodologia,
+    descricao: el.descricao, justificativa: el.justificativa, comoFazer: el.comoFazer,
     responsaveis: (el.quem || []).map(function(q) { return { nome: q.idResp, tipo: q.tipo, papel: q.colaborador ? 'Colaborador' : 'Principal' }; }),
     indicadores: (dadosDetalhados.indicadores || []).filter(function(i) { return String(i.idElemento) === String(id); }).map(function(i) { return { nome: i.nome || i.titulo, unidade: i.unidadeMedida }; }),
     registro: { criadoPor: el.criadoPor, criadoEm: el.criadoEm, alteradoPor: el.alteradoPor, alteradoEm: el.alteradoEm }, acoesHtml: htmlAcoes
@@ -23786,8 +23828,8 @@ uiRegistrarAcoes('plano', {
   '12': function (event) { _detpMudarAba('lixeira'); },
   '13': function (event) { abrirConfigPlanoCfg(); },
   '14': function (event) { fecharPainelDetalhes(); },
-  '15': function (event) { abrirModalEdicaoElemento(uiArgJs(this.dataset.aclick0)); },
-  '16': function (event) { prepararNovoFilho(uiArgJs(this.dataset.aclick0)); },
+  '15': function (event) { elmAbrir({ id: uiArgJs(this.dataset.aclick0) }); },
+  '16': function (event) { elmAbrir({ idPai: uiArgJs(this.dataset.aclick0) }); },
   '17': function (event) { imdAbrirDoElemento(uiArgJs(this.dataset.aclick0)); },
   '18': function (event) { confirmarExclusaoElemento(uiArgJs(this.dataset.aclick0),uiArgJs(this.dataset.aclick1)); },
   '20': function (event) { responderColaboracaoPendente(uiArgJs(this.dataset.aclick0),uiArgJs(this.dataset.aclick1),'RECUSAR'); },
