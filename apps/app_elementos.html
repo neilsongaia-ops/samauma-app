@@ -10,7 +10,7 @@
      #gantt-chart-container, tabela 5W2H .w5-*, wizard do modal .wiz-*/
      .elwiz-*) foi copiado para cá a partir de pages_plano_detalhe.html e
      components_modal_elemento.html. As regras COMPARTILHADAS com outras abas
-     (Riscos/Desempenho/Metas/Vínculos — seletor `:is(#view-elementos, ...)`,
+     (Riscos/Desempenho/Metas/Vínculos — seletor `:is(#det-aba-elementos, ...)`,
      `.el-tabela`, `.el-filtros`, etc.) continuam só no host: não foram
      duplicadas aqui de propósito. Por segurança/tempo, as regras exclusivas
      também NÃO foram removidas do <style> de pages_plano_detalhe.html nesta
@@ -766,7 +766,7 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
      (mesmo motivo documentado em app_forum.html). -->
 
 <!-- #elementos-conteudo NÃO é criado aqui: já existe em pages_plano_detalhe.html
-     (dentro de #view-elementos) — este app só injeta o modal (data-app-portal,
+     (dentro de #det-aba-elementos) — este app só injeta o modal (data-app-portal,
      vai para document.body) e o conteúdo das 4 visualizações (árvore,
      organograma, 5W2H, Gantt), que o host roteia para #elementos-conteudo via
      _appCarregarHtml('elementos', callback, 'elementos-conteudo'). -->
@@ -1075,9 +1075,9 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 </div>
 
 
-      <!-- Conteúdo injetado em #elementos-conteudo (dentro do #view-elementos
+      <!-- Conteúdo injetado em #elementos-conteudo (dentro do #det-aba-elementos
            do host, que mantém a classe view-section/hidden) — sem um wrapper
-           próprio com id="view-elementos" aqui, para não duplicar esse id no DOM. -->
+           próprio com id="det-aba-elementos" aqui, para não duplicar esse id no DOM. -->
 
       <!-- Barra de filtros (padrão da lista de planos, ver docs/design_system.md "Página de lista de entidades"): busca + pílulas + limpar OU seleção em lote; à direita, modos de visualização e ação da aba (só desktop) -->
       <div class="ds-filtros ds-pagina__filtros" id="el-filtros-card">
@@ -1171,7 +1171,7 @@ body.high-contrast .org-canvas.org-rel-foco .org-rel:not(.ativo) { opacity: .15;
 
       <!-- MODO: ESTRUTURA (Tabela hierárquica) -->
       <div id="modo-arvore" class="elementos-modo">
-        <div class="ds-tabela-wrap">
+        <div class="ds-tabela-wrap" id="el-tabela-card">
           <table class="ds-tabela ds-tabela--selecao" id="el-tabela">
             <thead>
               <tr>
@@ -1465,7 +1465,7 @@ document.addEventListener('click', function(e) {
 var EL_CHIPS_VINCULO_MAX = 3;
 var EL_REL_TIP_MAX = 12, _elRelMapa = { src: null, len: -1, map: null };
 let _filtrosElementos = { texto: '', tipo: '', resp: '' };
-// Ações da aba no botão flutuante do celular (host: detFabAtualizar em pages_plano_detalhe_lista.html)
+// Ações da aba no botão flutuante do celular (host: DET_ACOES_ABA da casca pages_plano_detalhe.html)
 if (typeof DET_ACOES_ABA !== 'undefined') DET_ACOES_ABA.elementos = function() {
   return [
     { icone: 'add', rotulo: 'Novo elemento', onclick: 'abrirModalNovoElemento()', oculto: !((_elCtx && _elCtx.permissoes) || {}).gerenciarElementos },
@@ -1970,7 +1970,7 @@ function atualizarConteudoPlano() {
 
 function _elIniciar() {
   // "Novo elemento": visibilidade conforme permissão — antes era o host
-  // (renderizarHeader) quem decidia isso diretamente no DOM do botão; agora
+  // (cabeçalho do plano) quem decidia isso diretamente no DOM do botão; agora
   // que o botão vive aqui dentro, quem decide é o próprio app.
   var btnNovoItem = document.getElementById('btn-novo-item');
   if (btnNovoItem) btnNovoItem.classList.toggle('hidden', !(_elCtx.permissoes || {}).gerenciarElementos);
@@ -2470,7 +2470,7 @@ function mudarModoElementos(modo) {
   }
 
   document.querySelectorAll('.elementos-modo').forEach(el => el.classList.add('hidden'));
-  document.querySelectorAll('#view-elementos .det-modo').forEach(btn => { btn.classList.remove('ativo'); btn.setAttribute('aria-pressed', 'false'); });
+  document.querySelectorAll('#det-aba-elementos .det-modo').forEach(btn => { btn.classList.remove('ativo'); btn.setAttribute('aria-pressed', 'false'); });
 
   const elModo = document.getElementById('modo-' + modo);
   if (elModo) elModo.classList.remove('hidden');
@@ -4945,9 +4945,10 @@ function renderizarTabelaEstrutura() {
 
   // Botão "Carregar mais"
   // Celular: sem botão, a lista carrega mais ao rolar (uiRolagemInfinita)
-  if (maisWrap && !maisWrap.dataset.rolagem) {
-    maisWrap.dataset.rolagem = '1';
-    uiRolagemInfinita(maisWrap, function() {
+  var tabelaCard = document.getElementById('el-tabela-card');
+  if (tabelaCard && !tabelaCard.dataset.rolagem) {
+    tabelaCard.dataset.rolagem = '1';
+    uiRolagemInfinita(tabelaCard, function() {
       if (!window.matchMedia('(max-width: 768px)').matches || _modoReorganizar) return;
       if (_pagRootElementos >= _elTotalRaizVisivel) return;
       _pagRootElementos += 10;
@@ -5414,7 +5415,7 @@ function elAlternarOrdemPrazo() {
 function _elReRenderizarModoAtivo() {
   var btnNovoItem = document.getElementById('btn-novo-item');
   if (btnNovoItem) btnNovoItem.classList.toggle('hidden', !(_elCtx.permissoes || {}).gerenciarElementos);
-  if (typeof detFabAtualizar === 'function') detFabAtualizar();
+  if (typeof detPublicarAcoes === 'function') detPublicarAcoes();
   var modoAtivo = document.querySelector('.elementos-modo:not(.hidden)');
   if (!modoAtivo || modoAtivo.id === 'modo-arvore') renderizarTabelaEstrutura();
   else if (modoAtivo.id === 'modo-organograma') renderizarOrganograma();
