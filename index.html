@@ -983,6 +983,20 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 /* Item recusado (revisão item a item), em qualquer largura: nome taxado e em vermelho. No computador a linha também leva o preenchimento de alerta (ds-linha--danger, que só existe a partir de 769px); a classe vem junto com ds-linha--danger. */
 .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome, .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome *, .ds-tabela tbody tr.ds-linha--recusada [data-recusado], .ds-tabela tbody tr.ds-linha--recusada [data-recusado] * { text-decoration: line-through; color: var(--ds-color-danger-fg); }
 
+/* Carregar mais: botão tracejado no fim de uma lista que cresce aos lotes quando a ordem é a da estrutura (raízes de Elementos) ou dentro de um ramo
+   da árvore com muitos filhos (os primeiros 10, depois de 10 em 10). Marcação por uiCarregarMaisHTML(); na tabela vai numa tr.ds-linha-mais (td colspan). */
+.ds-carregar-mais-linha { display: flex; justify-content: center; padding: var(--ds-space-3) 0; }
+.ds-carregar-mais { display: inline-flex; align-items: center; gap: var(--ds-space-1); padding: 6px var(--ds-space-6); background: none; border: var(--ds-borda) dashed var(--ds-color-border); border-radius: var(--ds-r-pill); color: var(--ds-color-text-muted); font-size: var(--ds-text-sm); cursor: pointer; transition: border-color var(--ds-duration-fast), color var(--ds-duration-fast); }
+.ds-carregar-mais:hover { border-color: var(--ds-color-action); color: var(--ds-color-action); }
+.ds-carregar-mais .material-symbols-outlined { font-size: var(--ds-icon-md); }
+.ds-carregar-mais__resto { font-size: var(--ds-text-xs); opacity: .75; }
+.ds-tabela tbody tr.ds-linha-mais { display: none; }   /* aparece com o pai aberto e filhos por mostrar (.is-aberta) */
+.ds-tabela tbody tr.ds-linha-mais.is-aberta { display: table-row; }
+.ds-tabela tbody tr.ds-linha-mais > td, .ds-tabela tbody tr.ds-linha-mais:hover > td { padding: 0; background: transparent; }
+@media (max-width: 768px) {
+  .ds-tabela tbody tr.ds-linha-mais.is-aberta { display: block; grid-column: 1 / -1; padding: 0; }   /* no bloco do ramo (uiArvoreAtualizar), com o fundo do cartão */
+  .ds-tabela tbody tr.ds-linha-mais.is-aberta:hover { background: var(--ds-color-surface-2); }
+}
 /* Painel lateral de detalhes (estilo Google Drive): .ds-painel-lateral(.is-aberto) fixo à direita, abaixo do cabeçalho; no celular ocupa a tela inteira.
    Cabeçalho = .ds-tabs-painel (abas e, à direita, as ações .ds-icon-action, o × por último); corpo rolável .ds-painel-lateral__corpo com uma ou mais .ds-painel-lateral__vista (abas).
    Conteúdo: .ds-painel-lateral__secao (separador entre seções, não entre linhas) > __secao-titulo + __linha (__rotulo à esquerda, __valor à direita),
@@ -10875,6 +10889,16 @@ function spinnerListaHTML(texto) {
     + '</div>';
 }
 
+/** Carregar mais (lista que cresce aos lotes): a linha centrada com o botão tracejado "Carregar mais N rotulo (X restantes)".
+ *  op = { qtd, restantes, rotulo?, acao? (data-on-click registrado), arg? (data-aclick0) }. Sem acao, a tela liga o clique no botão. */
+function uiCarregarMaisHTML(op) {
+  var clique = op.acao ? ' data-on-click="' + op.acao + '"' + (op.arg !== undefined ? ' data-aclick0="' + escapeHtml(String(op.arg)) + '"' : '') : '';
+  return '<div class="ds-carregar-mais-linha"><button type="button" class="ds-carregar-mais"' + clique + '>'
+    + '<span class="material-symbols-outlined" aria-hidden="true">expand_circle_down</span>'
+    + '<span>Carregar mais ' + op.qtd + (op.rotulo ? ' ' + escapeHtml(op.rotulo) : '') + '</span>'
+    + '<span class="ds-carregar-mais__resto">(' + op.restantes + ' restantes)</span></button></div>';
+}
+
 /** Carregamento de lista: spinner no desktop e esqueleto (blocos no formato do item) no celular. */
 function esqueletoListaHTML(texto, itens) {
   var it = '<div class="ds-esqueleto__item"><span class="ds-esqueleto__linha ds-esqueleto__linha--curta"></span><span class="ds-esqueleto__linha"></span><span class="ds-esqueleto__linha ds-esqueleto__linha--media"></span></div>', n = itens || 4, l = '';
@@ -11534,7 +11558,7 @@ function uiArvoreAtualizar(tabela, op) {
   if (!tbody) return;
   var reorg = !!(op && op.reorganizando), wrap = tabela.parentNode;
   Array.prototype.forEach.call(wrap.querySelectorAll('.ds-item-contorno'), function (n) { n.remove(); });
-  var linhas = Array.prototype.slice.call(tbody.querySelectorAll('tr[data-id]'));
+  var linhas = Array.prototype.slice.call(tbody.querySelectorAll('tr[data-id], tr.ds-linha-mais'));   // o "Carregar mais" do ramo é parte do bloco
   tabela.classList.toggle('ds-tabela--arvore', linhas.some(function (tr) { return tr.querySelector('.ds-item-seta'); }));
   linhas.forEach(function (tr) { tr.classList.toggle('ds-item-sem-seta', !reorg && tr.dataset.level === '0' && !tr.querySelector('.ds-item-seta')); });
   var anteriores = tbody._uiContornos || {}, atuais = {}, grupo = [];
@@ -11555,7 +11579,7 @@ function uiArvoreAtualizar(tabela, op) {
     grupo = [];
   }
   linhas.forEach(function (tr) {
-    if (tr.classList.contains('ds-linha-filha') && !tr.classList.contains('is-aberta')) return;
+    if ((tr.classList.contains('ds-linha-filha') || tr.classList.contains('ds-linha-mais')) && !tr.classList.contains('is-aberta')) return;
     if (tr.dataset.level === '0') fechar();
     grupo.push(tr);
   });
@@ -16035,10 +16059,15 @@ function _mdlDados() {
 // ou pai e filhos (seta; abre os filhos — hierarquia). Itens sem filhos convivem com itens com filhos (como em Elementos).
 // [/bloco]
 // [bloco:expansao-arvore]
-// Os itens vêm na ordem da árvore, cada um com nível (0 = raiz); filho = item logo abaixo com nível maior. Ex.: 1 > (2 > (3, 4), 5), 6 > 7 > 8
+// Os itens vêm na ordem da árvore, cada um com nível (0 = raiz); filho = item logo abaixo com nível maior. Ex.: 1 > (2 > (3, 4), 5), 6 > (7 > 8, 9…19), 20, 21
+// (o 6 tem 12 filhos: mostra os 10 primeiros e "Carregar mais")
 function _mdlArvoreDados() {
-  var niveis = [0, 1, 2, 2, 1, 0, 1, 2, 0, 0];
-  return _mdlDados().slice(0, niveis.length).map(function(i, k) { i.nivel = niveis[k]; i.pai = ''; return i; });
+  var niveis = [0, 1, 2, 2, 1, 0, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0], ano = String(new Date().getFullYear());
+  return _mdlDados().slice(0, niveis.length).map(function(i, k) {
+    i.nivel = niveis[k]; i.pai = '';
+    if (k >= 5 && k <= 18) i.exercicio = ano;   // [bloco:exercicio]   (o ramo grande inteiro no exercício corrente, para aparecer com o filtro padrão)
+    return i;
+  });
 }
 // [/bloco]
 // [bloco:demo]
@@ -16217,6 +16246,7 @@ function _mdlFiltrando() {
 function _mdlVoltarAoInicio() {
   estadoModelo.paginaAtual = 1;
   estadoModelo.qtdMobile = 20;
+  mdlRamoMostrar = {};   // [bloco:carregar-mais]
 }
 // [bloco:expansao-arvore]
 // lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
@@ -16337,6 +16367,7 @@ function mdlRender(anexar) {
 }
 function _mdlDepoisDeDesenhar() {
   mdlSel.atualizar();   // [bloco:selecao]
+  _mdlRamosMais(document.getElementById('mdl-tbody'));   // [bloco:carregar-mais]
   _mdlAplicarAbertos();   // [bloco:expansao-area|expansao-arvore]   (as linhas nascem fechadas; aqui cada uma toma o estado de mdlAbertos)
   mdlContornos();   // [bloco:expansao-area|expansao-arvore]
   mdlReorgUI();   // [bloco:reorganizar]
@@ -16483,11 +16514,21 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
 function _mdlAplicarAbertos() {
   var colunas = document.querySelectorAll('#mdl-tabela thead th').length, novas = [];
   var pilha = [];   // [bloco:expansao-arvore]   (pilha[n] = o item de nível n está aberto e à vista)
-  Array.prototype.forEach.call(document.querySelectorAll('#mdl-tbody tr.ds-linha-lista'), function(tr) {
+  // [bloco:carregar-mais]
+  var conta = [], ids = [], limitar = true;   // conta[n]/ids[n] = quantos filhos já teve e o id do item de nível n em curso; buscando, filtrando ou reorganizando, o ramo vem inteiro
+  if (_mdlFiltrando()) limitar = false;   // [bloco:busca|filtros]
+  if (mdlReorg) limitar = false;   // [bloco:reorganizar]
+  // [/bloco]
+  var linhas = '#mdl-tbody tr.ds-linha-lista';
+  linhas += ', #mdl-tbody tr.ds-linha-mais';   // [bloco:carregar-mais]   (o botão do ramo aparece com o pai aberto)
+  Array.prototype.forEach.call(document.querySelectorAll(linhas), function(tr) {
+    if (tr.classList.contains('ds-linha-mais')) { _mdlLinhaMais(tr, limitar && !!pilha[Number(tr.dataset.level) - 1], novas); return; }   // [bloco:carregar-mais]
     var aberto = !!mdlAbertos[tr.dataset.id], visivel = true;
     if (mdlExpansao === 'arvore') {   // [variante:expansao-arvore]
       var nivel = Number(tr.dataset.level);
       visivel = nivel === 0 || !!pilha[nivel - 1];
+      if (nivel > 0 && conta[nivel - 1]++ >= (mdlRamoMostrar[ids[nivel - 1]] || MDL_RAMO_LOTE) && limitar) visivel = false;   // [bloco:carregar-mais]   (filho além do que o ramo mostra)
+      conta[nivel] = 0; ids[nivel] = tr.dataset.id;   // [bloco:carregar-mais]
       if (_mdlFiltrando()) aberto = true;   // [bloco:busca|filtros]   (filtrando, a árvore abre o caminho até o que achou)
     }   // [/variante]
     if (mdlReorg) aberto = false;   // [bloco:reorganizar]   (reorganizando, a árvore abre inteira e sem área de detalhe)
@@ -16523,6 +16564,45 @@ function _mdlLinhaDetalhe(tr, colunas) {
   // [/bloco]
   det.innerHTML = '<td colspan="' + colunas + '">' + conteudo + '</td>';
   return det;
+}
+// [/bloco]
+// [bloco:carregar-mais]
+// ---- Carregar mais dentro do ramo: o pai com muitos filhos mostra os MDL_RAMO_LOTE primeiros e, no fim do ramo, "Carregar mais" (de 10 em 10).
+// Todas as linhas já estão no tbody: _mdlAplicarAbertos decide quais aparecem; aqui só se põe a linha do botão (tr.ds-linha-mais) no fim de cada ramo grande.
+var MDL_RAMO_LOTE = 10;
+var mdlRamoMostrar = {};   // por pai: quantos filhos à vista (sem valor = MDL_RAMO_LOTE); volta ao padrão com a lista (_mdlVoltarAoInicio)
+function _mdlRamosMais(tbody) {
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-mais'), function(tr) { tr.remove(); });
+  var colunas = document.querySelectorAll('#mdl-tabela thead th').length, pais = [];   // pais[n] = { tr, filhos } do item de nível n cujo ramo está em curso
+  function fechar(nivel, antes) {   // fecha os ramos de nível >= nivel; o botão entra antes da linha que fechou o ramo (ou no fim do tbody)
+    while (pais.length > nivel) {
+      var p = pais.pop();
+      if (!p || p.filhos <= MDL_RAMO_LOTE) continue;
+      var tr = document.createElement('tr');
+      tr.className = 'ds-linha-mais';
+      tr.dataset.level = String(Number(p.tr.dataset.level) + 1); tr.dataset.pai = p.tr.dataset.id; tr.dataset.total = String(p.filhos);
+      tr.innerHTML = '<td colspan="' + colunas + '"></td>';
+      if (antes) antes.before(tr); else tbody.appendChild(tr);
+    }
+  }
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-lista'), function(tr) {
+    var nivel = Number(tr.dataset.level);
+    fechar(nivel, tr);
+    if (nivel > 0 && pais[nivel - 1]) pais[nivel - 1].filhos++;
+    pais[nivel] = { tr: tr, filhos: 0 };
+  });
+  fechar(0, null);
+}
+// mostra o botão do ramo (pai aberto e à vista, filhos por mostrar), com quantos vêm no próximo lote e quantos faltam
+function _mdlLinhaMais(tr, paiAberto, novas) {
+  var total = Number(tr.dataset.total), mostra = Math.min(total, mdlRamoMostrar[tr.dataset.pai] || MDL_RAMO_LOTE), ver = paiAberto && mostra < total;
+  if (ver) tr.firstChild.innerHTML = uiCarregarMaisHTML({ qtd: Math.min(MDL_RAMO_LOTE, total - mostra), restantes: total - mostra, acao: 'pages_modelo.35', arg: tr.dataset.pai });
+  if (ver && !tr.classList.contains('is-aberta')) novas.push(tr);
+  tr.classList.toggle('is-aberta', ver);
+}
+function mdlRamoMais(id) {
+  mdlRamoMostrar[id] = (mdlRamoMostrar[id] || MDL_RAMO_LOTE) + MDL_RAMO_LOTE;
+  mdlAplicarExpansao();
 }
 // [/bloco]
 // Depois de mudar mdlAbertos: aplica nas linhas e anima só as que apareceram (design system: uiCascata)
@@ -17099,6 +17179,7 @@ uiRegistrarAcoes('pages_modelo', {
   '32': function () { mdlReorgRestaurar(); },   // [bloco:reorganizar]
   '33': function () { mdlExpandirTodos(); },   // [bloco:expandir-tudo]
   '34': function () { mdlDetalhesFechar(); },   // [bloco:painel-item]
+  '35': function () { mdlRamoMais(this.dataset.aclick0); },   // [bloco:carregar-mais]
   '26': function () { var id = this.dataset.aclick0; mdlAbertos[id] = !mdlAbertos[id]; mdlAplicarExpansao(); },   // [bloco:expansao-area|expansao-arvore]
   '27': function () { showMessage('info', 'Modelo', 'Ação necessária: ' + this.dataset.aclick0); },   // [bloco:alerta-linha]
   '24': function () { showMessage('info', 'Modelo', 'Abriria o painel lateral de detalhes'); },   // [bloco:botao-detalhes]
@@ -18739,7 +18820,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
 </script>
 <!-- SCRATCH temporário -->
        <!-- ARQUIVO: pages_catalogo_indicadores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,exercicio,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,painel-item,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,carregar-mais,codigo-item,coluna-extra,exercicio,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,painel-item,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-catalogo-indicadores" class="js-pagina ds-pagina hidden">
@@ -19192,6 +19273,7 @@ function _catFiltrando() {
 function _catVoltarAoInicio() {
   estadoCatalogoIndicadores.paginaAtual = 1;
   estadoCatalogoIndicadores.qtdMobile = 20;
+  catRamoMostrar = {};
 }
 // lote do celular na árvore: os N primeiros itens de nível 0, cada um com toda a descendência (o lote nunca corta um ramo)
 function _catLoteArvore(itens, n) {
@@ -19322,6 +19404,7 @@ function catRender(anexar) {
   _catDepoisDeDesenhar();
 }
 function _catDepoisDeDesenhar() {
+  _catRamosMais(document.getElementById('cat-tbody'));
   _catAplicarAbertos();   // as linhas nascem fechadas; aqui cada uma toma o estado de catAbertos
   catContornos();
   catExpandirUI();
@@ -19422,9 +19505,16 @@ function _catAnexarLinhas(tbody, pag, inicio) {
 function _catAplicarAbertos() {
   var colunas = document.querySelectorAll('#cat-tabela thead th').length, novas = [], faltam = [];
   var pilha = [];   // pilha[n] = o item de nível n está aberto e à vista
-  Array.prototype.forEach.call(document.querySelectorAll('#cat-tbody tr.ds-linha-lista'), function(tr) {
+  var conta = [], ids = [], limitar = true;   // conta[n]/ids[n] = quantos filhos já teve e o id do item de nível n em curso; buscando ou filtrando, o ramo vem inteiro
+  if (_catFiltrando()) limitar = false;
+  var linhas = '#cat-tbody tr.ds-linha-lista';
+  linhas += ', #cat-tbody tr.ds-linha-mais';   // o botão do ramo aparece com o pai aberto
+  Array.prototype.forEach.call(document.querySelectorAll(linhas), function(tr) {
+    if (tr.classList.contains('ds-linha-mais')) { _catLinhaMais(tr, limitar && !!pilha[Number(tr.dataset.level) - 1], novas); return; }
     var nivel = Number(tr.dataset.level), aberto = !!catAbertos[tr.dataset.id];
     var visivel = nivel === 0 || !!pilha[nivel - 1];
+    if (nivel > 0 && conta[nivel - 1]++ >= (catRamoMostrar[ids[nivel - 1]] || CAT_RAMO_LOTE) && limitar) visivel = false;   // filho além do que o ramo mostra
+    conta[nivel] = 0; ids[nivel] = tr.dataset.id;
     if (_catFiltrando() && !tr.dataset.sub) aberto = true;   // filtrando, a árvore abre os usos da definição que passou
     pilha[nivel] = visivel && aberto;
     if (nivel > 0) { if (visivel && !tr.classList.contains('is-aberta')) novas.push(tr); tr.classList.toggle('is-aberta', visivel); }
@@ -19496,6 +19586,44 @@ function _catUsosInserir(ids) {
     inseridas += ramo.length;
   });
   if (e._renderQtd) e._renderQtd += inseridas;   // as linhas novas ficam dentro do trecho já desenhado: a rolagem infinita continua de onde estava
+  _catRamosMais(tbody);   // ramo grande: o botão "Carregar mais" no fim dos usos que chegaram
+  catAplicarExpansao();
+}
+// ---- Carregar mais dentro do ramo: o pai com muitos filhos mostra os CAT_RAMO_LOTE primeiros e, no fim do ramo, "Carregar mais" (de 10 em 10).
+// Todas as linhas já estão no tbody: _catAplicarAbertos decide quais aparecem; aqui só se põe a linha do botão (tr.ds-linha-mais) no fim de cada ramo grande.
+var CAT_RAMO_LOTE = 10;
+var catRamoMostrar = {};   // por pai: quantos filhos à vista (sem valor = CAT_RAMO_LOTE); volta ao padrão com a lista (_catVoltarAoInicio)
+function _catRamosMais(tbody) {
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-mais'), function(tr) { tr.remove(); });
+  var colunas = document.querySelectorAll('#cat-tabela thead th').length, pais = [];   // pais[n] = { tr, filhos } do item de nível n cujo ramo está em curso
+  function fechar(nivel, antes) {   // fecha os ramos de nível >= nivel; o botão entra antes da linha que fechou o ramo (ou no fim do tbody)
+    while (pais.length > nivel) {
+      var p = pais.pop();
+      if (!p || p.filhos <= CAT_RAMO_LOTE) continue;
+      var tr = document.createElement('tr');
+      tr.className = 'ds-linha-mais';
+      tr.dataset.level = String(Number(p.tr.dataset.level) + 1); tr.dataset.pai = p.tr.dataset.id; tr.dataset.total = String(p.filhos);
+      tr.innerHTML = '<td colspan="' + colunas + '"></td>';
+      if (antes) antes.before(tr); else tbody.appendChild(tr);
+    }
+  }
+  Array.prototype.forEach.call(tbody.querySelectorAll('tr.ds-linha-lista'), function(tr) {
+    var nivel = Number(tr.dataset.level);
+    fechar(nivel, tr);
+    if (nivel > 0 && pais[nivel - 1]) pais[nivel - 1].filhos++;
+    pais[nivel] = { tr: tr, filhos: 0 };
+  });
+  fechar(0, null);
+}
+// mostra o botão do ramo (pai aberto e à vista, filhos por mostrar), com quantos vêm no próximo lote e quantos faltam
+function _catLinhaMais(tr, paiAberto, novas) {
+  var total = Number(tr.dataset.total), mostra = Math.min(total, catRamoMostrar[tr.dataset.pai] || CAT_RAMO_LOTE), ver = paiAberto && mostra < total;
+  if (ver) tr.firstChild.innerHTML = uiCarregarMaisHTML({ qtd: Math.min(CAT_RAMO_LOTE, total - mostra), restantes: total - mostra, acao: 'pages_catalogo_indicadores.35', arg: tr.dataset.pai });
+  if (ver && !tr.classList.contains('is-aberta')) novas.push(tr);
+  tr.classList.toggle('is-aberta', ver);
+}
+function catRamoMais(id) {
+  catRamoMostrar[id] = (catRamoMostrar[id] || CAT_RAMO_LOTE) + CAT_RAMO_LOTE;
   catAplicarExpansao();
 }
 // Depois de mudar catAbertos: aplica nas linhas e anima só as que apareceram (design system: uiCascata)
@@ -19708,6 +19836,7 @@ uiRegistrarAcoes('pages_catalogo_indicadores', {
   '28': function () { uiFerramentasAlternar(this); },
   '33': function () { catExpandirTodos(); },
   '34': function () { catDetalhesFechar(); },
+  '35': function () { catRamoMais(this.dataset.aclick0); },
   '26': function () { var id = this.dataset.aclick0; catAlternar(id, !catAbertos[id]); },
   '27': function () { catAcaoAlerta(this.closest('tr').dataset.id); },
   '40': function () { catMenuFiltro(this, 'frequencia', CAT_FREQUENCIAS, 'Frequência'); },
@@ -21061,7 +21190,6 @@ body.high-contrast .log-icon { background: #000; border: 1px solid #fff; color: 
 #el-tabela tbody tr[data-level="4"] .el-elem-content { padding-left: 96px; }
 #el-tabela tbody tr[data-level="5"] .el-elem-content { padding-left: 120px; }
 
-#el-carregar-mais-wrap { text-align: center; padding: 12px 0; }
 
 /* ── EMPTY STATES ────────────────────────────────────── */
 .el-empty-state { padding: 48px 20px; text-align: center; }
@@ -21237,24 +21365,6 @@ body.high-contrast .log-icon { background: #000; border: 1px solid #fff; color: 
 .export-dropdown button:hover { background: var(--ds-color-bg); }
 .export-dropdown button .material-symbols-outlined {
   font-size: 18px; color: var(--ds-primary-700); flex-shrink: 0;
-}
-
-/* ── CARREGAR MAIS ELEMENTOS ─────────────────────────── */
-.btn-carregar-mais {
-  display: block;
-  margin: 20px auto 8px;
-  padding: 8px 24px;
-  background: none;
-  border: 1px dashed var(--ds-color-border);
-  border-radius: 20px;
-  cursor: pointer;
-  color: var(--ds-color-text-muted);
-  font-size: 0.85rem;
-  transition: border-color 0.15s, color 0.15s;
-}
-.btn-carregar-mais:hover {
-  border-color: var(--ds-primary-700);
-  color: var(--ds-primary-700);
 }
 
 /* ── LARGURA DOS CARDS — responsivo ─────────────────── */
