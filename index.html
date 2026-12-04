@@ -983,6 +983,36 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 /* Item recusado (revisão item a item), em qualquer largura: nome taxado e em vermelho. No computador a linha também leva o preenchimento de alerta (ds-linha--danger, que só existe a partir de 769px); a classe vem junto com ds-linha--danger. */
 .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome, .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome *, .ds-tabela tbody tr.ds-linha--recusada [data-recusado], .ds-tabela tbody tr.ds-linha--recusada [data-recusado] * { text-decoration: line-through; color: var(--ds-color-danger-fg); }
 
+/* Painel lateral de detalhes (estilo Google Drive): .ds-painel-lateral(.is-aberto) fixo à direita, abaixo do cabeçalho; no celular ocupa a tela inteira.
+   Cabeçalho = .ds-tabs-painel (abas e, à direita, as ações .ds-icon-action, o × por último); corpo rolável .ds-painel-lateral__corpo com uma ou mais .ds-painel-lateral__vista (abas).
+   Conteúdo: .ds-painel-lateral__secao (separador entre seções, não entre linhas) > __secao-titulo + __linha (__rotulo à esquerda, __valor à direita),
+   __subsecao (> __subsecao-rotulo + __texto, para texto longo). Usado pelo detalhe do plano, execução, avaliação e Catálogo de Indicadores. */
+.ds-painel-lateral {
+  position: fixed; top: var(--ds-header-height); right: 0; bottom: 0; width: 380px; max-width: 92vw;
+  background: var(--ds-color-surface); border-left: 1px solid var(--ds-color-border);
+  box-shadow: var(--ds-shadow-3); z-index: var(--ds-z-drawer, 500);
+  display: flex; flex-direction: column;
+  transform: translateX(100%); transition: transform var(--ds-duration-base) var(--ds-ease-standard);
+}
+.ds-painel-lateral.is-aberto { transform: translateX(0); }
+.ds-pagina > .ds-painel-lateral { margin-bottom: 0; }   /* fixo: o espaço entre os blocos da página (.ds-pagina > *) não vale para ele */
+.ds-painel-lateral__corpo { flex: 1; overflow-y: auto; padding: 18px 20px; }
+.ds-painel-lateral__vista.hidden { display: none; }
+.ds-painel-lateral__secao { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--ds-color-border); }
+.ds-painel-lateral__secao:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
+.ds-painel-lateral__secao-titulo {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--ds-color-text-muted); margin-bottom: 8px;
+}
+.ds-painel-lateral__linha { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: var(--ds-text-sm); }
+.ds-painel-lateral__rotulo { color: var(--ds-color-text-muted); flex-shrink: 0; }
+.ds-painel-lateral__valor { color: var(--ds-color-text); font-weight: var(--ds-weight-medium); text-align: right; overflow-wrap: anywhere; }
+.ds-painel-lateral__texto { font-size: var(--ds-text-sm); color: var(--ds-color-text); line-height: 1.5; margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ds-painel-lateral__subsecao { margin-top: 12px; }
+.ds-painel-lateral__subsecao:first-child { margin-top: 0; }
+.ds-painel-lateral__subsecao-rotulo { font-size: var(--ds-text-xs); font-weight: 600; color: var(--ds-color-text-muted); margin-bottom: 2px; }
+@media (max-width: 768px) { .ds-painel-lateral { width: 100vw; max-width: 100vw; top: 0; } }
+
 /* Bottom sheet (painel que sobe da base da tela, no mobile): .ds-sheet(.is-aberto) > .ds-sheet__fundo + .ds-sheet__painel > .ds-sheet__alca + .ds-sheet__cab (__titulo + ação opcional, ex. "Limpar" + fechar à direita) + .ds-sheet__corpo + .ds-sheet__rodape (opcional).
    Aberto por uiSheetAbrir(opcoes) (app_ui_utils.html): fecha no fundo, no ×, no Esc e arrastando a alça para baixo. Grupos de opções dentro do corpo: .ds-sheet__grupo > .ds-sheet__rotulo + itens .acoes-menu-item (abrirMenuSelecao no mobile). */
 .ds-esqueleto { display: none; }
@@ -1409,9 +1439,8 @@ body.high-contrast .ds-tabs-nav__item.active { border-bottom-color: var(--ds-col
 .ds-tab-count--notificacao,
 .ds-tabs-nav__item.active .ds-tab-count--notificacao { background: var(--ds-color-notificacao); color: var(--ds-color-on-notificacao); }
 
-}
-
 /* ---- Abas do painel lateral (Detalhes / Atividade / Lixeira…) — .ds-tabs-painel ---- */
+.ds-tabs-painel__item + .ds-icon-action { margin-left: auto; }   /* a 1ª ação depois das abas vai para a direita; as demais a seguem (o × por último) */
 .ds-tabs-painel { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--ds-color-border); flex-shrink: 0; }
 .ds-tabs-painel__item {
   padding: 8px 14px; border: none; background: none; border-radius: var(--ds-r-pill); white-space: nowrap;
@@ -6849,15 +6878,15 @@ uiRegistrarAcoes('components_tarefas_elemento', {
      Quem chama monta o modelo com os dados que tem e coloca o HTML devolvido no painel; a marcação mora só aqui (uma fonte, mesma aparência nas duas telas). -->
 <script>
 function _detpLinha(label, valor) {
-  return valor ? '<div class="detp-linha"><span class="detp-linha-label">' + label + '</span>'
-    + '<span class="detp-linha-valor">' + valor + '</span></div>' : '';
+  return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + label + '</span>'
+    + '<span class="ds-painel-lateral__valor">' + valor + '</span></div>' : '';
 }
 
 function _detpBlocoTexto(label, texto) {
   if (!texto || !String(texto).trim()) return '';
-  return '<div class="detp-subsecao">' +
-    '<div class="detp-subsecao-label">' + escapeHtml(label) + '</div>' +
-    '<div class="detp-texto-bloco">' + escapeHtml(String(texto).trim()) + '</div>' +
+  return '<div class="ds-painel-lateral__subsecao">' +
+    '<div class="ds-painel-lateral__subsecao-rotulo">' + escapeHtml(label) + '</div>' +
+    '<div class="ds-painel-lateral__texto">' + escapeHtml(String(texto).trim()) + '</div>' +
     '</div>';
 }
 
@@ -6937,7 +6966,7 @@ function detelHTML(m) {
     { titulo: 'Ações', html: m.acoesHtml || '' }
   ];
   return '<div class="ds-stack">' + cabecalho + secoes.filter(function(s) { return s.html; }).map(function(s) {
-    return '<div class="detp-secao"><div class="detp-secao-titulo">' + s.titulo + '</div>' + s.html + '</div>';
+    return '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + s.titulo + '</div>' + s.html + '</div>';
   }).join('') + '</div>';
 }
 </script>
@@ -8961,7 +8990,7 @@ uiRegistrarAcoes('components_modal_marketplace_apps', {
      ============================================================================ -->
 <style>
 /* ===== NOVO: painel de configurações do plano (.cfgp-*) ===== */
-@media (min-width: 769px) { .detp-panel.detp-modo-config { width: 720px; transition: transform var(--ds-duration-base) var(--ds-ease-standard), width 320ms var(--ds-ease-emphasized, cubic-bezier(.2,0,0,1)); } }
+@media (min-width: 769px) { #detp-panel.detp-modo-config { width: 720px; transition: transform var(--ds-duration-base) var(--ds-ease-standard), width 320ms var(--ds-ease-emphasized, cubic-bezier(.2,0,0,1)); } }
 .detp-modo-config #detp-cfg-corpo { display: flex; }
 #detp-cfg-corpo { flex-direction: column; flex: 1; min-height: 0; padding: 0; overflow: hidden; }
 .cfgp-cab { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 8px; border-bottom: 1px solid var(--ds-color-border); min-height: 57px; flex-shrink: 0; }
@@ -9141,11 +9170,11 @@ function abrirConfigPlanoCfg() {
   _cfg.dados = null; _cfg.carregando = true; _cfg.erroCarga = ''; _cfg.grupo = null; _cfg.grupoMobile = null;
   _cfg.busca = ''; _cfg.salvando = null; _cfg.erros = {}; _cfg.abertas = {}; _cfg.rascunho = {};
 
-  var tabs = _cfgEl('detp-abas'), body = panel.querySelector('.detp-body:not(#detp-app-corpo):not(#detp-cfg-corpo)');
+  var tabs = _cfgEl('detp-abas'), body = panel.querySelector('.ds-painel-lateral__corpo:not(#detp-app-corpo):not(#detp-cfg-corpo)');
   if (tabs) tabs.classList.add('hidden');
   if (body) body.classList.add('hidden');
   panel.dataset.modoConfig = '1';
-  panel.classList.add('detp-modo-config', 'aberto');
+  panel.classList.add('detp-modo-config', 'is-aberto');
   panel.setAttribute('aria-hidden', 'false');
   panel.setAttribute('aria-label', 'Configurações do plano');
   corpo.classList.remove('hidden');
@@ -9162,7 +9191,7 @@ function _cfgSairDoModoConfig() {
   panel.removeAttribute('aria-label');
   var corpo = _cfgEl('detp-cfg-corpo');
   if (corpo) { corpo.classList.add('hidden'); corpo.innerHTML = ''; }
-  var tabs = _cfgEl('detp-abas'), body = panel.querySelector('.detp-body:not(#detp-app-corpo):not(#detp-cfg-corpo)');
+  var tabs = _cfgEl('detp-abas'), body = panel.querySelector('.ds-painel-lateral__corpo:not(#detp-app-corpo):not(#detp-cfg-corpo)');
   if (tabs) tabs.classList.remove('hidden');
   if (body) body.classList.remove('hidden');
   _cfgDescarregarPendentes(); // grava o que ainda estava aguardando (continua em segundo plano)
@@ -12544,8 +12573,8 @@ function criarSamaumaSDK() {
     // Barra lateral de detalhes (#detp-panel — ver docs/arquitetura_apps_modulares.md):
     // "substituição total" — o app manda o HTML pronto e é dono de 100% da
     // marcação dentro do drawer (inclusive de suas próprias tabs/cabeçalho/
-    // botão de fechar, se quiser; CSS compartilhado do host — .detp-secao,
-    // .detp-linha, .detp-subsecao, .ds-tabs-painel etc. — já está
+    // botão de fechar, se quiser; CSS compartilhado do host — .ds-painel-lateral__secao,
+    // .ds-painel-lateral__linha, .ds-painel-lateral__subsecao, .ds-tabs-painel etc. — já está
     // disponível globalmente pra manter a mesma linguagem visual, mas o app
     // não é obrigado a usá-lo). A casca só garante a moldura do drawer
     // (posição/animação) e o Esc como fallback de fechamento. Único ponto
@@ -15911,6 +15940,17 @@ uiRegistrarAcoes('pages_calendario', {
   </div>
   <!-- [/bloco] -->
 
+  <!-- [bloco:painel-item] -->
+  <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
+  <aside class="ds-painel-lateral" id="mdl-painel" aria-hidden="true" aria-label="Detalhes do item">
+    <div class="ds-tabs-painel">
+      <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="ds-painel-lateral__corpo" id="mdl-painel-corpo"></div>
+  </aside>
+  <!-- [/bloco] -->
+
   <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar e ele some. A árvore pagina pelos itens de nível 0 (os filhos vão junto do pai). -->
   <div id="mdl-paginador"></div>
 </div>
@@ -16315,6 +16355,7 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
     // [bloco:acoes-linha]
     var acoes = acoesLinhaHTML('mdl-' + i.id, [
       { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')", principal: true },
+      { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "mdlDetalhes('" + i.id + "')", principal: true },   // [bloco:painel-item]
       { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdlGaveta('" + i.id + "')", oculto: !(mdlCadeia && comSubtabela && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta ou por toque direto)
       { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')", principal: true },
       { icone: 'content_copy', rotulo: 'Duplicar', onclick: "showMessage('info', 'Modelo', 'Duplicar')" },
@@ -16357,12 +16398,14 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
     var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
     if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="pages_modelo.27" data-aclick0="' + escapeHtml(i.alerta.acao) + '" data-title="' + escapeHtml(i.alerta.texto) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('mdl-' + i.id, [
         { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
+        { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "mdlDetalhes('" + i.id + "')" },   // [bloco:painel-item]
         { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
         { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
       ], { maxDireto: 0 }) + '</div>'
       + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('mdl-m-' + i.id, [
         { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "showMessage('info', 'Modelo', 'Ação necessária: " + i.alerta.acao.replace(/'/g, '') + "')", principal: true },
         { icone: 'open_in_new', rotulo: 'Abrir', onclick: "showMessage('info', 'Modelo', 'Abrir')" },
+        { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "mdlDetalhes('" + i.id + "')" },   // [bloco:painel-item]
         { icone: 'table_chart', rotulo: 'Ver metas e resultados', onclick: "mdlGaveta('" + i.id + "')", oculto: !(mdlCadeia && comSubtabela && window.innerWidth <= 768) },   // [bloco:demo]   (cadeia no celular: a subtabela abre na gaveta ou por toque direto)
         { icone: 'edit', rotulo: 'Editar', onclick: "showMessage('info', 'Modelo', 'Editar')" },
         { icone: 'delete', rotulo: 'Excluir', onclick: "showMessage('info', 'Modelo', 'Excluir')", perigo: true }
@@ -16641,6 +16684,35 @@ function mdlLimparFiltros() {
   e.tipo = e.status = '';   // [bloco:filtros]
   e.decisao = '';   // [bloco:revisao]
   _mdlVoltarAoInicio(); mdlRender();
+}
+// [/bloco]
+
+// [bloco:painel-item]
+// ---- Painel lateral de detalhes do item (.ds-painel-lateral): no computador, à direita; no celular, ocupa a tela inteira (nunca a gaveta).
+// Na tela real os dados chegam por uma rota de detalhes do item, ao abrir (a lista não carrega o que só o painel mostra); aqui saem do próprio exemplo.
+var mdlPainelId = null;
+function mdlDetalhes(id) {
+  var i = estadoModelo.itens.filter(function(x) { return String(x.id) === String(id); })[0];
+  if (!i) return;
+  mdlPainelId = String(id);
+  document.getElementById('mdl-painel-corpo').innerHTML = _mdlDetalhesHTML(i);
+  var p = document.getElementById('mdl-painel');
+  p.classList.add('is-aberto');
+  p.setAttribute('aria-hidden', 'false');
+}
+function mdlDetalhesFechar() {
+  mdlPainelId = null;
+  var p = document.getElementById('mdl-painel');
+  p.classList.remove('is-aberto');
+  p.setAttribute('aria-hidden', 'true');
+}
+// seções do painel: rótulo/valor em linhas; texto longo em subseção; linha sem valor não aparece
+function _mdlDetalhesHTML(i) {
+  var linha = function(rotulo, valor) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + escapeHtml(String(valor)) + '</span></div>' : ''; };
+  var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
+  return secao('Sobre o item', linha('Nome', i.nome) + linha('Tipo', i.tipo) + linha('Situação', i.status) + linha('Responsável', i.resp) + linha('Prazo', i.prazo))
+    + secao('Descrição', '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">Como se mede</div><p class="ds-painel-lateral__texto">Texto longo do item, que não cabe numa linha da lista: aparece inteiro aqui.</p></div>')
+    + secao('Registro', linha('Criado por', 'Ana Beatriz Costa') + linha('Atualizado em', '03/12/2026'));
 }
 // [/bloco]
 
@@ -17026,6 +17098,7 @@ uiRegistrarAcoes('pages_modelo', {
   '31': function () { mdlReorgSair(true); },   // [bloco:reorganizar]
   '32': function () { mdlReorgRestaurar(); },   // [bloco:reorganizar]
   '33': function () { mdlExpandirTodos(); },   // [bloco:expandir-tudo]
+  '34': function () { mdlDetalhesFechar(); },   // [bloco:painel-item]
   '26': function () { var id = this.dataset.aclick0; mdlAbertos[id] = !mdlAbertos[id]; mdlAplicarExpansao(); },   // [bloco:expansao-area|expansao-arvore]
   '27': function () { showMessage('info', 'Modelo', 'Ação necessária: ' + this.dataset.aclick0); },   // [bloco:alerta-linha]
   '24': function () { showMessage('info', 'Modelo', 'Abriria o painel lateral de detalhes'); },   // [bloco:botao-detalhes]
@@ -18666,7 +18739,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
 </script>
 <!-- SCRATCH temporário -->
        <!-- ARQUIVO: pages_catalogo_indicadores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,exercicio,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,codigo-item,coluna-extra,exercicio,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,painel-item,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-catalogo-indicadores" class="js-pagina ds-pagina hidden">
@@ -18796,6 +18869,15 @@ uiRegistrarAcoes('pages_modelo_scratch', {
       <tbody id="cat-tbody"></tbody>
     </table>
   </div>
+
+  <!-- PAINEL LATERAL DE DETALHES DO INDICADOR (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
+  <aside class="ds-painel-lateral" id="cat-painel" aria-hidden="true" aria-label="Detalhes do indicador">
+    <div class="ds-tabs-painel">
+      <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_catalogo_indicadores.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="ds-painel-lateral__corpo" id="cat-painel-corpo"></div>
+  </aside>
 
   <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar e ele some. A árvore pagina pelos itens de nível 0 (os filhos vão junto do pai). -->
   <div id="cat-paginador"></div>
@@ -19040,6 +19122,7 @@ function catCarregar() {
   var colunas = document.querySelectorAll('#cat-tabela thead th').length;
   catGrades = {};
   catUsos = {};
+  catDetalhesDados = {};
   catAbrindoTudo = false;
   document.getElementById('cat-tbody').innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '">' + esqueletoListaHTML('Carregando indicadores…') + '</td></tr>';
   google.script.run
@@ -19254,6 +19337,7 @@ function _catAnexarLinhas(tbody, pag, inicio) {
     var itensAcoes = i.doPai ? [
       { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlano + "')", principal: true }
     ] : [
+      { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "catDetalhes('" + i.id + "')", principal: true },
       { icone: 'edit', rotulo: 'Editar no plano', onclick: "catAbrirPlano('" + i.idPlanoEdicao + "')", principal: true, oculto: !i.idPlanoEdicao || i.lixeira },
       { icone: i.compartilhado ? 'public_off' : 'share', rotulo: i.compartilhado ? 'Parar de compartilhar' : 'Compartilhar', onclick: "catCompartilhar('" + i.id + "', " + !i.compartilhado + ")", oculto: !i.podeGerir || i.descontinuada || i.lixeira || (!i.cons && !i.idUsoDono) },
       { icone: i.descontinuada ? 'play_circle' : 'block', rotulo: i.descontinuada ? 'Reativar' : 'Descontinuar', onclick: "catDescontinuar('" + i.id + "', " + !i.descontinuada + ")", oculto: !i.podeGerir || i.lixeira || (!i.cons && !i.idUsoDono) },
@@ -19488,6 +19572,55 @@ function catLimparFiltros() {
   _catVoltarAoInicio(); catRender();
 }
 
+// ---- Painel lateral de detalhes do indicador (.ds-painel-lateral): no computador, à direita; no celular, ocupa a tela inteira (nunca a gaveta).
+// A lista não carrega a medida: os detalhes chegam ao abrir, por apiGetDetalhesIndicador (guardados até a próxima carga da lista).
+var catPainelId = null;
+var catDetalhesDados = {};   // por definição: { carregando } | { dados } | { erro }
+var CAT_REGRA_ROTULO = { ULTIMO: 'Último valor do período', SOMA: 'Soma do período', MEDIA: 'Média do período' };
+function catDetalhes(id) {
+  catPainelId = String(id);
+  var p = document.getElementById('cat-painel');
+  p.classList.add('is-aberto');
+  p.setAttribute('aria-hidden', 'false');
+  _catDetalhesDesenhar();
+  if (catDetalhesDados[catPainelId] && !catDetalhesDados[catPainelId].erro) return;
+  var idPedido = catPainelId;
+  catDetalhesDados[idPedido] = { carregando: true };
+  _catDetalhesDesenhar();
+  google.script.run
+    .withSuccessHandler(function(r) { catDetalhesDados[idPedido] = { dados: r }; if (catPainelId === idPedido) _catDetalhesDesenhar(); })
+    .withFailureHandler(function(err) { catDetalhesDados[idPedido] = { erro: (err && err.message) || String(err) }; if (catPainelId === idPedido) _catDetalhesDesenhar(); })
+    .apiGetDetalhesIndicador(idPedido);
+}
+function catDetalhesFechar() {
+  catPainelId = null;
+  var p = document.getElementById('cat-painel');
+  p.classList.remove('is-aberto');
+  p.setAttribute('aria-hidden', 'true');
+}
+function _catDetalhesDesenhar() {
+  var d = catDetalhesDados[catPainelId], corpo = document.getElementById('cat-painel-corpo');
+  if (!d || d.carregando) { corpo.innerHTML = esqueletoListaHTML('', 4); return; }
+  if (d.erro) { corpo.innerHTML = '<div class="ds-vazio ds-vazio--compacto"><p class="ds-vazio__texto">' + escapeHtml(d.erro) + '</p></div>'; return; }
+  corpo.innerHTML = _catDetalhesHTML(d.dados);
+}
+function _catDataBR(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''; }
+// seções do painel: rótulo/valor em linhas; texto longo (fórmula, fonte) em subseção; linha sem valor não aparece
+function _catDetalhesHTML(d) {
+  var linha = function(rotulo, valor) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + escapeHtml(String(valor)) + '</span></div>' : ''; };
+  var texto = function(rotulo, valor) { return valor ? '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + rotulo + '</div><p class="ds-painel-lateral__texto">' + escapeHtml(valor) + '</p></div>' : ''; };
+  var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
+  var v = d.versao || {}, dono = d.dono ? (d.tipoDono === 'USER' ? nomeRespExibicao(d.dono.nome, 'USER') : (d.dono.sigla || d.dono.nome)) : '';
+  var freq = v.frequencia === 'Contínuo' && v.intervaloQtd ? 'Contínuo, a cada ' + v.intervaloQtd + ' ' + String(v.intervaloUnidade || '').toLowerCase() : v.frequencia;
+  return secao('Sobre o indicador', linha('Nome', d.nome) + linha('Tipo', d.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum') + linha('Dono', dono) + linha('Versão vigente', v.numero ? 'v' + v.numero : '')
+      + linha('Compartilhado', d.compartilhado ? 'Sim' : 'Não') + linha('Situação', d.descontinuada ? 'Descontinuado' : ''))
+    + secao('Medida', texto('Fórmula', v.formula) + linha('Unidade', v.unidade) + linha('Interpretação', v.interpretacao) + linha('Frequência', freq)
+      + linha('Agregação', CAT_REGRA_ROTULO[v.regraAgregacao] || v.regraAgregacao) + texto('Fonte dos dados', v.fonteDados))
+    + secao('Variáveis', (v.variaveis || []).map(function(x) { return linha(x.nome, x.rotulo || x.nome); }).join(''))
+    + secao('Versões', (d.versoes || []).map(function(x) { return linha('v' + x.numero, (x.descontinuada ? 'Descontinuada · ' : '') + 'criada em ' + _catDataBR(x.criadaEm)); }).join(''))
+    + secao('Registro', linha('Criado por', d.criadoPor) + linha('Criado em', _catDataBR(d.criadoEm)) + linha('Atualizado em', _catDataBR(d.atualizadoEm)));
+}
+
 // ---- Ordenação (menu suspenso único do sistema: abrirMenuSelecao) ----
 var CAT_ROTULOS = {
   nome: 'Nome',
@@ -19574,6 +19707,7 @@ function catDescontinuar(id, valor) {
 uiRegistrarAcoes('pages_catalogo_indicadores', {
   '28': function () { uiFerramentasAlternar(this); },
   '33': function () { catExpandirTodos(); },
+  '34': function () { catDetalhesFechar(); },
   '26': function () { var id = this.dataset.aclick0; catAlternar(id, !catAbertos[id]); },
   '27': function () { catAcaoAlerta(this.closest('tr').dataset.id); },
   '40': function () { catMenuFiltro(this, 'frequencia', CAT_FREQUENCIAS, 'Frequência'); },
@@ -19681,35 +19815,35 @@ uiRegistrarAcoes('pages_catalogo_indicadores', {
        Detalhes (metadados: tipo, vigência, responsáveis, visibilidade…) e Atividade
        (histórico de alterações — substitui a antiga aba Auditoria). Aberto pelo ícone
        "Detalhes do plano" ao lado do botão dividido do cabeçalho. -->
-  <aside class="detp-panel" id="detp-panel" aria-hidden="true">
+  <aside class="ds-painel-lateral" id="detp-panel" aria-hidden="true">
     <div class="ds-tabs-painel" id="detp-abas">
       <button type="button" class="ds-tabs-painel__item active" id="detp-tab-detalhes" data-on-click="plano.10">Detalhes</button>
       <button type="button" class="ds-tabs-painel__item" id="detp-tab-atividade" data-on-click="plano.11">Atividade</button>
       <button type="button" class="ds-tabs-painel__item" id="detp-tab-lixeira" data-on-click="plano.12">Lixeira</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="plano.13"
-              data-title="Configurações do plano" aria-label="Configurações do plano" style="margin-left:auto">
+              data-title="Configurações do plano" aria-label="Configurações do plano">
         <span class="material-symbols-outlined">settings</span>
       </button>
-      <button type="button" class="ds-icon-action ds-icon-action--sm detp-fechar" data-on-click="plano.14"
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="plano.14"
               data-title="Fechar" aria-label="Fechar painel de detalhes">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
-    <div class="detp-body">
-      <div id="detp-view-detalhes" class="detp-view"><!-- injetado via JS (_detpRenderDetalhes) --></div>
-      <div id="detp-view-atividade" class="detp-view hidden"><!-- injetado via JS (_detpRenderAtividade) --></div>
-      <div id="detp-view-lixeira" class="detp-view hidden"><!-- injetado via JS (lxpRender, components_lixeira_plano.html) --></div>
+    <div class="ds-painel-lateral__corpo">
+      <div id="detp-view-detalhes" class="ds-painel-lateral__vista"><!-- injetado via JS (_detpRenderDetalhes) --></div>
+      <div id="detp-view-atividade" class="ds-painel-lateral__vista hidden"><!-- injetado via JS (_detpRenderAtividade) --></div>
+      <div id="detp-view-lixeira" class="ds-painel-lateral__vista hidden"><!-- injetado via JS (lxpRender, components_lixeira_plano.html) --></div>
     </div>
     <!-- Corpo de app instalável (ver docs/arquitetura_apps_modulares.md, SDK
          abrirPainel/fecharPainel): quando um app assume o painel, ele é dono de
          100% da marcação aqui dentro — inclusive de tabs/cabeçalho/botão de
          fechar próprios, se quiser (a casca só garante a moldura do drawer e o
-         Esc como fallback de fechamento). As abas (#detp-abas) e o .detp-body do plano ficam
+         Esc como fallback de fechamento). As abas (#detp-abas) e o .ds-painel-lateral__corpo do plano ficam
          escondidos enquanto isso; abrirPainelApp/fecharPainelDetalhes alternam
          entre os dois modos. -->
-    <div id="detp-app-corpo" class="detp-body hidden"></div>
+    <div id="detp-app-corpo" class="ds-painel-lateral__corpo hidden"></div>
     <!-- Modo Configurações do plano (ocupa o painel inteiro): components_config_plano.html -->
-    <div id="detp-cfg-corpo" class="detp-body hidden"></div>
+    <div id="detp-cfg-corpo" class="ds-painel-lateral__corpo hidden"></div>
   </aside>
 
 </div>
@@ -21223,50 +21357,12 @@ body.high-contrast .log-icon { background: #000; border: 1px solid #fff; color: 
    2 abas (Detalhes/Atividade). Fonte: Claude Design (plano-detalhe-v2.html), com a
    adição das abas (proposta original tinha um único painel sem abas).
    ============================================================================ */
-.detp-panel {
-  position: fixed; top: var(--ds-header-height); right: 0; bottom: 0; width: 380px; max-width: 92vw;
-  background: var(--ds-color-surface); border-left: 1px solid var(--ds-color-border);
-  box-shadow: var(--ds-shadow-3); z-index: var(--ds-z-drawer, 500);
-  display: flex; flex-direction: column;
-  transform: translateX(100%); transition: transform var(--ds-duration-base) var(--ds-ease-standard);
-}
-.detp-panel.aberto { transform: translateX(0); }
-.detp-fechar { margin-left: auto; }
-.detp-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
-.detp-view.hidden { display: none; }
-/* Separador é entre SEÇÕES (Sobre o plano / Responsáveis / Registro), não entre cada
-   linha de informação — pedido explícito do usuário, igual ao modelo do Claude Design. */
-.detp-secao { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--ds-color-border); }
-.detp-secao:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
-.detp-secao-titulo {
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-  color: var(--ds-color-text-muted); margin-bottom: 8px;
-}
-.detp-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: var(--ds-text-sm); }
-.detp-linha-label { color: var(--ds-color-text-muted); flex-shrink: 0; }
-.detp-linha-valor { color: var(--ds-color-text); font-weight: var(--ds-weight-medium); text-align: right; overflow-wrap: anywhere; }
 .detp-vinc-item { line-height: 1.35; }
 .detp-vinc-item + .detp-vinc-item { margin-top: 4px; }
 .detp-vinc-plano { color: var(--ds-color-text-muted); }
 .detp-resp-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: var(--ds-text-sm); }
 .detp-resp-item .material-symbols-outlined { color: var(--ds-color-text-muted); font-size: 18px; }
 .detp-resp-papel { margin-left: auto; color: var(--ds-color-text-muted); font-size: var(--ds-text-xs); flex-shrink: 0; }
-.detp-texto-bloco {
-  font-size: var(--ds-text-sm);
-  color: var(--ds-color-text);
-  line-height: 1.5;
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.detp-subsecao { margin-top: 12px; }
-.detp-subsecao:first-child { margin-top: 0; }
-.detp-subsecao-label {
-  font-size: var(--ds-text-xs);
-  font-weight: 600;
-  color: var(--ds-color-text-muted);
-  margin-bottom: 2px;
-}
 .detp-ind-item {
   display: flex;
   align-items: center;
@@ -21286,7 +21382,6 @@ body.high-contrast .log-icon { background: #000; border: 1px solid #fff; color: 
   white-space: nowrap;
   flex: 1 1 auto;
 }
-@media (max-width: 768px) { .detp-panel { width: 100vw; max-width: 100vw; top: 0; } }
 
 /* Conteúdo diretamente no main-content (sem pasta) */
 #page-plano-detalhe .detalhe-content-area {
@@ -21502,7 +21597,7 @@ document.addEventListener('keydown', function(evt) {
     // Se estiver aberta em qualquer aba da página de detalhes, o 1º Esc recolhe a barra
     // e mantém a seleção de itens de listas 100% intacta.
     var painelLateral = document.getElementById('detp-panel');
-    if (painelLateral && painelLateral.classList.contains('aberto')) {
+    if (painelLateral && painelLateral.classList.contains('is-aberto')) {
       fecharPainelDetalhes();
       evt.preventDefault();
       evt.stopPropagation();
@@ -22289,7 +22384,7 @@ function _painelSairDoModoApp() {
   const corpo = document.getElementById('detp-app-corpo');
   if (corpo) { corpo.classList.add('hidden'); corpo.innerHTML = ''; }
   const tabs = document.getElementById('detp-abas');
-  const body = panel.querySelector('.detp-body:not(#detp-app-corpo)');
+  const body = panel.querySelector('.ds-painel-lateral__corpo:not(#detp-app-corpo)');
   if (tabs) tabs.classList.remove('hidden');
   if (body) body.classList.remove('hidden');
 }
@@ -22298,14 +22393,14 @@ function abrirPainelDetalhes(aba) {
   const panel = document.getElementById('detp-panel');
   if (!panel) return;
   _painelSairDoModoApp();
-  panel.classList.add('aberto');
+  panel.classList.add('is-aberto');
   panel.setAttribute('aria-hidden', 'false');
   _detpMudarAba(aba || _detpAbaAtiva);
 }
 function fecharPainelDetalhes() {
   const panel = document.getElementById('detp-panel');
   if (!panel) return;
-  panel.classList.remove('aberto');
+  panel.classList.remove('is-aberto');
   panel.setAttribute('aria-hidden', 'true');
   _painelSairDoModoApp();
   if (typeof window._appNotificarPainelFechado === 'function') {
@@ -22330,13 +22425,13 @@ function abrirPainelApp(html) {
   const corpo = document.getElementById('detp-app-corpo');
   if (!panel || !corpo) return;
   const tabs = document.getElementById('detp-abas');
-  const body = panel.querySelector('.detp-body:not(#detp-app-corpo)');
+  const body = panel.querySelector('.ds-painel-lateral__corpo:not(#detp-app-corpo)');
   if (tabs) tabs.classList.add('hidden');
   if (body) body.classList.add('hidden');
   corpo.innerHTML = html || '';
   corpo.classList.remove('hidden');
   panel.dataset.modoApp = '1';
-  panel.classList.add('aberto');
+  panel.classList.add('is-aberto');
   panel.setAttribute('aria-hidden', 'false');
 }
 function formatarCustoElemento(custo) {
@@ -23069,7 +23164,7 @@ function _detpRenderDetalhes() {
   ];
   container.innerHTML = secoes
     .filter(function(s) { return s.html; })
-    .map(function(s) { return '<div class="detp-secao"><div class="detp-secao-titulo">' + s.titulo + '</div>' + s.html + '</div>'; })
+    .map(function(s) { return '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + s.titulo + '</div>' + s.html + '</div>'; })
     .join('');
 }
 function _atualizarBarraPaginacao(prefix, estado, total, start) {
@@ -24494,18 +24589,18 @@ uiRegistrarAcoes('pages_execucao_planos', {
   </div>
 
   <!-- PAINEL LATERAL DE DETALHES (#extp-panel) -->
-  <aside class="detp-panel" id="extp-panel" aria-hidden="true">
+  <aside class="ds-painel-lateral" id="extp-panel" aria-hidden="true">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active" id="extp-tab-detalhes" data-on-click="pages_execucao_tarefas.25">Detalhes</button>
       <button type="button" class="ds-tabs-painel__item" id="extp-tab-atividade" data-on-click="pages_execucao_tarefas.26">Atividade</button>
-      <button type="button" class="ds-icon-action ds-icon-action--sm detp-fechar" data-on-click="pages_execucao_tarefas.27"
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_execucao_tarefas.27"
               data-title="Fechar" aria-label="Fechar painel de detalhes">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
-    <div class="detp-body">
-      <div id="extp-view-detalhes" class="detp-view"><!-- Injetado via JS --></div>
-      <div id="extp-view-atividade" class="detp-view hidden"><!-- Injetado via JS --></div>
+    <div class="ds-painel-lateral__corpo">
+      <div id="extp-view-detalhes" class="ds-painel-lateral__vista"><!-- Injetado via JS --></div>
+      <div id="extp-view-atividade" class="ds-painel-lateral__vista hidden"><!-- Injetado via JS --></div>
     </div>
   </aside>
 
@@ -24665,7 +24760,7 @@ function _extpElementoHTML(n, e) {
 function extAbrirPainelDetalhes(semRenderizar) {
   var p = document.getElementById('extp-panel');
   if (!p) return;
-  p.classList.add('aberto');
+  p.classList.add('is-aberto');
   p.setAttribute('aria-hidden', 'false');
   var btn = document.getElementById('ext-btn-detalhes');
   if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -24674,7 +24769,7 @@ function extAbrirPainelDetalhes(semRenderizar) {
 function extFecharPainelDetalhes() {
   var p = document.getElementById('extp-panel');
   if (!p) return;
-  p.classList.remove('aberto');
+  p.classList.remove('is-aberto');
   p.setAttribute('aria-hidden', 'true');
   var btn = document.getElementById('ext-btn-detalhes');
   if (btn) btn.setAttribute('aria-expanded', 'false');
@@ -24682,7 +24777,7 @@ function extFecharPainelDetalhes() {
 function extAlternarPainelDetalhes() {
   var p = document.getElementById('extp-panel');
   if (!p) return;
-  if (p.classList.contains('aberto')) extFecharPainelDetalhes();
+  if (p.classList.contains('is-aberto')) extFecharPainelDetalhes();
   else extAbrirPainelDetalhes();
 }
 function _extpMudarAba(aba, manterConteudo) {
@@ -24734,7 +24829,7 @@ function _extpRenderDetalhes() {
   ];
   container.innerHTML = secoes
     .filter(function(s) { return s.html; })
-    .map(function(s) { return '<div class="detp-secao"><div class="detp-secao-titulo">' + s.titulo + '</div>' + s.html + '</div>'; })
+    .map(function(s) { return '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + s.titulo + '</div>' + s.html + '</div>'; })
     .join('');
 }
 
@@ -24773,7 +24868,7 @@ function _extpRenderAtividade() {
 document.addEventListener('keydown', function(e) {
   if (e.key !== 'Escape') return;
   var panel = document.getElementById('extp-panel');
-  if (panel && panel.classList.contains('aberto')) {
+  if (panel && panel.classList.contains('is-aberto')) {
     extFecharPainelDetalhes();
     e.preventDefault();
   }
@@ -26593,18 +26688,18 @@ uiRegistrarAcoes('pages_avaliacao_planos', {
 
   <!-- Painel lateral "Detalhes do plano" — mesmas classes/estrutura de #detp-panel
        (pages_plano_detalhe.html), id próprio para não colidir. -->
-  <aside class="detp-panel" id="axp-panel" aria-hidden="true" aria-label="Detalhes do plano">
+  <aside class="ds-painel-lateral" id="axp-panel" aria-hidden="true" aria-label="Detalhes do plano">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active" id="axp-tab-detalhes" data-on-click="pages_avaliacao_executar.7">Detalhes</button>
       <button type="button" class="ds-tabs-painel__item" id="axp-tab-atividade" data-on-click="pages_avaliacao_executar.8">Atividade</button>
-      <button type="button" class="ds-icon-action ds-icon-action--sm detp-fechar" data-on-click="pages_avaliacao_executar.9"
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_avaliacao_executar.9"
               data-title="Fechar" aria-label="Fechar painel de detalhes">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
-    <div class="detp-body">
-      <div id="axp-view-detalhes" class="detp-view"></div>
-      <div id="axp-view-atividade" class="detp-view hidden"></div>
+    <div class="ds-painel-lateral__corpo">
+      <div id="axp-view-detalhes" class="ds-painel-lateral__vista"></div>
+      <div id="axp-view-atividade" class="ds-painel-lateral__vista hidden"></div>
     </div>
   </aside>
 
@@ -27741,8 +27836,8 @@ var _axpAba = 'detalhes';
 function axAbrirPainelDetalhes() {
   const panel = document.getElementById('axp-panel');
   if (!panel) return;
-  const abrir = !panel.classList.contains('aberto');
-  panel.classList.toggle('aberto', abrir);
+  const abrir = !panel.classList.contains('is-aberto');
+  panel.classList.toggle('is-aberto', abrir);
   panel.setAttribute('aria-hidden', abrir ? 'false' : 'true');
   const btn = document.getElementById('ax-btn-detalhes');
   if (btn) btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
@@ -27750,7 +27845,7 @@ function axAbrirPainelDetalhes() {
 function axFecharPainelDetalhes() {
   const panel = document.getElementById('axp-panel');
   if (!panel) return;
-  panel.classList.remove('aberto');
+  panel.classList.remove('is-aberto');
   panel.setAttribute('aria-hidden', 'true');
   const btn = document.getElementById('ax-btn-detalhes');
   if (btn) btn.setAttribute('aria-expanded', 'false');
@@ -27768,7 +27863,7 @@ document.addEventListener('keydown', function(e) {
   if (main && main.inert) return;
   if (document.getElementById('acoes-menu-aberto')) return;
   const panel = document.getElementById('axp-panel');
-  if (panel && panel.classList.contains('aberto')) {
+  if (panel && panel.classList.contains('is-aberto')) {
     axFecharPainelDetalhes();
     e.preventDefault();
     e.stopPropagation();
@@ -27776,7 +27871,7 @@ document.addEventListener('keydown', function(e) {
 });
 
 function _axpLinha(label, valor) {
-  return valor ? '<div class="detp-linha"><span class="detp-linha-label">' + label + '</span><span class="detp-linha-valor">' + valor + '</span></div>' : '';
+  return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + label + '</span><span class="ds-painel-lateral__valor">' + valor + '</span></div>' : '';
 }
 function _axpRenderDetalhes() {
   const c = document.getElementById('axp-view-detalhes');
@@ -27810,7 +27905,7 @@ function _axpRenderDetalhes() {
 
   c.innerHTML = [{ t: 'Sobre o plano', h: htmlSobre }, { t: 'Responsáveis', h: htmlResp }, { t: 'Registro', h: htmlRegistro }]
     .filter(function(s) { return s.h; })
-    .map(function(s) { return '<div class="detp-secao"><div class="detp-secao-titulo">' + s.t + '</div>' + s.h + '</div>'; })
+    .map(function(s) { return '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + s.t + '</div>' + s.h + '</div>'; })
     .join('');
 }
 // Atividade da avaliação montada a partir dos próprios dados (sem chamada extra ao servidor).
