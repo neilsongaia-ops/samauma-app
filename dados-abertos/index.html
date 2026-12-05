@@ -686,6 +686,7 @@ body.high-contrast {
   .ds-tabela tbody tr.ds-linha--info > td { background: var(--ds-color-info-bg); }
   .ds-tabela tbody tr.ds-linha--success > td { background: var(--ds-color-success-bg); }
   .ds-tabela tbody tr.ds-linha--pending > td { background: color-mix(in srgb, var(--ds-color-pending) 18%, var(--ds-color-surface)); }
+  .ds-tabela tbody tr.ds-linha--risco-alto > td { background: var(--ds-risk-alto-bg); }
   /* Foco por teclado (uiAtalhosLista): contorno na linha inteira */
   .ds-tabela tbody tr.ds-linha-clicavel:focus-visible { outline: 2px solid var(--ds-color-action); outline-offset: -2px; }
   .ds-tabela tbody tr.ds-linha--warning.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-warning-bg) 80%, var(--ds-color-warning)); }
@@ -693,6 +694,7 @@ body.high-contrast {
   .ds-tabela tbody tr.ds-linha--success.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-success-bg) 80%, var(--ds-color-success)); }
   .ds-tabela tbody tr.ds-linha--pending.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-pending) 26%, var(--ds-color-surface)); }
   .ds-tabela tbody tr.ds-linha--info.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-info-bg) 80%, var(--ds-color-info)); }
+  .ds-tabela tbody tr.ds-linha--risco-alto.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-risk-alto-bg) 80%, var(--ds-risk-alto-fg)); }
 }
 /* Linha de detalhe (item expansível): tr logo abaixo do item com um td colspan; fundo suave, sem hover. Abre e fecha pela seta .ds-item-seta do item. */
 .ds-tabela tbody tr.ds-linha-detalhe > td { background: var(--ds-color-surface-2); padding: var(--ds-space-4) var(--ds-space-5); }
@@ -1019,6 +1021,21 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-painel-lateral__subsecao { margin-top: 12px; }
 .ds-painel-lateral__subsecao:first-child { margin-top: 0; }
 .ds-painel-lateral__subsecao-rotulo { font-size: var(--ds-text-xs); font-weight: 600; color: var(--ds-color-text-muted); margin-bottom: 2px; }
+/* Cartão do painel: um grupo (ex.: a causa do risco) com a sua lista de itens e ações (ex.: as ações de tratamento da causa).
+   .ds-painel-lateral__cartao > __item (o próprio grupo: textos + ⋮) + __cartao-itens > __item (ícone + __item-corpo > __item-titulo + __item-meta, + ⋮ acoesLinhaHTML).
+   O ⋮ do item aparece no hover (sempre à vista no toque); grupo sem itens: __item--vazio (aviso âmbar com ícone). */
+.ds-painel-lateral__cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ds-color-border); border-radius: var(--ds-r-xl); margin-top: 10px; }
+.ds-painel-lateral__cartao-itens { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--ds-glass-border); }
+.ds-painel-lateral__item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.ds-painel-lateral__item > .material-symbols-outlined { font-size: 18px; color: var(--ds-color-success-fg); margin-top: 1px; }
+.ds-painel-lateral__item-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ds-painel-lateral__item-titulo { font-size: var(--ds-text-base); line-height: 1.4; color: var(--ds-color-text); overflow-wrap: anywhere; }
+.ds-painel-lateral__item-meta { font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
+.ds-painel-lateral__item .acoes-linha { opacity: 0; transition: opacity var(--ds-duration-fast) var(--ds-ease-standard); }
+.ds-painel-lateral__item:hover .acoes-linha, .ds-painel-lateral__item .acoes-linha:focus-within { opacity: 1; }
+@media (hover: none) { .ds-painel-lateral__item .acoes-linha { opacity: 1; } }
+.ds-painel-lateral__item--vazio { align-items: center; font-size: var(--ds-text-sm); color: var(--ds-color-warning-fg); }
+.ds-painel-lateral__item--vazio > .material-symbols-outlined { color: var(--ds-color-warning-fg); margin-top: 0; }
 @media (max-width: 768px) { .ds-painel-lateral { width: 100vw; max-width: 100vw; top: 0; } }
 
 /* Bottom sheet (painel que sobe da base da tela, no mobile): .ds-sheet(.is-aberto) > .ds-sheet__fundo + .ds-sheet__painel > .ds-sheet__alca + .ds-sheet__cab (__titulo + ação opcional, ex. "Limpar" + fechar à direita) + .ds-sheet__corpo + .ds-sheet__rodape (opcional).
@@ -1132,6 +1149,7 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-badge--danger  { background: var(--ds-color-danger-bg);  color: var(--ds-color-danger-fg); }
 .ds-badge--info    { background: var(--ds-color-info-bg);    color: var(--ds-color-info-fg); }
 .ds-badge--pending { background: color-mix(in srgb, var(--ds-color-pending) 18%, var(--ds-color-surface)); color: var(--ds-color-pending); }   /* aguardando OUTRA pessoa */
+.ds-badge--risco-alto { background: var(--ds-risk-alto-bg); color: var(--ds-risk-alto-fg); }   /* nível de risco Alto (laranja), entre o warning (Médio) e o danger (Extremo) */
 
 .ds-chip {
   display: inline-flex; align-items: center; gap: var(--ds-space-1);
@@ -1581,9 +1599,13 @@ body .form-control:focus { border-color: var(--ds-color-action); box-shadow: var
 .ds-tone-info { background: var(--ds-color-info-bg); color: var(--ds-color-info-fg); }
 .ds-tone-success { background: var(--ds-color-success-bg); color: var(--ds-color-success-fg); }
 .ds-tone-danger { background: var(--ds-color-danger-bg); color: var(--ds-color-danger-fg); }
+.ds-tone-warning { background: var(--ds-color-warning-bg); color: var(--ds-color-warning-fg); }
+.ds-tone-risco-alto { background: var(--ds-risk-alto-bg); color: var(--ds-risk-alto-fg); }
 .ds-kpi-fill.ds-tone-info { background: var(--ds-color-action); }
 .ds-kpi-fill.ds-tone-success { background: var(--ds-color-success-fg); }
 .ds-kpi-fill.ds-tone-danger { background: var(--ds-color-danger-fg); }
+.ds-kpi-fill.ds-tone-warning { background: var(--ds-color-warning-fg); }
+.ds-kpi-fill.ds-tone-risco-alto { background: var(--ds-risk-alto-fg); }
 @media (max-width: 1024px) { .ds-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .ds-kpis { grid-template-columns: 1fr; } .ds-kpi { padding: 16px; } }
 /* ---- Área de resumo (gráficos, números, matriz) acima da lista de uma página ou aba (2026-12-05) ----
