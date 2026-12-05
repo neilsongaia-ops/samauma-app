@@ -1172,6 +1172,9 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   outline: none; border-color: var(--ds-color-action); box-shadow: var(--ds-shadow-focus);
 }
 .ds-input--error, .ds-textarea--error, .ds-select--error { border-color: var(--ds-color-danger); }
+/* Só leitura (atributo readonly): o valor vem de outro lugar (datas do elemento com filhos, item existente em uso); fundo suave, texto secundário, sem anel de foco */
+.ds-input[readonly], .ds-textarea[readonly] { background: var(--ds-color-surface-2); color: var(--ds-color-text-muted); cursor: default; }
+.ds-input[readonly]:focus, .ds-textarea[readonly]:focus { border-color: var(--ds-color-border); box-shadow: none; }
 /* Ação dentro do campo: .ds-campo-acao > input.ds-input + button.ds-btn.ds-btn--ghost.ds-btn--sm (à direita, dentro do campo). Ex.: "Usar existente" no nome do indicador. */
 .ds-campo-acao { position: relative; }
 .ds-campo-acao > .ds-input { padding-right: 150px; }
@@ -6809,6 +6812,8 @@ function telMontar(hostId, idElemento, aoMudar) {
     .apiGetTarefasElemento(I.idElemento);
 }
 function telErro(I, msg) { var e = _telQ(I, '.tel-erro'); if (e) e.textContent = msg || ''; }
+// data prevista dentro da vigência do plano (o servidor devolve os limites e confere de novo ao gravar)
+function _telLimitesData(I) { var v = (I.dados && I.dados.vigencia) || {}; return (v.inicio ? ' min="' + escapeHtml(v.inicio) + '"' : '') + (v.fim ? ' max="' + escapeHtml(v.fim) + '"' : ''); }
 function _telTarefas(I) { return ((I.dados && I.dados.tarefas) || []).slice().sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); }
 function _telAvisar(I) {
   var t = _telTarefas(I), d = I.dados || {};
@@ -6832,7 +6837,7 @@ function telRender(I) {
       + (edita ? '<span class="material-symbols-outlined tel-alca" aria-hidden="true">drag_indicator</span>' : '')
       + '<input type="checkbox"' + (x.concluida ? ' checked' : '') + (conclui && !trava ? '' : ' disabled') + (trava ? '' : motivoChk) + ' data-on-change="components_tarefas_elemento.1" data-id="' + escapeHtml(x.id) + '" aria-label="Concluir item">'
       + '<input type="text" class="tel-titulo" value="' + escapeHtml(x.titulo) + '" maxlength="300"' + (edita && !trava ? '' : ' readonly') + ' data-on-keydown="components_tarefas_elemento.2" data-on-blur="components_tarefas_elemento.3" data-id="' + escapeHtml(x.id) + '" aria-label="Título do item">'
-      + '<input type="date" class="tel-data" value="' + escapeHtml(x.dataPrevista || '') + '"' + (edita ? '' : ' disabled') + ' data-on-change="components_tarefas_elemento.4" data-id="' + escapeHtml(x.id) + '" aria-label="Data prevista">'
+      + '<input type="date" class="tel-data" value="' + escapeHtml(x.dataPrevista || '') + '"' + _telLimitesData(I) + (edita ? '' : ' disabled') + ' data-on-change="components_tarefas_elemento.4" data-id="' + escapeHtml(x.id) + '" aria-label="Data prevista">'
       + acoes + '</div>';
   }).join('') + '</div>';
   if (edita) h += '<label class="tel-novo"><span class="material-symbols-outlined" aria-hidden="true">add</span><input type="text" data-tel-novo maxlength="300" placeholder="Adicionar item" data-on-keydown="components_tarefas_elemento.5" aria-label="Adicionar item"></label>';
@@ -6867,6 +6872,12 @@ function telRenomear(I, el) {
 }
 function telMudarData(I, el) {
   var x = _telAchar(I, el.dataset.id); if (!x) return;
+  var v = (I.dados && I.dados.vigencia) || {};
+  if (el.value && ((v.inicio && el.value < v.inicio) || (v.fim && el.value > v.fim))) {   // digitada pelo teclado, a data escapa do min/max do campo
+    el.value = x.dataPrevista || '';
+    telErro(I, 'A data prevista precisa estar dentro da vigência do plano (' + _isoParaBR(v.inicio) + ' a ' + _isoParaBR(v.fim) + ').');
+    return;
+  }
   _telOtimista(I, function () { x.dataPrevista = el.value; }, 'apiSalvarTarefaElemento', [{ id: x.id, idElemento: I.idElemento, titulo: x.titulo, nota: x.nota, dataPrevista: el.value }]);
 }
 function telCriar(I, el) {

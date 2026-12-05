@@ -901,7 +901,7 @@ body.high-contrast .gantt-row.selecionada {
             <!-- 2 PRAZO E ESFORÇO -->
             <section class="wizard-step ds-wizard__grade hidden" id="elm-etapa-2">
               <div class="ds-field">
-                <label class="ds-label" for="elm-data">Início</label>
+                <label class="ds-label" for="elm-data">Início <span class="material-symbols-outlined ds-info hidden" tabindex="0" id="elm-datas-info" data-title="As datas de um elemento com filhos vêm dos filhos: o menor início e o maior fim dos elementos abaixo dele. Para mudá-las, ajuste os filhos.">info</span></label>
                 <div class="ds-campo-acao" data-acao-campo-data>
                 <input type="date" id="elm-data" class="ds-input">
                   <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" id="elm-usar-vigencia" aria-label="Usar a vigência do plano no início e no fim" data-on-click="ui.chamar" data-chamada-click="elmUsarInicioPlano()"><span class="material-symbols-outlined">sync</span><span id="elm-usar-vigencia-rotulo">Vigência do plano</span></button>
@@ -1007,6 +1007,7 @@ var elmRecusa = null;   // a recusa do item em correção: { quem, em, motivo, c
 var elmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 // estado do modal aberto: edição (id, carimbo, elemento lido), pai fixo (novo filho), organizador, cor escolhida à mão, previsão possível
 var elmEd = null, elmUltimaAlteracao = 0, elmIdPai = '', elmOrg = false, elmCorManual = false, elmPrevPossivel = false, elmSalvando = false;
+var elmDatasDoPai = false;   // o elemento em edição tem filhos: as datas vêm deles (só leitura, não vão ao servidor)
 var elmSusp = null;
 var elmSugDispensada = false, elmSuspAuto = false;
 
@@ -1141,8 +1142,9 @@ function elmMontar(el, idPai, recusa) {
   elmSel.resp.setLista(el ? (el.responsaveis || []) : []);
   elmSel.indicar.limpar();
   // previsão de progresso: só em folha executável fora da lista de verificação, na janela estrutural
-  var temFilhos = !!(el && (_elElementos || []).some(function(e) { return String(e.idPai) === String(el.id); }));
+  var temFilhos = !!(el && (_elElementos || []).some(function(e) { return String(e.idPai) === String(el.id) && e.status !== 'Cancelado'; }));   // a mesma conta do servidor (filhos que contam)
   elmPrevPossivel = ELM_JANELA_ESTRUTURAL.indexOf(pl.status) > -1 && !temFilhos && !(el && el.progressoPorTarefas);
+  elmDatasAplicar(temFilhos);
   var marcos = (el && el.marcos) || [];
   elmEl('elm-prev').checked = marcos.length > 0;
   elmSel.linhas.setLinhas(marcos.map(function(m) { return { data: String(m.data || '').slice(0, 10), percentual: String(m.percentual) }; }));
@@ -1281,6 +1283,26 @@ function elmOrgAlternar(ligado) {
   if (elmPassos().indexOf(elmEtapa) < 0) elmEtapa = ELM_ETAPA_IDENT;
   elmRender(0);
 }
+// datas: só dentro da vigência do plano (o servidor confere de novo); no elemento com filhos, só leitura, com o (i) dizendo de onde vêm
+function elmVigencia() { var pl = elmPlano() || {}; return { inicio: pl.dataInicio || '', fim: pl.vigenciaEfetivaISO || pl.dataFim || '' }; }
+function elmDatasAplicar(doPai) {
+  var v = elmVigencia();
+  elmDatasDoPai = !!doPai;
+  ['elm-data', 'elm-fim'].forEach(function(id) { var c = elmEl(id); c.min = v.inicio; c.max = v.fim; c.readOnly = elmDatasDoPai; });
+  elmEl('elm-usar-vigencia').classList.toggle('hidden', elmDatasDoPai);
+  elmEl('elm-datas-info').classList.toggle('hidden', !elmDatasDoPai);
+}
+// o que conferir nas datas antes de avançar: o fim não antes do início e as duas dentro da vigência (digitada pelo teclado, a data escapa do min/max)
+function elmDatasErros() {
+  if (elmDatasDoPai) return [];
+  var v = elmVigencia(), ini = elmEl('elm-data'), fim = elmEl('elm-fim'), saida = [];
+  var fora = function(x) { return x && ((v.inicio && x < v.inicio) || (v.fim && x > v.fim)); };
+  var texto = 'Use uma data dentro da vigência do plano (' + _isoParaBR(v.inicio) + ' a ' + _isoParaBR(v.fim) + ').';
+  if (fora(ini.value)) saida.push({ el: ini, ok: false, msg: texto });
+  if (fora(fim.value)) saida.push({ el: fim, ok: false, msg: texto });
+  else if (ini.value && fim.value && fim.value < ini.value) saida.push({ el: fim, ok: false, msg: 'O fim não pode ser antes do início.' });
+  return saida;
+}
 // previsão: o interruptor só existe onde a previsão vale; ligado, os marcos são obrigatórios
 function elmPrevAplicar() {
   elmEl('elm-prev-linha').classList.toggle('hidden', !elmPrevPossivel);
@@ -1308,6 +1330,7 @@ function elmObrigatorios(k) {
   var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
   etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) { if (!oculto(c)) lista.push({ el: c, ok: String(c.value || '').trim() !== '' }); });
   etapa.querySelectorAll('[minlength]').forEach(function(c) { var v = String(c.value || '').trim(); if (v && v.length < c.minLength) lista.push({ el: c, ok: false, msg: 'Use pelo menos ' + c.minLength + ' caracteres.' }); });
+  if (etapa.contains(elmEl('elm-data'))) lista = lista.concat(elmDatasErros());
   if (etapa.contains(elmEl('elm-cor')) && elmCorEmConflito()) lista.push({ el: elmEl('elm-cor'), ok: false, msg: 'Esta cor já é usada pelo tipo "' + elmCorEmConflito() + '".' });
   if (etapa.contains(elmEl('elm-linhas-campo')) && !elmEl('elm-linhas-campo').classList.contains('hidden')) lista.push({ el: elmEl('elm-linhas-campo'), sel: true, linhas: true, ok: elmSel.linhas.completa() });
   return lista;
@@ -1507,6 +1530,7 @@ function elmDados() {
     organizador: elmOrg
   };
   // previsão: só onde vale; desligada = sem marcos (na edição, apaga os que havia); fora dela o campo não vai (o servidor não mexe)
+  if (elmDatasDoPai) { delete d.inicio; delete d.fim; }   // as datas do pai vêm dos filhos: o servidor recusa as enviadas
   if (elmPrevPossivel && !elmOrg) d.marcos = elmEl('elm-prev').checked ? elmSel.linhas.getLinhas().map(function(m) { return { data: m.data, percentual: Number(m.percentual) }; }) : [];
   // organizador: as etapas escondidas não vão; o servidor mantém o que já existia
   if (elmOrg) { delete d.inicio; delete d.fim; delete d.custo; delete d.peso; delete d.responsaveis; delete d.abertoColaboracao; }
@@ -5254,7 +5278,9 @@ function elRevCampoRotulo(k) { return (EL_REV_CAMPOS.filter(function(c) { return
 function elRevCamposHTML(id) {
   var e = _elRevElemento(id); if (!e) return '';
   var cheios = [], vazios = [];
-  EL_REV_CAMPOS.forEach(function(c) { var v = elRevCampoValor(e, c.k); (v ? cheios : vazios).push('<label class="ds-cluster"><input type="checkbox" class="js-el-rev-campo" value="' + c.k + '"><span>' + c.r + '</span>' + (v ? '<span class="ds-help">' + escapeHtml(v) + '</span>' : '') + '</label>'); });
+  // a vigência de um elemento com filhos vem deles: recusa-se nos filhos (o servidor também recusa)
+  var temFilhos = (_elElementos || []).some(function(f) { return String(f.idPai) === String(id) && f.status !== 'Cancelado'; });
+  EL_REV_CAMPOS.filter(function(c) { return !(temFilhos && c.k === 'Prazo'); }).forEach(function(c) { var v = elRevCampoValor(e, c.k); (v ? cheios : vazios).push('<label class="ds-cluster"><input type="checkbox" class="js-el-rev-campo" value="' + c.k + '"><span>' + c.r + '</span>' + (v ? '<span class="ds-help">' + escapeHtml(v) + '</span>' : '') + '</label>'); });
   return '<div class="ds-stack ds-stack--2"><div class="ds-label">O que recusar</div>' + cheios.join('')
     + (vazios.length ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevAlternarVazios()">Em branco (' + vazios.length + ')</button></div><div class="ds-stack ds-stack--2 hidden" id="el-rev-vazios">' + vazios.join('') + '</div>' : '') + '</div>';
 }
