@@ -18975,6 +18975,8 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
        dentro do campo (.ds-campo-acao): "Usar existente" no nome abre a lista suspensa com pílulas no computador e a tela cheia no celular.
        O elemento do plano é o próprio seletor, já preenchido.
      - Teclado: Enter avança (fora de área de texto, botão e seletor), Esc fecha, foco no 1º campo de cada etapa.
+     - Etapa "Recusas" (2026-12-04): ao corrigir um item recusado na análise, a edição começa por ela (quem recusou, o motivo e cada campo
+       com o valor recusado); sem recusa ela não aparece. As etapas à vista vêm de mmdPassos(); a seção de cada etapa, da ordem (mmdSecao).
      MODAL NOVO OU MIGRADO NUNCA SE COPIA À MÃO: a IA segue a skill samauma-nova-tela, pergunta ao dono quais componentes manter (mapa em
      docs/template_modelo/mapa_componentes.json) e gera o modal com `node scripts/nova_tela.mjs modal …`, que recorta os blocos e troca o prefixo "mmd".
      Depois a IA só distribui os campos que ficaram pelas etapas da tela (MMD_ETAPAS e as <section> .wizard-step) e troca os textos e os dados.
@@ -18991,6 +18993,7 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
 
   <div class="ds-pagina__acoes">
     <button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="mmdAbrir()"><span class="material-symbols-outlined">add</span>Abrir o modal</button>
+    <button type="button" class="ds-btn ds-btn--secondary" data-on-click="ui.chamar" data-chamada-click="mmdDemoCorrecao()"><span class="material-symbols-outlined">edit</span>Corrigir uma recusa</button>
   </div>
 <!-- [/bloco] -->
 
@@ -19020,6 +19023,17 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
           </div>
           <div class="wizard-steps-viewport" id="mmd-rolagem">
           <form id="mmd-form" novalidate>
+
+            <!-- 0 RECUSAS: primeira etapa só ao corrigir um item recusado na análise (mmdAbrirCorrecao): quem recusou, o motivo e cada campo recusado numa caixa de destaque (nome e valor) -->
+            <!-- [bloco:etapa-recusas] -->
+            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-recusas">
+              <div class="ds-stack ds-stack--2 ds-wizard__largo">
+                <span class="ds-texto-leve" id="mmd-recusa-quem"></span>
+                <p id="mmd-recusa-motivo"></p>
+              </div>
+              <div class="ds-wizard__largo" id="mmd-recusa-campos"></div>
+            </section>
+            <!-- [/bloco] -->
 
             <!-- 1 IDENTIFICAÇÃO -->
             <section class="wizard-step ds-wizard__grade" id="mmd-etapa-1">
@@ -19208,7 +19222,8 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
 </div> <!-- [bloco:demo] -->
 
 <script>
-var MMD_ETAPAS = ['Identificação', 'Medição', 'Responsáveis', 'Execução', 'Referência'];
+var MMD_ETAPAS = ['Identificação', 'Medição', 'Responsáveis', 'Execução', 'Referência'];   // [bloco:!etapa-recusas]
+var MMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Responsáveis', 'Execução', 'Referência'];   // [bloco:etapa-recusas]
 
 // Dados de exemplo dos seletores (nenhuma chamada ao servidor): troque pelos dados da tela.
 var MMD_ELEMENTOS = [   // [bloco:seletor-unico|seletor-multiplo]
@@ -19246,13 +19261,31 @@ var MMD_CARTOES = [
 // [/bloco]
 var mmdEtapa = 0, mmdSaiu = {}, mmdSel = null, mmdTimer = null;
 var mmdCartao = -1;   // [bloco:cartoes]
+var mmdRecusa = null;   // [bloco:etapa-recusas]   (a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] })
 var mmdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 var MMD_INICIO_PLANO = '2026-01-01';   // [bloco:acao-data]
 var mmdExistente = null, mmdSusp = null, mmdSuspFiltro = '';   // [bloco:campo-acao]
 var mmdSugDispensada = false, mmdSuspAuto = false;   // [bloco:sugestao-parecidos]
 
-function initModeloModal() { /* página estática: nada a carregar */ }   // [bloco:demo]
+// [bloco:demo]
+function initModeloModal() { /* página estática: nada a carregar */ }
+// corrigir um item recusado (exemplo): abre pela etapa Recusas
+function mmdDemoCorrecao() {
+  mmdAbrirCorrecao({ quem: 'Maria Souza', em: '03/12/2026', motivo: 'A frequência não acompanha o calendário de coleta da pró-reitoria e falta a fonte dos dados.', campos: [
+    { rotulo: 'Frequência de aferição', valor: 'Mensal' }, { rotulo: 'Regra de agregação', valor: 'Soma dos lançamentos' },
+    { rotulo: 'Fórmula de cálculo', valor: '(Processos tramitados em meio eletrônico / Total de processos abertos no período) × 100, apurada por unidade' },
+    { rotulo: 'Fonte de dados', valor: '' }] });
+}
+// [/bloco]
 function mmdEl(id) { return document.getElementById(id); }
+// a seção da etapa k (índice de MMD_ETAPAS) vem da ordem no formulário
+function mmdSecao(k) { return mmdEl('mmd-form').querySelectorAll(':scope > .wizard-step')[k]; }
+// etapas à vista, em ordem (índices de MMD_ETAPAS); a tela pode esconder etapas que não valem para o item
+function mmdPassos() {
+  var passos = MMD_ETAPAS.map(function(n, k) { return k; });
+  if (!mmdRecusa) passos.shift();   // [bloco:etapa-recusas]   (a etapa Recusas só existe ao corrigir um item recusado)
+  return passos;
+}
 
 // Seletores reais (os mesmos do modal de indicadores), com dados de exemplo. Montados uma vez por modal desenhado.
 function mmdIniciarSeletores() {
@@ -19306,8 +19339,13 @@ function mmdIniciarSeletores() {
   mmdEl('mmd-nome').addEventListener('input', mmdNomeDigitado);   // [bloco:sugestao-parecidos]
 }
 
+// [bloco:etapa-recusas]
+// corrigir um item recusado na análise: a edição começa pela etapa Recusas (recusa = { quem, em, motivo, campos: [{ rotulo, valor }] })
+function mmdAbrirCorrecao(recusa) { mmdAbrir(); mmdRecusa = recusa; mmdRecusaMostrar(); mmdEtapa = mmdPassos()[0]; mmdRender(0); }
+// [/bloco]
 function mmdAbrir() {
-  mmdEtapa = 0; mmdSaiu = {};
+  mmdSaiu = {};
+  mmdRecusa = null;   // [bloco:etapa-recusas]   (só mmdAbrirCorrecao abre com a recusa)
   mmdCartao = -1;   // [bloco:cartoes]
   mmdEl('mmd-form').reset();
   var modal = mmdEl('mmd-modal');
@@ -19323,6 +19361,7 @@ function mmdAbrir() {
   bloquearFundo();
   mmdContinuo();   // [bloco:campos-condicionais]
   mmdAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
+  mmdEtapa = mmdPassos()[0];
   mmdRender(0);
   SeletorOpcao.sincronizar(modal);   // [bloco:select-rico|campo-numero-unidade]
   uiContadoresAtualizar(modal);   // [bloco:contador]
@@ -19338,7 +19377,7 @@ function mmdCancelar() {
 // ---------- etapas ----------
 // obrigatórios da etapa k: campos [required] e [data-obrig-cond] à vista, mais os seletores e os cartões que estiverem NELA (a posição vem do HTML, não do número da etapa)
 function mmdObrigatorios(k) {
-  var etapa = mmdEl('mmd-etapa-' + (k + 1)), lista = [];
+  var etapa = mmdSecao(k), lista = [];
   // a etapa fora da tela também fica hidden: só conta como oculto o campo escondido DENTRO dela (ex.: intervalo do Contínuo)
   var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
   etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) { if (!oculto(c)) lista.push({ el: c, ok: String(c.value || '').trim() !== '' }); });
@@ -19353,46 +19392,50 @@ function mmdConcluida(k) { return !!mmdSaiu[k] && mmdCompleta(k); }
 
 function mmdTrilha() {
   if (!mmdSel) return;
-  mmdEl('mmd-etapas').innerHTML = MMD_ETAPAS.map(function(nome, k) {
+  mmdEl('mmd-etapas').innerHTML = mmdPassos().map(function(k, i) {
     var ativa = k === mmdEtapa, ok = !ativa && mmdConcluida(k);
     return '<button type="button" class="ds-wizard__etapa' + (ativa ? ' is-ativa' : ok ? ' is-concluida' : '') + '"' + (ativa ? ' aria-current="step"' : '') + ' data-on-click="ui.chamar" data-chamada-click="mmdIrPara(' + k + ')">'
-      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined">check</span>' : String(k + 1)) + '</span>'
-      + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(nome) + '</span></span></button>';
+      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined">check</span>' : String(i + 1)) + '</span>'
+      + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(MMD_ETAPAS[k]) + '</span></span></button>';
   }).join('');
 }
 
 function mmdRender(sentido) {
+  var passos = mmdPassos(), pos = passos.indexOf(mmdEtapa);
   MMD_ETAPAS.forEach(function(n, k) {
-    var p = mmdEl('mmd-etapa-' + (k + 1));
+    var p = mmdSecao(k);
     p.classList.toggle('hidden', k !== mmdEtapa);
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === mmdEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
   });
-  var ultima = mmdEtapa === MMD_ETAPAS.length - 1;
+  var ultima = pos === passos.length - 1;
   mmdEl('mmd-etapa-titulo').textContent = MMD_ETAPAS[mmdEtapa];
-  mmdEl('mmd-passo').textContent = (mmdEtapa + 1) + ' de ' + MMD_ETAPAS.length;
-  mmdEl('mmd-voltar').classList.toggle('hidden', mmdEtapa === 0);
+  mmdEl('mmd-passo').textContent = (pos + 1) + ' de ' + passos.length;
+  mmdEl('mmd-voltar').classList.toggle('hidden', pos === 0);
   mmdEl('mmd-continuar').classList.toggle('hidden', ultima);
   mmdEl('mmd-salvar').classList.toggle('hidden', !ultima);
-  mmdEl('mmd-barra').style.width = ((mmdEtapa + 1) / MMD_ETAPAS.length * 100) + '%';
+  mmdEl('mmd-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
   mmdEl('mmd-rolagem').scrollTop = 0;
   mmdCartoesRender();   // [bloco:cartoes]
   mmdTrilha();
   setTimeout(mmdFocarPrimeiro, 60);
 }
 function mmdFocarPrimeiro() {
-  var etapa = mmdEl('mmd-etapa-' + (mmdEtapa + 1));
+  var etapa = mmdSecao(mmdEtapa);
   var alvo = etapa.querySelector('.ds-opcao-cartao.is-selecionada') || Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), textarea, select, .ds-opcao-cartao, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
   if (alvo) alvo.focus({ preventScroll: true });
 }
 function mmdIrPara(k) {
-  if (k === mmdEtapa || k < 0 || k >= MMD_ETAPAS.length) return;
+  if (k === mmdEtapa || mmdPassos().indexOf(k) < 0) return;
   clearTimeout(mmdTimer);
   mmdSaiu[mmdEtapa] = true;
   var sentido = k > mmdEtapa ? 1 : -1;
   mmdEtapa = k; mmdRender(sentido);
 }
-function mmdIr(delta) { mmdIrPara(mmdEtapa + delta); }
+function mmdIr(delta) {
+  var passos = mmdPassos(), i = passos.indexOf(mmdEtapa) + delta;
+  if (i >= 0 && i < passos.length) mmdIrPara(passos[i]);
+}
 function mmdAvancar() { if (mmdValidar()) mmdIr(1); }
 
 // ---------- validação: só ao tentar avançar ----------
@@ -19536,6 +19579,23 @@ function mmdSugerir() {
 function mmdUsarInicioPlano() { var d = mmdEl('mmd-data'); d.value = MMD_INICIO_PLANO; mmdLimparErro(d); mmdMudou(); }
 // [/bloco]
 
+// [bloco:etapa-recusas]
+// ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
+// Sem campos, o item inteiro foi recusado. O valor vem da tela: enquanto o item está recusado, os campos recusados não mudaram.
+function mmdRecusaMostrar() {
+  if (!mmdRecusa) return;
+  var r = mmdRecusa, campos = r.campos || [];
+  mmdEl('mmd-recusa-quem').textContent = (campos.length ? 'Recusado' : 'O item inteiro foi recusado') + (r.quem ? ' por ' + r.quem : '') + (r.em ? ' em ' + r.em : '');
+  var motivo = mmdEl('mmd-recusa-motivo');
+  motivo.textContent = r.motivo || ''; motivo.classList.toggle('hidden', !r.motivo);
+  mmdEl('mmd-recusa-campos').innerHTML = campos.length ? mmdRecusaListaHtml(campos) : '';
+}
+function mmdRecusaValorHtml(v) { return v ? escapeHtml(v) : '<span class="ds-texto-leve">Em branco</span>'; }
+function mmdRecusaListaHtml(campos) {
+  return '<div class="ds-stack ds-stack--2">' + campos.map(function(c) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(c.rotulo) + '</span><span class="ds-destaque__texto">' + mmdRecusaValorHtml(c.valor) + '</span></div>'; }).join('') + '</div>';
+}
+// [/bloco]
+
 // [bloco:acordeao]
 // ---------- grupo recolhido: o cabeçalho abre e fecha ----------
 function mmdAcordeao(cab) { var item = cab.closest('.ds-acordeao__item'), aberto = item.classList.toggle('is-aberto'); cab.setAttribute('aria-expanded', String(aberto)); }
@@ -19562,8 +19622,9 @@ function mmdEscolher(k) {
 
 // ---------- salvar: leva à 1ª etapa incompleta; se tudo certo, sucesso na casca e fecha ----------
 function mmdSalvar() {
-  for (var k = 0; k < MMD_ETAPAS.length; k++) {
-    if (!mmdCompleta(k)) { if (k !== mmdEtapa) mmdIrPara(k); setTimeout(mmdValidar, 120); return; }
+  var passos = mmdPassos();
+  for (var i = 0; i < passos.length; i++) {
+    if (!mmdCompleta(passos[i])) { if (passos[i] !== mmdEtapa) mmdIrPara(passos[i]); setTimeout(mmdValidar, 120); return; }
   }
   mmdFechar();   // [bloco:!sucesso]
   // [bloco:sucesso]
@@ -19584,7 +19645,8 @@ function mmdTeclado(e) {
     var t = e.target;
     if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-mmd-seletor')) return;
     e.preventDefault();
-    if (mmdEtapa === MMD_ETAPAS.length - 1) mmdSalvar(); else mmdAvancar();
+    var passos = mmdPassos();
+    if (mmdEtapa === passos[passos.length - 1]) mmdSalvar(); else mmdAvancar();
   }
   // [bloco:cartoes]
   if (/^Arrow/.test(e.key) && e.target.closest('#mmd-cartoes')) {

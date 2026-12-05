@@ -816,11 +816,12 @@ body.high-contrast .gantt-row.selecionada {
 
 <!-- MODAL: novo / editar elemento — gerado do modelo do modal (app_elementos_modal.html; entrada elmAbrir) -->
 <!-- ARQUIVO: app_elementos_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:acao-data,acordeao,area-texto,aviso,campo-acao,campo-cor,campo-data,campo-texto,contador,contexto,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:acao-data,acordeao,area-texto,aviso,campo-acao,campo-cor,campo-data,campo-texto,contador,contexto,destaque,etapa-recusas,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela.
      Modal "Novo elemento" / "Editar elemento" (migrado do antigo #modal-novo-elemento em 2026-12-04; checklist aprovado pelo dono).
-     Entrada: elmAbrir({}) novo · elmAbrir({ idPai }) novo filho · elmAbrir({ id }) edição; nas ações por data-chamada-click, elmAbrirNovo() / elmAbrirFilho(id) / elmAbrirEdicao(id). -->
+     Entrada: elmAbrir({}) novo · elmAbrir({ idPai }) novo filho · elmAbrir({ id }) edição · elmAbrirCorrecao(id, recusa) corrigir um recusado na análise
+     (começa pela etapa Recusas); nas ações por data-chamada-click, elmAbrirNovo() / elmAbrirFilho(id) / elmAbrirEdicao(id). -->
 
   <div id="elm-modal" class="modal-overlay hidden" data-app-portal="1" data-fechar="elmCancelar">
     <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="elm-titulo">
@@ -848,6 +849,15 @@ body.high-contrast .gantt-row.selecionada {
           </div>
           <div class="wizard-steps-viewport" id="elm-rolagem">
           <form id="elm-form" novalidate>
+
+            <!-- 0 RECUSAS: primeira etapa só ao corrigir um item recusado na análise (elmAbrirCorrecao): quem recusou, o motivo e cada campo recusado numa caixa de destaque (nome e valor) -->
+            <section class="wizard-step ds-wizard__grade hidden" id="elm-etapa-recusas">
+              <div class="ds-stack ds-stack--2 ds-wizard__largo">
+                <span class="ds-texto-leve" id="elm-recusa-quem"></span>
+                <p id="elm-recusa-motivo"></p>
+              </div>
+              <div class="ds-wizard__largo" id="elm-recusa-campos"></div>
+            </section>
 
             <!-- 1 IDENTIFICAÇÃO -->
             <section class="wizard-step ds-wizard__grade" id="elm-etapa-1">
@@ -989,10 +999,11 @@ body.high-contrast .gantt-row.selecionada {
   </div>
 
 <script>
-var ELM_ETAPAS = ['Identificação', 'Prazo e esforço', 'Responsáveis', 'Detalhes'];
-var ELM_ETAPA_PRAZO = 1, ELM_ETAPA_RESP = 2;
+var ELM_ETAPAS = ['Recusas', 'Identificação', 'Prazo e esforço', 'Responsáveis', 'Detalhes'];
+var ELM_ETAPA_IDENT = 1, ELM_ETAPA_PRAZO = 2, ELM_ETAPA_RESP = 3;
 var ELM_JANELA_ESTRUTURAL = ['Em Elaboração', 'Em Análise', 'Em Revisão'];   // mesma janela do servidor (_avaliarJanelaConfig): marcos e colaboração externa
 var elmEtapa = 0, elmSaiu = {}, elmSel = null, elmTimer = null;
+var elmRecusa = null;   // a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] }
 var elmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 // estado do modal aberto: edição (id, carimbo, elemento lido), pai fixo (novo filho), organizador, cor escolhida à mão, previsão possível
 var elmEd = null, elmUltimaAlteracao = 0, elmIdPai = '', elmOrg = false, elmCorManual = false, elmPrevPossivel = false, elmSalvando = false;
@@ -1000,6 +1011,8 @@ var elmSusp = null;
 var elmSugDispensada = false, elmSuspAuto = false;
 
 function elmEl(id) { return document.getElementById(id); }
+// a seção da etapa k (índice de ELM_ETAPAS) vem da ordem no formulário
+function elmSecao(k) { return elmEl('elm-form').querySelectorAll(':scope > .wizard-step')[k]; }
 function elmElemento(id) { return (_elElementos || []).filter(function(e) { return String(e.id) === String(id); })[0] || null; }
 function elmPlano() { return (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.plano) || null; }
 function elmCores() { return (typeof dadosDetalhados !== 'undefined' && dadosDetalhados && dadosDetalhados.coresTipo) || {}; }
@@ -1075,7 +1088,9 @@ function elmIniciarSeletores() {
 function elmAbrirNovo() { elmAbrir({}); }
 function elmAbrirFilho(idPai) { elmAbrir({ idPai: idPai }); }
 function elmAbrirEdicao(id) { elmAbrir({ id: id }); }
-// op: {} novo · { idPai } novo filho (pai fixo) · { id } edição (lê o elemento do servidor)
+// corrigir um item recusado na análise: a edição começa pela etapa Recusas (recusa = { quem, em, motivo, campos: [{ rotulo, valor }] })
+function elmAbrirCorrecao(id, recusa) { elmAbrir({ id: id, recusa: recusa }); }
+// op: {} novo · { idPai } novo filho (pai fixo) · { id } edição (lê o elemento do servidor) · { id, recusa } correção
 function elmAbrir(op) {
   op = op || {};
   var pl = elmPlano();
@@ -1083,12 +1098,13 @@ function elmAbrir(op) {
   if (!_elCarregado) { showMessage('info', 'Carregando elementos', 'Aguarde um instante: os elementos deste plano ainda estão sendo carregados.'); return; }
   if (!op.id) { elmMontar(null, op.idPai ? String(op.idPai) : ''); return; }
   mostrarLoader();
-  _elementosSDK.chamar('apiGetElemento', op.id).then(function(el) { esconderLoader(); elmMontar(el, ''); },
+  _elementosSDK.chamar('apiGetElemento', op.id).then(function(el) { esconderLoader(); elmMontar(el, '', op.recusa); },
     function(err) { esconderLoader(); showMessage('error', 'Erro ao carregar elemento', escapeHtml(err.message)); });
 }
-function elmMontar(el, idPai) {
+function elmMontar(el, idPai, recusa) {
   var pl = elmPlano();
-  elmEtapa = 0; elmSaiu = {}; elmSalvando = false;
+  elmSaiu = {}; elmSalvando = false;
+  elmRecusa = recusa || null;
   elmEd = el; elmUltimaAlteracao = el ? el.ultimaAlteracao : 0; elmIdPai = idPai; elmCorManual = !!el;
   elmEl('elm-form').reset();
   var modal = elmEl('elm-modal');
@@ -1114,7 +1130,7 @@ function elmMontar(el, idPai) {
   if (!el) elmCorPeloTipo();
   elmEl('elm-data').value = el ? el.inicio || '' : '';
   elmEl('elm-fim').value = el ? el.fim || '' : '';
-  elmEl('elm-custo').value = el ? el.custo || '' : '';
+  elmEl('elm-custo').value = el ? elmMoedaTexto(el.custo) : '';
   elmEl('elm-peso').value = String((el && el.peso) || 1);
   elmEl('elm-localizacao').value = el ? el.localizacao || '' : '';
   elmEl('elm-justificativa').value = el ? el.justificativa || '' : '';
@@ -1143,8 +1159,10 @@ function elmMontar(el, idPai) {
   elmOrg = !!(el && el.organizador);
   elmEl('elm-org').checked = elmOrg;
   elmPrevAplicar();
+  elmRecusaMostrar();
   bloquearFundo();
   elmAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
+  elmEtapa = elmPassos()[0];
   elmRender(0);
   SeletorOpcao.sincronizar(modal);
   uiContadoresAtualizar(modal);
@@ -1233,11 +1251,13 @@ function elmCorLivre() {
   for (var k = 1; k < 72; k++) { var hex = elmHslHex((k * 47) % 360, 65, 45); if (usadas.indexOf(hex) < 0) return hex; }
   return COR_TIPO_PADRAO;
 }
-function elmMascaraMoeda(input) {
-  var v = input.value.replace(/\D/g, '');
-  if (!v) { input.value = ''; return; }
-  input.value = 'R$ ' + (Number(v) / 100).toFixed(2).replace('.', ',').replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
+// custo: o campo mostra "R$ 1.234,56"; o servidor recebe e devolve só o número (centavos com ponto)
+function elmMoedaTexto(n) {
+  if (n === '' || n === null || n === undefined || !Number.isFinite(Number(n))) return '';
+  return 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1.');
 }
+function elmMascaraMoeda(input) { var v = input.value.replace(/\D/g, ''); input.value = v ? elmMoedaTexto(Number(v) / 100) : ''; }
+function elmMoedaNumero(texto) { var v = String(texto || '').replace(/\D/g, ''); return v ? Number(v) / 100 : ''; }
 // datas herdadas: o ancestral mais próximo com início e fim; sem ele, a vigência do plano
 function elmDatasHerdadas(idPai) {
   var a = idPai, p = 0;
@@ -1250,11 +1270,15 @@ function elmDatasHerdadas(idPai) {
   var pl = elmPlano() || {};
   return { inicio: pl.dataInicio || '', fim: pl.dataFim || '' };
 }
-// organizador: o formulário fica só com Identificação e Detalhes
-function elmPassos() { return ELM_ETAPAS.map(function(n, k) { return k; }).filter(function(k) { return !elmOrg || (k !== ELM_ETAPA_PRAZO && k !== ELM_ETAPA_RESP); }); }
+// etapas à vista, em ordem (índices de ELM_ETAPAS): a etapa Recusas só existe ao corrigir um item recusado; o organizador fica só com Identificação e Detalhes
+function elmPassos() {
+  var passos = ELM_ETAPAS.map(function(n, k) { return k; });
+  if (!elmRecusa) passos.shift();
+  return passos.filter(function(k) { return !elmOrg || (k !== ELM_ETAPA_PRAZO && k !== ELM_ETAPA_RESP); });
+}
 function elmOrgAlternar(ligado) {
   elmOrg = !!ligado;
-  if (elmPassos().indexOf(elmEtapa) < 0) elmEtapa = 0;
+  if (elmPassos().indexOf(elmEtapa) < 0) elmEtapa = ELM_ETAPA_IDENT;
   elmRender(0);
 }
 // previsão: o interruptor só existe onde a previsão vale; ligado, os marcos são obrigatórios
@@ -1279,7 +1303,7 @@ function elmAtualizarColaboracao() {
 // ---------- etapas ----------
 // obrigatórios da etapa k: campos [required] à vista, os marcos (com a previsão ligada) e o que a tela confere além do vazio (tamanho mínimo, cor repetida)
 function elmObrigatorios(k) {
-  var etapa = elmEl('elm-etapa-' + (k + 1)), lista = [];
+  var etapa = elmSecao(k), lista = [];
   // a etapa fora da tela também fica hidden: só conta como oculto o campo escondido DENTRO dela (ex.: marcos com a previsão desligada)
   var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
   etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) { if (!oculto(c)) lista.push({ el: c, ok: String(c.value || '').trim() !== '' }); });
@@ -1306,7 +1330,7 @@ function elmTrilha() {
 function elmRender(sentido) {
   var passos = elmPassos(), pos = passos.indexOf(elmEtapa);
   ELM_ETAPAS.forEach(function(n, k) {
-    var p = elmEl('elm-etapa-' + (k + 1));
+    var p = elmSecao(k);
     p.classList.toggle('hidden', k !== elmEtapa);
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === elmEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
@@ -1322,7 +1346,7 @@ function elmRender(sentido) {
   setTimeout(elmFocarPrimeiro, 60);
 }
 function elmFocarPrimeiro() {
-  var etapa = elmEl('elm-etapa-' + (elmEtapa + 1));
+  var etapa = elmSecao(elmEtapa);
   var alvo = Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not([type=color]), textarea, select, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
   if (alvo) alvo.focus({ preventScroll: true });
 }
@@ -1451,6 +1475,21 @@ function elmUsarInicioPlano() {
   elmLimparErro(elmEl('elm-data')); elmLimparErro(elmEl('elm-fim')); elmMudou();
 }
 
+// ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
+// Sem campos, o elemento inteiro foi recusado. O valor vem da aba: enquanto o item está recusado, os campos recusados não mudaram.
+function elmRecusaMostrar() {
+  if (!elmRecusa) return;
+  var r = elmRecusa, campos = r.campos || [];
+  elmEl('elm-recusa-quem').textContent = (campos.length ? 'Recusado' : 'O elemento inteiro foi recusado') + (r.quem ? ' por ' + r.quem : '') + (r.em ? ' em ' + r.em : '');
+  var motivo = elmEl('elm-recusa-motivo');
+  motivo.textContent = r.motivo || ''; motivo.classList.toggle('hidden', !r.motivo);
+  elmEl('elm-recusa-campos').innerHTML = campos.length ? elmRecusaListaHtml(campos) : '';
+}
+function elmRecusaValorHtml(v) { return v ? escapeHtml(v) : '<span class="ds-texto-leve">Em branco</span>'; }
+function elmRecusaListaHtml(campos) {
+  return '<div class="ds-stack ds-stack--2">' + campos.map(function(c) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(c.rotulo) + '</span><span class="ds-destaque__texto">' + elmRecusaValorHtml(c.valor) + '</span></div>'; }).join('') + '</div>';
+}
+
 // ---------- grupo recolhido: o cabeçalho abre e fecha ----------
 function elmAcordeao(cab) { var item = cab.closest('.ds-acordeao__item'), aberto = item.classList.toggle('is-aberto'); cab.setAttribute('aria-expanded', String(aberto)); }
 
@@ -1459,7 +1498,7 @@ function elmDados() {
   var d = {
     idPlano: (_elCtx && _elCtx.idPlano) || elmPlano().id,
     tipo: elmEl('elm-nome').value.trim(), titulo: elmEl('elm-titulo-el').value.trim(), cor: elmEl('elm-cor').value,
-    inicio: elmEl('elm-data').value, fim: elmEl('elm-fim').value, custo: elmEl('elm-custo').value, peso: elmEl('elm-peso').value,
+    inicio: elmEl('elm-data').value, fim: elmEl('elm-fim').value, custo: elmMoedaNumero(elmEl('elm-custo').value), peso: elmEl('elm-peso').value,
     responsaveis: elmSel.resp.getLista().map(function(r) { return { id: r.id, tipo: r.tipo }; }),
     localizacao: elmEl('elm-localizacao').value, justificativa: elmEl('elm-justificativa').value, comoFazer: elmEl('elm-comofazer').value, descricao: elmEl('elm-descricao').value,
     abertoColaboracao: elmEl('elm-colab').checked,
@@ -1518,7 +1557,7 @@ function elmErroContribuicao(err) {
   var doCampo = !!e.idElemento || /^Cada elemento pode ter no máximo|^A contribuição entre elementos|^O vínculo de elementos com planos superiores|^Um elemento não pode contribuir|é parte da mesma árvore|mesmo plano|plano superior vinculado|circular/.test(e.mensagem);
   if (!doCampo) return false;
   elmSel.sup.setErro(e.mensagem, e.idElemento);
-  if (elmEtapa !== 0) elmIrPara(0);
+  if (elmEtapa !== ELM_ETAPA_IDENT) elmIrPara(ELM_ETAPA_IDENT);
   return true;
 }
 
@@ -5251,8 +5290,12 @@ function elRevAtividade(id) {
   var cont = elRevJanela('Atividade · ' + elRevNomeItem(id), '', !_elMobile() ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo()">Fechar</button>' : '');
   if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum parecer para este item.</p>';
 }
-// Corrigir = editar o elemento; gravado, o servidor passa o item a "alterado"
-function elRevCorrigir(id) { elmAbrir({ id: id }); }
+// Corrigir = editar o elemento começando pela etapa Recusas; gravado, o servidor passa o item a "alterado".
+// O valor de cada campo é o atual: enquanto o item está recusado, os campos recusados não mudaram (mudar um deles o passa a "alterado").
+function elRevCorrigir(id) {
+  var p = elRevEstado(id).p || {}, e = _elRevElemento(id);
+  elmAbrirCorrecao(id, { quem: p.quem, em: p.q, motivo: p.motivo, campos: (p.campos || []).map(function(k) { return { rotulo: elRevCampoRotulo(k), valor: e ? elRevCampoValor(e, k) : '' }; }) });
+}
 function elRevPodeCorrigir(id) { return !!elRev && elRev.devolvida && planoPermiteEdicao() && elRevEstado(id).st === 'RECUSADO'; }
 // parecer do item: o aviso/badge "Aprovado"/"Recusado" abre o que o revisor escreveu; o ⋮ → Atividade segue sendo o histórico inteiro
 function elRevParecerAttr(id) { return ' role="button" tabindex="0" data-on-click="ui.chamar" data-chamada-click="elRevParecer(\'' + id + '\')"'; }
