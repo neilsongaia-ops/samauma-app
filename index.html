@@ -153,6 +153,8 @@ main { flex: 1; min-height: 0; padding: var(--ds-main-pad-y) var(--ds-main-pad-x
   /* busca e filtros grudam no alto da área rolável (padrão Gmail), logo abaixo da faixa de abas enquanto ela está à vista */
   .ds-pagina__filtros { top: var(--ds-pagina-topo); transition: top var(--ds-duration-base) var(--ds-ease-standard); }   /* o sticky conta da borda do padding da área rolável: compensa para colar no topo */
   .ds-pagina:has(.ds-pagina__faixa:not([data-recolhido])) .ds-pagina__filtros { top: calc(var(--ds-pagina-topo) + var(--ds-pagina-faixa-h)); }
+  /* a barra grudada já tem o respiro dela (padding): sem o espaço entre blocos da página abaixo, como na aba do plano (página e aba com o mesmo ritmo) */
+  .ds-pagina > .ds-pagina__filtros { margin-bottom: 0; }
   /* hero sem nada além do título (que no mobile mora na barra do topo) não ocupa espaço */
   .ds-pagina__hero:not(:has(> :not(.ds-pagina__titulo-linha):not(.hidden))) { display: none; }
   .ds-pagina__hero:not(:has(> :not(.ds-pagina__titulo-linha):not(.hidden))) ~ .ds-pagina__filtros, .ds-pagina__hero:not(:has(> :not(.ds-pagina__titulo-linha):not(.hidden))) ~ * .ds-pagina__filtros { margin-top: var(--ds-pagina-topo); }   /* hero vazio → a barra de filtros (irmã do hero ou dentro da área de conteúdo) cola no topo; :has() não pode ser aninhado em :has() (a regra inteira seria descartada) */
@@ -835,8 +837,9 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   .ds-tabela--selecionando thead th.ds-tabela__check { display: flex; align-items: center; gap: var(--ds-space-2); width: auto; padding: 2px 0; border: none; }
   .ds-tabela thead .ds-tabela__card { display: inline; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); text-transform: none; letter-spacing: normal; color: var(--ds-color-text); cursor: pointer; }
   .ds-tabela__ordenar-btn { display: inline-flex; align-items: center; gap: var(--ds-space-2); padding: 0; border: 0; background: none; cursor: pointer; font-family: var(--ds-font-sans); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); text-transform: none; letter-spacing: normal; color: var(--ds-color-text); }
-  .ds-tabela__ordenar-btn .material-symbols-outlined, .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ds-r-pill); background: var(--ds-color-surface-2); font-size: var(--ds-icon-md); }
-  .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action { border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* ícone num círculo cinza: ordenar e modos no cabeçalho da lista e a seta avulsa do resumo (com as pílulas à vista) */
+  .ds-tabela__ordenar-btn .material-symbols-outlined, .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action, .ds-pagina__filtros > .ds-resumo__seta { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ds-r-pill); background: var(--ds-color-surface-2); font-size: var(--ds-icon-md); }
+  .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action, .ds-pagina__filtros > .ds-resumo__seta { border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action .material-symbols-outlined { font-size: var(--ds-icon-md); }
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-exercicio { min-height: 0; height: 28px; padding: 0 4px 0 10px; gap: 0; border: 0; border-radius: var(--ds-r-pill); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }   /* exercício no celular: pílula da altura dos botões circulares, ano + seta discreta */
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-exercicio .material-symbols-outlined { font-size: var(--ds-icon-sm); }
@@ -1594,6 +1597,78 @@ body .form-control:focus { border-color: var(--ds-color-action); box-shadow: var
 .ds-kpi-fill.ds-tone-danger { background: var(--ds-color-danger-fg); }
 @media (max-width: 1024px) { .ds-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .ds-kpis { grid-template-columns: 1fr; } .ds-kpi { padding: 16px; } }
+/* ---- Área de resumo (gráficos, números, matriz) acima da lista de uma página ou aba (2026-12-05) ----
+   .ds-resumo > .ds-resumo__cartoes > .ds-resumo__cartao (+ --largo), logo antes da barra de filtros (.ds-pagina__filtros), irmã dela.
+   Dentro da barra de filtros da página (.ds-pagina__filtros), só para o celular: .ds-resumo__faixa (primeiro filho: <span>texto</span> + ícone expand_more)
+   e .ds-resumo__seta (último), os dois com aria-controls = id de .ds-resumo__cartoes e abrindo/fechando por uiResumoAlternar.
+   Web: sempre aberta, acima da barra; os cartões se arranjam sozinhos (o largo fica com o espaço que sobra) e empilham quando não cabem.
+   Celular: recolhida; a barra vira a linha do resumo: a faixa (texto e seta num elemento só) OU [pílulas dos filtros][seta num círculo], grudada no alto ao rolar, e os cartões
+   abrem abaixo dela. O desenho de dentro do cartão é da tela; o clique que filtra a lista usa o filtro da barra (aparece como pílula com ✕),
+   nunca um filtro escondido no gráfico.
+   Linha de distribuição clicável: .ds-resumo__linha (rótulo | barra .ds-kpi-track | número .ds-resumo__n); a escolhida leva .is-selecionada. */
+.ds-resumo { display: flex; flex-direction: column; gap: var(--ds-space-2); margin-bottom: var(--ds-space-4); }
+.ds-pagina__filtros > .ds-resumo__faixa, .ds-pagina__filtros > .ds-resumo__seta { display: none; }   /* só no celular (a seta é .ds-icon-action, que vem depois) */
+.ds-resumo__cartoes { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); }
+.ds-resumo__cartao { flex: 1 1 340px; min-width: 0; padding: var(--ds-space-5); border-radius: var(--ds-r-2xl); background: var(--ds-color-surface); border: var(--ds-borda) solid var(--ds-color-border); }
+.ds-resumo__cartao--largo { flex: 999 1 420px; }
+.ds-resumo__cab { display: flex; align-items: center; gap: var(--ds-space-2); margin-bottom: var(--ds-space-4); }
+.ds-resumo__titulo { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-bold); color: var(--ds-color-text); }
+/* as linhas dividem as colunas (subgrid): o rótulo mede o maior rótulo e todas as barras começam no mesmo ponto */
+.ds-resumo__linhas { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: var(--ds-space-3); row-gap: var(--ds-space-1-5); }
+.ds-resumo__linha {
+  grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; width: 100%;
+  padding: var(--ds-space-1-5) var(--ds-space-2); border: var(--ds-borda) solid transparent; border-radius: var(--ds-r-lg);
+  background: none; font-family: var(--ds-font-sans); font-size: var(--ds-text-sm); color: var(--ds-color-text); text-align: left;
+}
+button.ds-resumo__linha { cursor: pointer; }
+button.ds-resumo__linha:hover { background: var(--ds-sidebar-item-hover); }
+button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
+.ds-resumo__linha.is-selecionada { border-color: var(--ds-color-action); background: var(--ds-sidebar-item-active); }
+.ds-resumo__n { min-width: 2ch; text-align: right; font-size: var(--ds-text-base); font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; }
+@media (max-width: 768px) {
+  /* a barra de filtros vem antes dos cartões (o pai organiza só a ordem; a barra segue grudando no alto, porque o pai contém a lista) */
+  :has(> .ds-resumo + .ds-pagina__filtros) { display: flex; flex-direction: column; }
+  :has(> .ds-resumo + .ds-pagina__filtros) > .ds-resumo + .ds-pagina__filtros { order: 1; }
+  :has(> .ds-resumo + .ds-pagina__filtros) > .ds-resumo { order: 2; }
+  :has(> .ds-resumo + .ds-pagina__filtros) > .ds-resumo + .ds-pagina__filtros ~ * { order: 3; }
+  .ds-resumo:not(.is-aberto) { display: none; }
+  /* no celular o resumo é leve: cartões mais justos, título e linhas menores */
+  .ds-resumo__cartoes { gap: var(--ds-space-2); }
+  .ds-resumo__cartao { padding: var(--ds-space-3); border-radius: var(--ds-r-lg); }
+  .ds-resumo__cab { margin-bottom: var(--ds-space-2); }
+  .ds-resumo__titulo { font-size: var(--ds-text-sm); }
+  .ds-resumo__linhas { row-gap: var(--ds-space-0-5); }
+  .ds-resumo__linha { padding: var(--ds-space-1) var(--ds-space-1-5); font-size: var(--ds-text-xs); }
+  .ds-resumo__n { font-size: var(--ds-text-sm); }
+  /* a linha do resumo: uma faixa só (texto + seta dentro), sem borda, fundo cinza neutro, cantos de pílula, na altura das pílulas de filtro
+     (36 px, centrada na linha: trocar a faixa pelas pílulas não move a lista). Com pílula à vista (filtro aplicado ou busca aberta) a faixa
+     dá lugar às pílulas e a seta avulsa (.ds-resumo__seta) fica no fim da linha para abrir os cartões. */
+  .ds-pagina__filtros > .ds-resumo__faixa {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); flex: 1 1 0; min-width: 0;
+    height: 36px; margin: calc((var(--ds-pagina-filtros-linha) - 36px) / 2) 0; padding: 0 var(--ds-space-2) 0 var(--ds-space-4);
+    border: 0; border-radius: var(--ds-r-pill); background: var(--ds-color-surface-2);
+    font-family: var(--ds-font-sans); font-size: var(--ds-text-sm); color: var(--ds-color-text); text-align: left; cursor: pointer;
+  }
+  .ds-resumo__faixa > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ds-resumo__faixa > .material-symbols-outlined { flex: 0 0 auto; font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); transition: transform var(--ds-duration-fast) var(--ds-ease-standard); }
+  .ds-resumo__faixa[aria-expanded="true"] > .material-symbols-outlined { transform: rotate(180deg); }
+  .ds-filtros:has(> .ds-resumo__faixa) > .ds-filtros__normal { display: none; }
+  .ds-filtros:has(.ds-filtro__btn--ativo) > .ds-resumo__faixa,
+  .ds-filtros:not(:has(> .ds-filtros__normal > .ds-busca)):has(.ds-filtro:not(.hidden)) > .ds-resumo__faixa,
+  body:has(#topbar[data-buscando]) .ds-filtros > .ds-resumo__faixa { display: none; }
+  .ds-filtros:has(.ds-filtro__btn--ativo) > .ds-filtros__normal:not(.hidden),
+  .ds-filtros:not(:has(> .ds-filtros__normal > .ds-busca)):has(.ds-filtro:not(.hidden)) > .ds-filtros__normal:not(.hidden),
+  body:has(#topbar[data-buscando]) .ds-filtros:has(> .ds-resumo__faixa) > .ds-filtros__normal:not(.hidden) { display: flex; }
+  /* com a seta na linha, as pílulas ficam com o espaço que sobra e rolam de lado: muitas pílulas nunca empurram a seta para outra linha */
+  .ds-filtros:has(> .ds-resumo__seta) > .ds-filtros__normal { flex: 1 1 0; min-width: 0; }
+  /* a seta avulsa só aparece quando a faixa (que tem a sua) está escondida, ou quando a tela não tem faixa */
+  .ds-filtros:has(.ds-filtro__btn--ativo) > .ds-resumo__seta,
+  .ds-filtros:not(:has(> .ds-filtros__normal > .ds-busca)):has(.ds-filtro:not(.hidden)) > .ds-resumo__seta,
+  body:has(#topbar[data-buscando]) .ds-filtros > .ds-resumo__seta,
+  .ds-pagina__filtros:not(:has(> .ds-resumo__faixa)) > .ds-resumo__seta { display: inline-flex; margin-left: auto; }
+  .ds-resumo__seta .material-symbols-outlined { transition: transform var(--ds-duration-fast) var(--ds-ease-standard); }
+  .ds-resumo__seta[aria-expanded="true"] .material-symbols-outlined { transform: rotate(180deg); }
+}
 
 /* ---- Dark: fundos que usam --ds-primary-700 (agora azul claro) precisam de texto escuro ---- */
 [data-ds-theme="dark"] .bar-estratégico { color: var(--ds-color-on-action); }
@@ -1747,8 +1822,8 @@ body.high-contrast .ds-info { color: var(--ds-color-text); }
   /* as pílulas ficam lado a lado numa linha só; o que não cabe rola de lado */
   .ds-filtros__normal { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .ds-filtros__normal::-webkit-scrollbar { display: none; }
-  /* a lupa guarda os filtros: com a busca fechada ficam à vista só o filtro já aplicado e a seleção; abrir a busca põe todos os filtros nessa linha, abaixo das abas */
-  body:not(:has(#topbar[data-buscando])) .ds-filtros__normal:has(> .ds-busca) > .ds-filtro:not(:has(.ds-filtro__btn--ativo)) { display: none; }
+  /* a lupa guarda os filtros: com a busca fechada e nenhum filtro aplicado as pílulas somem; abrir a busca ou aplicar um filtro (por ela ou pelo resumo) põe todas nessa linha, abaixo das abas, para trocar ou somar filtros sem reabrir a busca */
+  body:not(:has(#topbar[data-buscando])) .ds-filtros__normal:has(> .ds-busca):not(:has(.ds-filtro__btn--ativo)) > .ds-filtro { display: none; }
   .ds-filtros__acoes { display: none; }   /* modos e botão secundário não existem como botões no celular: os modos vão para o cabeçalho da lista e o secundário para o botão flutuante */
   .ds-filtros__normal > .ds-busca { flex: 1 1 100%; }
   /* a busca vive na barra do topo (uiTopoBuscar); a barra de filtros só aparece com pílulas à vista ou em seleção, senão some inteira */
@@ -1762,13 +1837,17 @@ body.high-contrast .ds-info { color: var(--ds-color-text); }
   #tb-buscar[data-ativo] { color: var(--ds-color-action); }
   .ds-topbar-busca { flex: 1 1 auto; min-width: 0; gap: var(--ds-space-1); }
   .ds-topbar-busca .ds-busca__input { flex: 1 1 auto; width: auto; max-width: none; padding-left: var(--ds-space-4); }
-  .ds-filtros:not(:has(.ds-filtro:not(.hidden))):not(:has(.ds-filtros__selecao:not(.hidden))) { display: none; }
-  body:not(:has(#topbar[data-buscando])) .ds-filtros:has(> .ds-filtros__normal > .ds-busca):not(:has(.ds-filtros__normal > .ds-filtro .ds-filtro__btn--ativo)):not(:has(.ds-filtros__selecao:not(.hidden))) { display: none; }
+  .ds-filtros:not(:has(.ds-filtro:not(.hidden))):not(:has(.ds-filtros__selecao:not(.hidden))):not(:has(> .ds-resumo__faixa)) { display: none; }
+  body:not(:has(#topbar[data-buscando])) .ds-filtros:has(> .ds-filtros__normal > .ds-busca):not(:has(.ds-filtros__normal > .ds-filtro .ds-filtro__btn--ativo)):not(:has(.ds-filtros__selecao:not(.hidden))):not(:has(> .ds-resumo__faixa)) { display: none; }   /* com a linha do resumo (.ds-resumo__faixa) a barra fica */
   /* seleção: a faixa de ações toma o lugar da barra do topo (nada desce nem sobe). A barra de filtros mantém o espaço que já ocupava (pílulas invisíveis) ou, se não havia, fica sem altura. */
   .ds-filtros__selecao:not(.hidden) { position: fixed; top: 0; left: 0; right: 0; z-index: calc(var(--ds-z-header) + 1); height: var(--ds-header-height); flex-wrap: nowrap; padding: 0 var(--ds-space-3); background: var(--ds-color-surface); border-bottom: var(--ds-borda) solid var(--ds-color-border); }
   .ds-filtros:has(.ds-filtros__selecao:not(.hidden)) { z-index: calc(var(--ds-z-header) + 1); }
-  .ds-filtros:has(.ds-filtros__selecao:not(.hidden)) > .ds-filtros__normal.hidden { display: flex !important; visibility: hidden; }
-  .ds-filtros:has(.ds-filtros__selecao:not(.hidden)):not(:has(.ds-filtro:not(.hidden))), .ds-filtros:has(> .ds-filtros__normal > .ds-busca):has(.ds-filtros__selecao:not(.hidden)):not(:has(.ds-filtros__normal > .ds-filtro .ds-filtro__btn--ativo)) { height: 0; min-height: 0; padding: 0; margin: 0; }
+  .ds-filtros:has(.ds-filtros__selecao:not(.hidden)):not(:has(> .ds-resumo__faixa)) > .ds-filtros__normal.hidden { display: flex !important; visibility: hidden; }
+  /* com a linha do resumo, o espaço das pílulas só se guarda se elas estavam à vista; senão o texto do resumo segue ocupando a linha */
+  .ds-filtros:has(> .ds-resumo__faixa):has(.ds-filtro__btn--ativo):has(.ds-filtros__selecao:not(.hidden)) > .ds-filtros__normal.hidden,
+  .ds-filtros:has(> .ds-resumo__faixa):not(:has(> .ds-filtros__normal > .ds-busca)):has(.ds-filtro:not(.hidden)):has(.ds-filtros__selecao:not(.hidden)) > .ds-filtros__normal.hidden,
+  body:has(#topbar[data-buscando]) .ds-filtros:has(> .ds-resumo__faixa):has(.ds-filtros__selecao:not(.hidden)) > .ds-filtros__normal.hidden { display: flex !important; visibility: hidden; }
+  .ds-filtros:has(.ds-filtros__selecao:not(.hidden)):not(:has(.ds-filtro:not(.hidden))):not(:has(> .ds-resumo__faixa)), .ds-filtros:has(> .ds-filtros__normal > .ds-busca):has(.ds-filtros__selecao:not(.hidden)):not(:has(.ds-filtros__normal > .ds-filtro .ds-filtro__btn--ativo)):not(:has(> .ds-resumo__faixa)) { height: 0; min-height: 0; padding: 0; margin: 0; }
   .ds-busca__caixa { flex: 1 1 auto; }
   .ds-busca__input { width: 100%; max-width: none; }
   .ds-filtro { flex: none; }
@@ -1831,6 +1910,22 @@ tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-w
 .ds-subtabela tbody tr:last-child > td { border-bottom: 0; }
 .ds-subtabela tbody tr:not(:hover) > td { background: transparent; }
 .ds-subtabela tbody tr:hover > td { background: var(--ds-sidebar-item-hover); }
+/* Causas e consequências (CausasConsequencias.html): .ds-subtabela de pares causa → consequência (coluna da direita: contagem + ações) e, solto logo abaixo, o campo de nova causa (.ds-causas__novo). */
+.ds-causas col:last-child { width: 176px; }
+.ds-causas__total { font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
+.ds-causas__total--sem { color: var(--ds-color-warning-fg); font-weight: var(--ds-weight-semibold); }
+.ds-causas__vazio { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
+.ds-causas__novo { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 10px; }
+.ds-causas__novo [data-etapa2] { display: contents; }
+.ds-causas__seta { flex-shrink: 0; font-size: var(--ds-icon-md); color: var(--ds-color-border-strong); }
+.ds-causas__novo label { display: flex; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; padding: 0 8px; border: var(--ds-borda) dashed var(--ds-color-border); border-radius: var(--ds-r-md); }
+.ds-causas__novo label:focus-within { border-style: solid; border-color: var(--ds-color-action); }
+.ds-causas__novo label .material-symbols-outlined { font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); }
+.ds-causas__novo input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; outline: none; font: inherit; font-size: var(--ds-text-sm); color: var(--ds-color-text); }
+@media (max-width: 768px) {
+  .ds-causas col:last-child { width: 96px; }
+  .ds-causas__novo { flex-wrap: wrap; }
+}
 /* Grade de metas (uiGradeMetasHTML): faixa de anos lado a lado dentro de uma .ds-subtabela, cada ano com as metas dos períodos em células de tamanho fixo; o ano atual leva destaque. No celular (gaveta) os anos empilham */
 .ds-subtabela.ds-grade-metas { position: relative; display: flex; width: 0; min-width: 100%; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .ds-grade-metas__ano { display: flex; flex-direction: column; flex: 0 0 auto; border-right: var(--ds-borda) solid var(--ds-color-border); }
@@ -4928,6 +5023,183 @@ var ListaLinhas = (function () {
     };
   }
   return { criar: criar };
+})();
+</script>
+
+    <script>
+// Causas e consequências do design system (.ds-causas): subtabela de pares causa → consequência, com o campo de "adicionar" logo abaixo e a edição do par na própria linha.
+// Pensado para a área expandida de uma linha de lista, mas serve a qualquer lugar que mostre pares. Quem usa só informa os dados e o que fazer ao gravar/excluir;
+// o rascunho digitado, as teclas (Enter/Tab abrem a consequência, Esc cancela), o botão ✓ e o foco são do componente. Só o preenchimento obrigatório é validado aqui; o resto é do servidor.
+//
+//   CausasConsequencias.registrar('riscos', {            // uma vez por tela (escopo)
+//     adicionar: function (chave, causa, consequencia) { return Promise; },           // grava e devolve a promessa (rejeitada = erro mostrado ao usuário)
+//     atualizar: function (chave, idPar, causa, consequencia) { return Promise; },
+//     excluir:   function (chave, idPar, par) { … },                                  // pede confirmação e exclui (chame descartar() ao excluir)
+//     aoMudar:   function (chave) { … },                                              // o estado mudou: a tela repinta (e deixa a área à vista)
+//     aoAbrir:   function (chave) { … }                                               // (opcional) clique numa linha de par
+//   });
+//   CausasConsequencias.html({ escopo, chave, pares: [{ id, causa, consequencia }], editavel,
+//     coluna: { cabecalho, total: function (par) → número, singular, plural, vazio },  // (opcional) a coluna da direita conta o que o par tem (ex.: ações)
+//     acoesPar: function (par) → [itens de acoesLinhaHTML] })                         // (opcional) ações a mais por par, antes de editar e excluir
+//   CausasConsequencias.nova(escopo, chave) · .editar(escopo, chave, idPar) · .excluir(escopo, chave, idPar) · .descartar(escopo, chave, idPar)
+// `chave` identifica a área (ex.: o id do risco); o componente guarda um rascunho por chave e por par em edição.
+var CausasConsequencias = (function () {
+  var registros = {}, rascunhos = {}, paresDa = {};
+
+  function chaveR(escopo, chave, idPar) { return escopo + '|' + chave + (idPar ? ':' + idPar : ''); }
+  function rascunho(escopo, chave, idPar) { var k = chaveR(escopo, chave, idPar); return rascunhos[k] || (rascunhos[k] = {}); }
+  function cb(escopo) { return registros[escopo] || {}; }
+  function area(escopo, chave) {
+    var todas = document.querySelectorAll('.ds-causas'), r = null;
+    Array.prototype.forEach.call(todas, function (el) { if (!r && el.dataset.escopo === String(escopo) && el.dataset.chave === String(chave)) r = el; });
+    return r;
+  }
+  function bloco(escopo, chave, idPar) {
+    var a = area(escopo, chave);
+    return a && (idPar ? a.querySelector('[data-edita="' + idPar + '"]') : a.querySelector('[data-novo]:not([data-edita])'));
+  }
+  function doCampo(el) {
+    var b = el.closest('[data-novo]'), a = b.closest('.ds-causas');
+    return { b: b, escopo: a.dataset.escopo, chave: a.dataset.chave, idPar: b.dataset.edita || '' };
+  }
+
+  // Campos de causa → consequência: "adicionar" (idPar vazio; solto abaixo da tabela) ou editar um par existente (no lugar da linha, com ✓ e ✕).
+  function camposHtml(escopo, chave, idPar, rasc) {
+    var edita = !!idPar, completo = (rasc.causa || '').trim() && (rasc.consequencia || '').trim();
+    var campoCausa = '<input type="text"' + (edita ? ' class="ds-input"' : '') + ' data-causa maxlength="500" placeholder="' + (edita ? 'Causa' : 'Adicionar causa') + '" value="' + escapeHtml(rasc.causa || '') + '" data-on-keydown="components_causas_consequencias.2" data-on-input="components_causas_consequencias.4" aria-label="Causa">';
+    var campoCons = '<input type="text"' + (edita ? ' class="ds-input"' : '') + ' data-cons maxlength="500" placeholder="Consequência" value="' + escapeHtml(rasc.consequencia || '') + '" data-on-keydown="components_causas_consequencias.3" data-on-input="components_causas_consequencias.4" aria-label="Consequência">';
+    var gravar = '<button type="button" class="ds-icon-action ds-icon-action--sm" data-gravar data-on-click="components_causas_consequencias.5" data-title="Gravar" aria-label="Gravar causa/consequência"' + (completo ? '' : ' disabled') + '><span class="material-symbols-outlined">check</span></button>';
+    if (edita) {
+      return '<tr data-novo data-edita="' + escapeHtml(String(idPar)) + '"><td>' + campoCausa + '</td><td data-etapa2>' + campoCons + '</td>'
+        + '<td class="ds-col-sobreposta">' + gravar + '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="components_causas_consequencias.6" data-title="Cancelar" aria-label="Cancelar edição"><span class="material-symbols-outlined">close</span></button></td></tr>';
+    }
+    return '<div class="ds-causas__novo" data-novo>'
+      + '<label><span class="material-symbols-outlined" aria-hidden="true">add</span>' + campoCausa + '</label>'
+      + '<span data-etapa2' + (rasc.etapa === 2 ? '' : ' class="hidden"') + '>'
+      +   '<span class="material-symbols-outlined ds-causas__seta" aria-hidden="true">arrow_right_alt</span>'
+      +   '<label>' + campoCons + '</label>' + gravar
+      +   '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="components_causas_consequencias.6" data-title="Limpar" aria-label="Limpar causa e consequência"><span class="material-symbols-outlined">close</span></button>'
+      + '</span></div>';
+  }
+
+  function html(cfg) {
+    var escopo = String(cfg.escopo), chave = String(cfg.chave), pares = cfg.pares || [], col = cfg.coluna || {};
+    var temVarios = pares.length > 1, ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave);
+    paresDa[chaveR(escopo, chave)] = pares;
+    var linhas = pares.map(function (p) {
+      var pid = String(p.id), edit = cfg.editavel && rascunhos[chaveR(escopo, chave, pid)];
+      if (edit) return camposHtml(escopo, chave, pid, edit);
+      var pj = escapeJsAttr(pid), n = col.total ? col.total(p) : 0;
+      var itens = (cfg.acoesPar ? cfg.acoesPar(p) : []).concat([
+        { icone: 'edit', rotulo: 'Editar causa/consequência', onclick: "CausasConsequencias.editar('" + ej + "','" + cj + "','" + pj + "')" },
+        { icone: 'delete', rotulo: 'Excluir causa/consequência', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + pj + "')", cor: 'var(--ds-color-danger-fg)', oculto: !temVarios }
+      ]);
+      var acoes = cfg.editavel ? acoesLinhaHTML('causa-' + escopo + '-' + chave + '-' + pid, itens, { maxDireto: 3 }) : '';
+      var total = col.total ? '<span class="ds-causas__total' + (n ? '' : ' ds-causas__total--sem') + '">' + (n ? n + ' ' + (n === 1 ? col.singular : col.plural) : col.vazio) + '</span>' : '';
+      return '<tr class="ds-linha-clicavel" data-on-click="components_causas_consequencias.1">'
+        + '<td' + ((p.causa || '').length > 40 ? ' data-title="' + escapeHtml(p.causa) + '"' : '') + '>' + escapeHtml(p.causa || '—') + '</td>'
+        + '<td' + ((p.consequencia || '').length > 40 ? ' data-title="' + escapeHtml(p.consequencia) + '"' : '') + '>' + escapeHtml(p.consequencia || '—') + '</td>'
+        + '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + total + '</div>'
+        +   '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td></tr>';
+    }).join('');
+    var tabela = linhas
+      ? '<div class="ds-subtabela"><table><colgroup><col><col><col></colgroup>'
+        + '<thead><tr><th>Causa</th><th>Consequência</th><th>' + escapeHtml(col.cabecalho || '') + '</th></tr></thead><tbody>' + linhas + '</tbody></table></div>'
+      : '';
+    var novo = cfg.editavel ? camposHtml(escopo, chave, '', rascunhos[chaveR(escopo, chave)] || {}) : (linhas ? '' : '<div class="ds-causas__vazio">Nenhuma causa cadastrada.</div>');
+    return '<div class="ds-causas" data-escopo="' + escapeHtml(escopo) + '" data-chave="' + escapeHtml(chave) + '">' + tabela + novo + '</div>';
+  }
+
+  function descartar(escopo, chave, idPar) { delete rascunhos[chaveR(escopo, chave, idPar)]; }
+  function cancelar(escopo, chave, idPar) { descartar(escopo, chave, idPar); cb(escopo).aoMudar(chave); }
+
+  // Foca o campo "Adicionar causa" (a tela repinta antes se a área ainda não está à vista).
+  function nova(escopo, chave) {
+    if (!area(escopo, chave)) cb(escopo).aoMudar(chave);
+    var b = bloco(escopo, chave, ''), campo = b && b.querySelector('[data-causa]');
+    if (campo) { campo.focus(); campo.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  // Abre a edição do par na própria linha, com os textos atuais.
+  function editar(escopo, chave, idPar) {
+    var p = (paresDa[chaveR(escopo, chave)] || []).filter(function (x) { return String(x.id) === String(idPar); })[0];
+    if (!p) return;
+    rascunhos[chaveR(escopo, chave, idPar)] = { causa: p.causa || '', consequencia: p.consequencia || '', etapa: 2 };
+    cb(escopo).aoMudar(chave);
+    var b = bloco(escopo, chave, String(idPar)), campo = b && b.querySelector('[data-causa]');
+    if (campo) { campo.scrollIntoView({ block: 'nearest' }); campo.focus(); campo.select(); }
+  }
+
+  function excluir(escopo, chave, idPar) {
+    var p = (paresDa[chaveR(escopo, chave)] || []).filter(function (x) { return String(x.id) === String(idPar); })[0];
+    if (p) cb(escopo).excluir(chave, String(idPar), p);
+  }
+
+  // Grava o par digitado (novo, ou edição quando há idPar). Só com os dois campos preenchidos; o servidor confere de novo.
+  function gravar(escopo, chave, idPar) {
+    var d = rascunhos[chaveR(escopo, chave, idPar)] || {};
+    var causa = (d.causa || '').trim(), consequencia = (d.consequencia || '').trim();
+    if (!causa || !consequencia) return;
+    var b = bloco(escopo, chave, idPar), btn = b && b.querySelector('[data-gravar]');
+    if (btn) btn.disabled = true;
+    var r = cb(escopo);
+    (idPar ? r.atualizar(chave, String(idPar), causa, consequencia) : r.adicionar(chave, causa, consequencia)).then(function () {
+      descartar(escopo, chave, idPar);
+      r.aoMudar(chave);
+      if (!idPar) nova(escopo, chave);
+    }, function (err) {
+      if (btn) btn.disabled = false;
+      if (typeof showMessage === 'function') showMessage('error', 'Erro', escapeHtml(err.message || String(err)));
+    });
+  }
+
+  // Mostra o campo da consequência (e o gravar) depois que a causa foi digitada.
+  function abrirConsequencia(c) {
+    rascunho(c.escopo, c.chave, c.idPar).etapa = 2;
+    c.b.querySelector('[data-etapa2]').classList.remove('hidden');
+    c.b.querySelector('[data-cons]').focus();
+  }
+
+  // Causa: Enter ou Tab (com a causa preenchida) abre a consequência; Esc limpa/cancela e recomeça.
+  function teclaCausa(ev, campo) {
+    var c = doCampo(campo);
+    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar); return; }
+    if (ev.isComposing || !campo.value.trim()) return;
+    if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey && c.b.querySelector('[data-etapa2]').classList.contains('hidden'))) {
+      ev.preventDefault();
+      abrirConsequencia(c);
+    }
+  }
+
+  // Consequência: Enter com os dois campos preenchidos grava; Esc limpa/cancela e recomeça.
+  function teclaConsequencia(ev, campo) {
+    var c = doCampo(campo);
+    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar); return; }
+    if (ev.isComposing || ev.key !== 'Enter') return;
+    ev.preventDefault();
+    if (c.b.querySelector('[data-causa]').value.trim() && campo.value.trim()) gravar(c.escopo, c.chave, c.idPar);
+  }
+
+  function digitado(campo) {
+    var c = doCampo(campo), d = rascunho(c.escopo, c.chave, c.idPar);
+    d.causa = c.b.querySelector('[data-causa]').value;
+    d.consequencia = c.b.querySelector('[data-cons]').value;
+    c.b.querySelector('[data-gravar]').disabled = !(d.causa.trim() && d.consequencia.trim());
+  }
+
+  uiRegistrarAcoes('components_causas_consequencias', {
+    '1': function () { var a = this.closest('.ds-causas'), r = cb(a.dataset.escopo); if (r.aoAbrir) r.aoAbrir(a.dataset.chave); },
+    '2': function (event) { teclaCausa(event, this); },
+    '3': function (event) { teclaConsequencia(event, this); },
+    '4': function () { digitado(this); },
+    '5': function (event) { event.stopPropagation(); var c = doCampo(this); gravar(c.escopo, c.chave, c.idPar); },
+    '6': function (event) { event.stopPropagation(); var c = doCampo(this); cancelar(c.escopo, c.chave, c.idPar); }
+  });
+
+  return {
+    registrar: function (escopo, funcoes) { registros[escopo] = funcoes; },
+    html: html, nova: nova, editar: editar, excluir: excluir, descartar: descartar
+  };
 })();
 </script>
 
@@ -12248,6 +12520,16 @@ function uiSelosHTML(selos, max) {
   }
   return '<span class="ds-selos">' + html.join('') + '</span>';
 }
+/** Área de resumo (.ds-resumo) no celular: a faixa e a seta, na barra de filtros, abrem/fecham os cartões que apontam em aria-controls.
+ *  Na web a área fica sempre aberta (o CSS ignora o estado). */
+function uiResumoAlternar(botao) {
+  var id = botao && botao.getAttribute('aria-controls');
+  var cartoes = id && document.getElementById(id);
+  var area = cartoes && cartoes.closest('.ds-resumo');
+  if (!area) return;
+  var aberto = String(area.classList.toggle('is-aberto'));
+  document.querySelectorAll('[aria-controls="' + id + '"]').forEach(function (b) { b.setAttribute('aria-expanded', aberto); });
+}
 function uiProgressoHTML(pct, dica) {
   // sem progresso medido (plano sem elementos contáveis) mostra a barra zerada, nunca um traço
   var p = Math.max(0, Math.min(100, pct == null || isNaN(Number(pct)) ? 0 : Number(pct))).toFixed(0);
@@ -15788,8 +16070,29 @@ uiRegistrarAcoes('pages_calendario', {
   </div>
   <!-- [/bloco] -->
 
+  <!-- ÁREA DE RESUMO: gráficos, números ou matriz acima da lista (.ds-resumo). Web: sempre aberta, os cartões empilham quando não cabem.
+       Celular: recolhida; o texto do resumo e a seta moram na barra de filtros (abaixo) e os cartões abrem abaixo dela (uiResumoAlternar).
+       O clique numa linha de distribuição aplica o filtro da barra (pílula com ✕); o desenho de dentro de cada cartão é da tela -->
+  <!-- [bloco:resumo] -->
+  <section class="ds-resumo" id="mdl-resumo" aria-label="Resumo">
+    <div class="ds-resumo__cartoes" id="mdl-resumo-cartoes">
+      <div class="ds-resumo__cartao ds-resumo__cartao--largo">
+        <div class="ds-resumo__cab"><h3 class="ds-resumo__titulo">Por situação</h3><span class="material-symbols-outlined ds-info" tabindex="0" data-title="Clique numa situação para filtrar a lista">info</span></div>
+        <div class="ds-resumo__linhas" id="mdl-resumo-status"></div>
+      </div>
+      <div class="ds-resumo__cartao">
+        <div class="ds-resumo__cab"><h3 class="ds-resumo__titulo">Por tipo</h3></div>
+        <div class="ds-resumo__linhas" id="mdl-resumo-tipo"></div>
+      </div>
+    </div>
+  </section>
+  <!-- [/bloco] -->
+
   <!-- FILTROS: normal OU seleção em lote (nunca os dois); o paginador fica sempre visível -->
   <div class="ds-filtros ds-pagina__filtros" id="mdl-filtros-card">
+    <!-- [bloco:resumo] -->
+    <button type="button" class="ds-resumo__faixa" id="mdl-resumo-faixa" aria-expanded="false" aria-controls="mdl-resumo-cartoes" data-on-click="pages_modelo.37"><span></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+    <!-- [/bloco] -->
 
     <div class="ds-filtros__normal" id="mdl-filtros-normal">
       <!-- [bloco:busca] -->
@@ -15874,6 +16177,9 @@ uiRegistrarAcoes('pages_calendario', {
       </div>
       <!-- [/bloco] -->
     </div>
+    <!-- [/bloco] -->
+    <!-- [bloco:resumo] -->
+    <button type="button" class="ds-icon-action ds-resumo__seta" aria-label="Resumo" aria-expanded="false" aria-controls="mdl-resumo-cartoes" data-on-click="pages_modelo.37"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
     <!-- [/bloco] -->
   </div>
 
@@ -15991,6 +16297,7 @@ var estadoModelo = {
 // Numa página real a expansão é uma só, escolhida no checklist: as linhas [variante:…] ficam fixas e esta variável não existe.
 var mdlExpansao = 'area';
 var mdlResultados = false;   // o cenário "Filho com subtabela e resultados": a grade ganha a coluna de rótulos (Ano, Meta, Resultado) e a linha de resultados
+var mdlAreaCausas = false;   // [bloco:demo]   a cena "Com área de causas": a área do item é o componente CausasConsequencias
 var mdlAreaGaveta = false;   // o cenário "Com área na gaveta": a expansão é a da área ('area') e, no celular, ela abre na gaveta
 var mdlSubtabela = false;   // o cenário "Pai e filhos com subtabela": a expansão é a de pai e filhos ('arvore') e o filho expande a subtabela
 var mdlCadeia = false;   // o cenário "Cadeia de usos": dois níveis visuais (0 = definição, 1 = usos empilhados com código hierárquico)
@@ -16300,6 +16607,7 @@ function mdlRender(anexar) {
   document.getElementById('mdl-filtro-label-status').textContent = rotSit.filter(Boolean).join(' · ') || 'Situação';
   document.getElementById('mdl-filtro-x-status').classList.toggle('hidden', !sitAtiva);
   // [/bloco]
+  mdlResumoRender();   // [bloco:resumo]
   // A barra de filtros NUNCA some: sem o que filtrar, busca/filtros/modos ficam desabilitados (apagados) e o botão secundário segue habilitado.
   // Um controle com valor aplicado continua habilitado, para o usuário poder limpá-lo.
   var base = e.itens;   // [bloco:busca|filtros]
@@ -16533,9 +16841,51 @@ function _mdlAplicarAbertos() {
 // [bloco:expansao-area]
 // O que vai na área de detalhe do item: cada página decide (gráfico, informação, grade); na web abaixo da linha e, com a área na gaveta, no celular dentro dela
 function _mdlAreaHTML(i) {
+  if (mdlAreaCausas) return _mdlCausasHTML(i);   // [variante:area-causas]
   return '<p class="ds-texto-leve">Detalhe de ' + escapeHtml(i.nome) + '</p>';   // [bloco:demo]
   return '';
 }
+// [/bloco]
+// [bloco:area-causas]
+// A área do item é a lista de causas e consequências (componente CausasConsequencias): subtabela de pares, "Adicionar causa" solto abaixo e edição do par na própria linha.
+// Troque: de onde vêm os pares (_mdlCausasDe), a coluna da direita (cabeçalho e contagem) e as rotas que gravam e excluem (_mdlCausasGravar, _mdlCausasExcluir).
+function _mdlCausasHTML(i) {
+  return CausasConsequencias.html({
+    escopo: 'mdl', chave: String(i.id), pares: _mdlCausasDe(i), editavel: true,
+    coluna: { cabecalho: 'Ação', total: function(p) { return p.acoes || 0; }, singular: 'ação', plural: 'ações', vazio: 'Sem ação' },
+    acoesPar: function(p) { return [{ icone: 'build', rotulo: 'Adicionar ação', onclick: "mdlCausasAcao('" + escapeJsAttr(String(i.id)) + "','" + escapeJsAttr(String(p.id)) + "')" }]; }   // [bloco:demo]
+  });
+}
+function _mdlCausasDe(i) {
+  return _mdlCausasDemo(i);   // [bloco:demo]
+  return i.causas || [];
+}
+function _mdlCausasGravar(id, idPar, causa, consequencia) {
+  return _mdlCausasGravarDemo(id, idPar, causa, consequencia);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que grava a causa e a consequência.'));
+}
+function _mdlCausasExcluir(id, idPar) {
+  return _mdlCausasExcluirDemo(id, idPar);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que exclui a causa e a consequência.'));
+}
+function _mdlCausasItem(id) { return estadoModelo.itens.filter(function(x) { return String(x.id) === String(id); })[0]; }
+function _mdlCausasRepintar(id) {
+  var i = _mdlCausasItem(id), todas = document.querySelectorAll('.ds-causas');
+  Array.prototype.forEach.call(todas, function(a) { if (i && a.dataset.escopo === 'mdl' && a.dataset.chave === String(id)) a.outerHTML = _mdlCausasHTML(i); });
+}
+CausasConsequencias.registrar('mdl', {
+  adicionar: function(id, causa, consequencia) { return _mdlCausasGravar(id, '', causa, consequencia); },
+  atualizar: function(id, idPar, causa, consequencia) { return _mdlCausasGravar(id, idPar, causa, consequencia); },
+  excluir: function(id, idPar, par) {
+    showConfirm('Excluir causa/consequência?', 'Deseja excluir a causa <strong>' + escapeHtml(par.causa) + '</strong>?', function() {
+      _mdlCausasExcluir(id, idPar).then(function() {
+        CausasConsequencias.descartar('mdl', id, idPar);
+        _mdlCausasRepintar(id);
+      }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+    });
+  },
+  aoMudar: function(id) { _mdlCausasRepintar(id); }
+});
 // [/bloco]
 // [bloco:area-gaveta]
 // Celular: o toque no item abre a gaveta com a área de detalhe (na web ela abre abaixo da linha) e, antes dela, o texto inteiro das colunas de texto longo
@@ -16731,6 +17081,34 @@ function mdlCliqueLinha(ev, id) {
   // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
   showMessage('info', 'Modelo', 'Abrir o item ' + id);
 }
+
+// [bloco:resumo]
+// ---- Área de resumo: cada cartão conta os itens (todos, não só os filtrados) e cada linha aplica o filtro da barra; a linha do filtro aplicado fica marcada.
+// Troque os cartões de exemplo pelos da tela (matriz, gráfico em .ds-grafico, números em .ds-kpis); a contagem vem da mesma lista que a tabela mostra.
+function _mdlResumoLinhas(campo, opcoes, tom) {
+  var e = estadoModelo, max = 1, cont = {};
+  e.itens.forEach(function(i) { cont[i[campo]] = (cont[i[campo]] || 0) + 1; });
+  opcoes.forEach(function(o) { max = Math.max(max, cont[o] || 0); });
+  return opcoes.filter(function(o) { return cont[o]; }).map(function(o) {
+    var sel = e[campo] === o;
+    return '<button type="button" class="ds-resumo__linha' + (sel ? ' is-selecionada' : '') + '" aria-pressed="' + sel + '" data-on-click="pages_modelo.38" data-acampo="' + campo + '" data-avalor="' + escapeHtml(o) + '">'
+      + '<span>' + escapeHtml(o) + '</span>'
+      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + tom + '" style="width:' + Math.round(cont[o] / max * 100) + '%"></div></div>'
+      + '<span class="ds-resumo__n">' + cont[o] + '</span></button>';
+  }).join('');
+}
+function mdlResumoRender() {
+  var e = estadoModelo;
+  document.getElementById('mdl-resumo').classList.toggle('hidden', !e.itens.length);   // nada cadastrado: sem resumo
+  document.getElementById('mdl-resumo-status').innerHTML = _mdlResumoLinhas('status', MDL_STATUS, 'ds-tone-info');
+  document.getElementById('mdl-resumo-tipo').innerHTML = _mdlResumoLinhas('tipo', MDL_TIPOS, 'ds-tone-success');
+  // faixa do celular: o resumo em uma linha (o essencial; o resto está nos cartões)
+  var execucao = e.itens.filter(function(i) { return i.status === 'Em Execução'; }).length;
+  document.querySelector('#mdl-resumo-faixa > span').textContent = e.itens.length + (e.itens.length === 1 ? ' item' : ' itens') + ' · ' + execucao + ' em execução';
+}
+// clique numa linha: aplica o filtro (de novo na mesma linha, tira)
+function mdlResumoFiltrar(campo, valor) { mdlFiltrar(campo, estadoModelo[campo] === valor ? '' : valor); }
+// [/bloco]
 
 // [bloco:filtros]
 // ---- Filtros (menu suspenso único do sistema: abrirMenuSelecao) ----
@@ -17070,8 +17448,8 @@ function mdlRevAcoesPrincipais() {
 
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
-function mdlTipoAtual() { return mdlRev ? 'revisar' : mdlCadeia ? 'cadeia' : mdlAreaGaveta ? 'area-gaveta' : (mdlSubtabela ? (mdlResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdlExpansao); }
-var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+function mdlTipoAtual() { return mdlAreaCausas ? 'area-causas' : mdlRev ? 'revisar' : mdlCadeia ? 'cadeia' : mdlAreaGaveta ? 'area-gaveta' : (mdlSubtabela ? (mdlResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdlExpansao); }
+var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdlCenariosGaveta() {
   var atual = mdlTipoAtual();
   var itens = MDL_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdlTipo('" + t[0] + "')" }); });
@@ -17079,8 +17457,8 @@ function mdlCenariosGaveta() {
 }
 function mdlTipo(tipo) {
   mdlRev = null; mdlCadeia = tipo === 'cadeia'; mdlResultados = tipo === 'arvore-subtabela-resultados' || mdlCadeia; mdlSubtabela = tipo === 'arvore-subtabela' || mdlResultados;
-  mdlAreaGaveta = tipo === 'area-gaveta';
-  mdlExpansao = tipo === 'revisar' || mdlAreaGaveta ? 'area' : (mdlSubtabela ? 'arvore' : tipo);
+  mdlAreaGaveta = tipo === 'area-gaveta'; mdlAreaCausas = tipo === 'area-causas';
+  mdlExpansao = tipo === 'revisar' || mdlAreaGaveta || mdlAreaCausas ? 'area' : (mdlSubtabela ? 'arvore' : tipo);
   mdlCenario(null);
   if (tipo === 'revisar') mdlRevIniciar(); else mdlMontarAcoes();
 }
@@ -17089,6 +17467,28 @@ function mdlCenario(qtd) {
   var dados = mdlCadeia ? _mdlCadeiaDados() : mdlSubtabela ? _mdlSubtabelaDados() : mdlExpansao === 'arvore' ? _mdlArvoreDados() : _mdlDados();
   mdlCenarioVazio = qtd === 0; mdlReorg = false; estadoModelo.itens = qtd === null ? dados : dados.slice(0, qtd);
   estadoModelo.aba = 'todos'; _mdlVoltarAoInicio(); mdlSel.limpar(); mdlRenderAbas(); mdlRender();
+}
+// Cena "Com área de causas": os dados ficam em memória (a tela real troca isto pela rota que grava); "Adicionar ação" faz o papel da ação específica da tela.
+var mdlCausasPares = {};
+function _mdlCausasDemo(i) {
+  return mdlCausasPares[i.id] || (mdlCausasPares[i.id] = [
+    { id: '1', causa: 'Equipe reduzida no período', consequencia: 'Atraso na entrega', acoes: 1 },
+    { id: '2', causa: 'Verba contingenciada', consequencia: 'Meta do ano não cumprida', acoes: 0 }
+  ]);
+}
+function _mdlCausasGravarDemo(id, idPar, causa, consequencia) {
+  var pares = _mdlCausasDemo(_mdlCausasItem(id));
+  if (idPar) pares.forEach(function(p) { if (p.id === idPar) { p.causa = causa; p.consequencia = consequencia; } });
+  else pares.push({ id: String(Date.now()), causa: causa, consequencia: consequencia, acoes: 0 });
+  return Promise.resolve();
+}
+function _mdlCausasExcluirDemo(id, idPar) {
+  mdlCausasPares[id] = _mdlCausasDemo(_mdlCausasItem(id)).filter(function(p) { return p.id !== idPar; });
+  return Promise.resolve();
+}
+function mdlCausasAcao(id, idPar) {
+  _mdlCausasDemo(_mdlCausasItem(id)).forEach(function(p) { if (p.id === idPar) p.acoes = (p.acoes || 0) + 1; });
+  _mdlCausasRepintar(id);
 }
 // [/bloco]
 
@@ -17177,6 +17577,8 @@ uiRegistrarAcoes('pages_modelo', {
   '1': function () { showMessage('info', 'Modelo', 'Ação do botão secundário'); },   // [bloco:botao-secundario]
   '22': function () { showMessage('info', 'Modelo', 'Menu da seta do botão secundário'); },   // [bloco:botao-secundario]
   '23': function () { mdlModo(Array.prototype.indexOf.call(this.parentNode.children, this)); },   // [bloco:modos]
+  '37': function () { uiResumoAlternar(this); },   // [bloco:resumo]
+  '38': function () { mdlResumoFiltrar(this.dataset.acampo, this.dataset.avalor); },   // [bloco:resumo]
   '28': function () { uiFerramentasAlternar(this); },
   '29': function () { mdlReorganizar(); },   // [bloco:reorganizar]
   '30': function () { mdlReorgSair(false); },   // [bloco:reorganizar]
@@ -17255,9 +17657,29 @@ uiRegistrarAcoes('pages_modelo', {
 <!-- A ABA: a seção que o app injeta na página hospedeira -->
 <div id="mda-secao" data-modelo-aba>
 
+  <!-- ÁREA DE RESUMO: gráficos, números ou matriz acima da lista (.ds-resumo). Web: sempre aberta, os cartões empilham quando não cabem.
+       Celular: recolhida; o texto do resumo e a seta moram na barra de filtros (abaixo) e os cartões abrem abaixo dela (uiResumoAlternar).
+       O clique numa linha de distribuição aplica o filtro da barra (pílula com ✕); o desenho de dentro de cada cartão é da tela -->
+  <!-- [bloco:resumo] -->
+  <section class="ds-resumo" id="mda-resumo" aria-label="Resumo">
+    <div class="ds-resumo__cartoes" id="mda-resumo-cartoes">
+      <div class="ds-resumo__cartao ds-resumo__cartao--largo">
+        <div class="ds-resumo__cab"><h3 class="ds-resumo__titulo">Por situação</h3><span class="material-symbols-outlined ds-info" tabindex="0" data-title="Clique numa situação para filtrar a lista">info</span></div>
+        <div class="ds-resumo__linhas" id="mda-resumo-status"></div>
+      </div>
+      <div class="ds-resumo__cartao">
+        <div class="ds-resumo__cab"><h3 class="ds-resumo__titulo">Por tipo</h3></div>
+        <div class="ds-resumo__linhas" id="mda-resumo-tipo"></div>
+      </div>
+    </div>
+  </section>
+  <!-- [/bloco] -->
 
   <!-- FILTROS: normal OU seleção em lote (nunca os dois); o paginador fica sempre visível -->
   <div class="ds-filtros ds-pagina__filtros" id="mda-filtros-card">
+    <!-- [bloco:resumo] -->
+    <button type="button" class="ds-resumo__faixa" id="mda-resumo-faixa" aria-expanded="false" aria-controls="mda-resumo-cartoes" data-on-click="pages_modelo_aba.37"><span></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+    <!-- [/bloco] -->
 
     <div class="ds-filtros__normal" id="mda-filtros-normal">
       <!-- [bloco:busca] -->
@@ -17342,6 +17764,9 @@ uiRegistrarAcoes('pages_modelo', {
       </div>
       <!-- [/bloco] -->
     </div>
+    <!-- [/bloco] -->
+    <!-- [bloco:resumo] -->
+    <button type="button" class="ds-icon-action ds-resumo__seta" aria-label="Resumo" aria-expanded="false" aria-controls="mda-resumo-cartoes" data-on-click="pages_modelo_aba.37"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
     <!-- [/bloco] -->
   </div>
 
@@ -17463,6 +17888,7 @@ var estadoModeloAba = {
 // Numa página real a expansão é uma só, escolhida no checklist: as linhas [variante:…] ficam fixas e esta variável não existe.
 var mdaExpansao = 'area';
 var mdaResultados = false;   // o cenário "Filho com subtabela e resultados": a grade ganha a coluna de rótulos (Ano, Meta, Resultado) e a linha de resultados
+var mdaAreaCausas = false;   // [bloco:demo]   a cena "Com área de causas": a área do item é o componente CausasConsequencias
 var mdaAreaGaveta = false;   // o cenário "Com área na gaveta": a expansão é a da área ('area') e, no celular, ela abre na gaveta
 var mdaSubtabela = false;   // o cenário "Pai e filhos com subtabela": a expansão é a de pai e filhos ('arvore') e o filho expande a subtabela
 var mdaCadeia = false;   // o cenário "Cadeia de usos": dois níveis visuais (0 = definição, 1 = usos empilhados com código hierárquico)
@@ -17761,6 +18187,7 @@ function mdaRender(anexar) {
   document.getElementById('mda-filtro-label-status').textContent = rotSit.filter(Boolean).join(' · ') || 'Situação';
   document.getElementById('mda-filtro-x-status').classList.toggle('hidden', !sitAtiva);
   // [/bloco]
+  mdaResumoRender();   // [bloco:resumo]
   // A barra de filtros NUNCA some: sem o que filtrar, busca/filtros/modos ficam desabilitados (apagados) e o botão secundário segue habilitado.
   // Um controle com valor aplicado continua habilitado, para o usuário poder limpá-lo.
   var base = e.itens;   // [bloco:busca|filtros]
@@ -17995,9 +18422,51 @@ function _mdaAplicarAbertos() {
 // [bloco:expansao-area]
 // O que vai na área de detalhe do item: cada página decide (gráfico, informação, grade); na web abaixo da linha e, com a área na gaveta, no celular dentro dela
 function _mdaAreaHTML(i) {
+  if (mdaAreaCausas) return _mdaCausasHTML(i);   // [variante:area-causas]
   return '<p class="ds-texto-leve">Detalhe de ' + escapeHtml(i.nome) + '</p>';   // [bloco:demo]
   return '';
 }
+// [/bloco]
+// [bloco:area-causas]
+// A área do item é a lista de causas e consequências (componente CausasConsequencias): subtabela de pares, "Adicionar causa" solto abaixo e edição do par na própria linha.
+// Troque: de onde vêm os pares (_mdaCausasDe), a coluna da direita (cabeçalho e contagem) e as rotas que gravam e excluem (_mdaCausasGravar, _mdaCausasExcluir).
+function _mdaCausasHTML(i) {
+  return CausasConsequencias.html({
+    escopo: 'mda', chave: String(i.id), pares: _mdaCausasDe(i), editavel: true,
+    coluna: { cabecalho: 'Ação', total: function(p) { return p.acoes || 0; }, singular: 'ação', plural: 'ações', vazio: 'Sem ação' },
+    acoesPar: function(p) { return [{ icone: 'build', rotulo: 'Adicionar ação', onclick: "mdaCausasAcao('" + escapeJsAttr(String(i.id)) + "','" + escapeJsAttr(String(p.id)) + "')" }]; }   // [bloco:demo]
+  });
+}
+function _mdaCausasDe(i) {
+  return _mdaCausasDemo(i);   // [bloco:demo]
+  return i.causas || [];
+}
+function _mdaCausasGravar(id, idPar, causa, consequencia) {
+  return _mdaCausasGravarDemo(id, idPar, causa, consequencia);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que grava a causa e a consequência.'));
+}
+function _mdaCausasExcluir(id, idPar) {
+  return _mdaCausasExcluirDemo(id, idPar);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que exclui a causa e a consequência.'));
+}
+function _mdaCausasItem(id) { return estadoModeloAba.itens.filter(function(x) { return String(x.id) === String(id); })[0]; }
+function _mdaCausasRepintar(id) {
+  var i = _mdaCausasItem(id), todas = document.querySelectorAll('.ds-causas');
+  Array.prototype.forEach.call(todas, function(a) { if (i && a.dataset.escopo === 'mda' && a.dataset.chave === String(id)) a.outerHTML = _mdaCausasHTML(i); });
+}
+CausasConsequencias.registrar('mda', {
+  adicionar: function(id, causa, consequencia) { return _mdaCausasGravar(id, '', causa, consequencia); },
+  atualizar: function(id, idPar, causa, consequencia) { return _mdaCausasGravar(id, idPar, causa, consequencia); },
+  excluir: function(id, idPar, par) {
+    showConfirm('Excluir causa/consequência?', 'Deseja excluir a causa <strong>' + escapeHtml(par.causa) + '</strong>?', function() {
+      _mdaCausasExcluir(id, idPar).then(function() {
+        CausasConsequencias.descartar('mda', id, idPar);
+        _mdaCausasRepintar(id);
+      }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+    });
+  },
+  aoMudar: function(id) { _mdaCausasRepintar(id); }
+});
 // [/bloco]
 // [bloco:area-gaveta]
 // Celular: o toque no item abre a gaveta com a área de detalhe (na web ela abre abaixo da linha) e, antes dela, o texto inteiro das colunas de texto longo
@@ -18191,6 +18660,34 @@ function mdaCliqueLinha(ev, id) {
   // Desktop: linha comum → o clique abre o item. Selecionar é pela caixa (ou Ctrl+A).
   showMessage('info', 'Modelo', 'Abrir o item ' + id);
 }
+
+// [bloco:resumo]
+// ---- Área de resumo: cada cartão conta os itens (todos, não só os filtrados) e cada linha aplica o filtro da barra; a linha do filtro aplicado fica marcada.
+// Troque os cartões de exemplo pelos da tela (matriz, gráfico em .ds-grafico, números em .ds-kpis); a contagem vem da mesma lista que a tabela mostra.
+function _mdaResumoLinhas(campo, opcoes, tom) {
+  var e = estadoModeloAba, max = 1, cont = {};
+  e.itens.forEach(function(i) { cont[i[campo]] = (cont[i[campo]] || 0) + 1; });
+  opcoes.forEach(function(o) { max = Math.max(max, cont[o] || 0); });
+  return opcoes.filter(function(o) { return cont[o]; }).map(function(o) {
+    var sel = e[campo] === o;
+    return '<button type="button" class="ds-resumo__linha' + (sel ? ' is-selecionada' : '') + '" aria-pressed="' + sel + '" data-on-click="pages_modelo_aba.38" data-acampo="' + campo + '" data-avalor="' + escapeHtml(o) + '">'
+      + '<span>' + escapeHtml(o) + '</span>'
+      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + tom + '" style="width:' + Math.round(cont[o] / max * 100) + '%"></div></div>'
+      + '<span class="ds-resumo__n">' + cont[o] + '</span></button>';
+  }).join('');
+}
+function mdaResumoRender() {
+  var e = estadoModeloAba;
+  document.getElementById('mda-resumo').classList.toggle('hidden', !e.itens.length);   // nada cadastrado: sem resumo
+  document.getElementById('mda-resumo-status').innerHTML = _mdaResumoLinhas('status', MDA_STATUS, 'ds-tone-info');
+  document.getElementById('mda-resumo-tipo').innerHTML = _mdaResumoLinhas('tipo', MDA_TIPOS, 'ds-tone-success');
+  // faixa do celular: o resumo em uma linha (o essencial; o resto está nos cartões)
+  var execucao = e.itens.filter(function(i) { return i.status === 'Em Execução'; }).length;
+  document.querySelector('#mda-resumo-faixa > span').textContent = e.itens.length + (e.itens.length === 1 ? ' item' : ' itens') + ' · ' + execucao + ' em execução';
+}
+// clique numa linha: aplica o filtro (de novo na mesma linha, tira)
+function mdaResumoFiltrar(campo, valor) { mdaFiltrar(campo, estadoModeloAba[campo] === valor ? '' : valor); }
+// [/bloco]
 
 // [bloco:filtros]
 // ---- Filtros (menu suspenso único do sistema: abrirMenuSelecao) ----
@@ -18556,8 +19053,8 @@ function mdaDemoSituacao(st) {
 
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
-function mdaTipoAtual() { return mdaCasca ? 'revisar' : mdaCadeia ? 'cadeia' : mdaAreaGaveta ? 'area-gaveta' : (mdaSubtabela ? (mdaResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdaExpansao); }
-var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+function mdaTipoAtual() { return mdaAreaCausas ? 'area-causas' : mdaCasca ? 'revisar' : mdaCadeia ? 'cadeia' : mdaAreaGaveta ? 'area-gaveta' : (mdaSubtabela ? (mdaResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdaExpansao); }
+var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdaCenariosGaveta() {
   var atual = mdaTipoAtual();
   var itens = MDA_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdaTipo('" + t[0] + "')" }); });
@@ -18565,8 +19062,8 @@ function mdaCenariosGaveta() {
 }
 function mdaTipo(tipo) {
   mdaCasca = null; mdaRev = null; mdaCadeia = tipo === 'cadeia'; mdaResultados = tipo === 'arvore-subtabela-resultados' || mdaCadeia; mdaSubtabela = tipo === 'arvore-subtabela' || mdaResultados;
-  mdaAreaGaveta = tipo === 'area-gaveta';
-  mdaExpansao = tipo === 'revisar' || mdaAreaGaveta ? 'area' : (mdaSubtabela ? 'arvore' : tipo);
+  mdaAreaGaveta = tipo === 'area-gaveta'; mdaAreaCausas = tipo === 'area-causas';
+  mdaExpansao = tipo === 'revisar' || mdaAreaGaveta || mdaAreaCausas ? 'area' : (mdaSubtabela ? 'arvore' : tipo);
   mdaCenario(null);
   if (tipo === 'revisar') mdaCascaIniciar(); else mdaCascaEntregar();
 }
@@ -18575,6 +19072,28 @@ function mdaCenario(qtd) {
   var dados = mdaCadeia ? _mdaCadeiaDados() : mdaSubtabela ? _mdaSubtabelaDados() : mdaExpansao === 'arvore' ? _mdaArvoreDados() : _mdaDados();
   mdaCenarioVazio = qtd === 0; mdaReorg = false; estadoModeloAba.itens = qtd === null ? dados : dados.slice(0, qtd);
   _mdaVoltarAoInicio(); mdaSel.limpar(); mdaRender();
+}
+// Cena "Com área de causas": os dados ficam em memória (a tela real troca isto pela rota que grava); "Adicionar ação" faz o papel da ação específica da tela.
+var mdaCausasPares = {};
+function _mdaCausasDemo(i) {
+  return mdaCausasPares[i.id] || (mdaCausasPares[i.id] = [
+    { id: '1', causa: 'Equipe reduzida no período', consequencia: 'Atraso na entrega', acoes: 1 },
+    { id: '2', causa: 'Verba contingenciada', consequencia: 'Meta do ano não cumprida', acoes: 0 }
+  ]);
+}
+function _mdaCausasGravarDemo(id, idPar, causa, consequencia) {
+  var pares = _mdaCausasDemo(_mdaCausasItem(id));
+  if (idPar) pares.forEach(function(p) { if (p.id === idPar) { p.causa = causa; p.consequencia = consequencia; } });
+  else pares.push({ id: String(Date.now()), causa: causa, consequencia: consequencia, acoes: 0 });
+  return Promise.resolve();
+}
+function _mdaCausasExcluirDemo(id, idPar) {
+  mdaCausasPares[id] = _mdaCausasDemo(_mdaCausasItem(id)).filter(function(p) { return p.id !== idPar; });
+  return Promise.resolve();
+}
+function mdaCausasAcao(id, idPar) {
+  _mdaCausasDemo(_mdaCausasItem(id)).forEach(function(p) { if (p.id === idPar) p.acoes = (p.acoes || 0) + 1; });
+  _mdaCausasRepintar(id);
 }
 // [/bloco]
 
@@ -18662,6 +19181,8 @@ function mdaListaMenu() {
 uiRegistrarAcoes('pages_modelo_aba', {
   '1': function () { showMessage('info', 'Modelo', 'Ação do botão da aba'); },   // [bloco:acao-aba]
   '36': function () { showMessage('info', 'Modelo', 'Na página real, abre a outra aba'); },   // [bloco:demo]
+  '37': function () { uiResumoAlternar(this); },   // [bloco:resumo]
+  '38': function () { mdaResumoFiltrar(this.dataset.acampo, this.dataset.avalor); },   // [bloco:resumo]
   '23': function () { mdaModo(Array.prototype.indexOf.call(this.parentNode.children, this)); },   // [bloco:modos]
   '28': function () { uiFerramentasAlternar(this); },
   '29': function () { mdaReorganizar(); },   // [bloco:reorganizar]
@@ -18769,8 +19290,7 @@ function mdcRenderAbas() {
     var ativa = a.id === e.ativa;
     return '<button type="button" role="tab" id="mdc-tab-' + a.id + '" aria-selected="' + ativa + '" class="ds-tabs-nav__item' + (ativa ? ' active' : '') + '" data-on-click="ui.chamar" data-chamada-click="mdcAbrirAba(\'' + a.id + '\')">'
       + '<span class="material-symbols-outlined">' + a.icone + '</span><span>' + escapeHtml(a.rotulo) + '</span>'
-      + (e.contagens[a.id] != null ? '<span class="ds-tab-count">' + e.contagens[a.id] + '</span>' : '')   // [bloco:abas-contador]
-      + (e.alertas[a.id] ? '<span class="ds-tab-count ds-tab-count--alerta" data-title="' + escapeHtml(e.alertas[a.id].titulo) + '">' + e.alertas[a.id].n + '</span>' : '')   // [bloco:abas-alerta]
+      + mdcContadorAba(e.contagens[a.id], e.alertas[a.id])   // [bloco:abas-contador|abas-alerta]
       + '</button>';
   }).join('');
   _mdcAbasOrdem.atualizar();   // [bloco:abas-config]   (a ordem por arrastar é preferência do usuário)
@@ -18784,6 +19304,15 @@ function mdcContagem(id, n) { estadoModeloCasca.contagens[id] = n; mdcRenderAbas
 // [bloco:abas-alerta]
 // itens da aba que exigem ação de quem abre (âmbar, com dica): informados pela aba (na tela real, pelo SDK do app e já na abertura, pelo servidor); 0 some
 function mdcAlerta(id, n, titulo) { estadoModeloCasca.alertas[id] = n ? { n: n, titulo: titulo || '' } : null; mdcRenderAbas(); }
+// [/bloco]
+// [bloco:abas-contador|abas-alerta]
+// UM só contador por aba (design_system.md, "Contador da aba"): o total de itens; com alerta, o mesmo contador fica âmbar e o motivo
+// (que já traz o número) vai na dica. Aba sem total mostra o número do alerta.
+function mdcContadorAba(n, alerta) {
+  if (alerta) return '<span class="ds-tab-count ds-tab-count--alerta" data-title="' + escapeHtml(alerta.titulo) + '">' + (n != null ? n : alerta.n) + '</span>';   // [bloco:abas-alerta]
+  if (n != null) return '<span class="ds-tab-count">' + n + '</span>';   // [bloco:abas-contador]
+  return '';
+}
 // [/bloco]
 // garante a aba montada nesta carga do registro (na tela real, carrega o app e lhe envia o registro). O espaço da aba é criado uma vez
 // e reaproveitado (o conteúdo injetado de um app não se recria). A tela cujas abas dependem umas das outras monta todas na carga, por aqui
@@ -21840,8 +22369,7 @@ function detRenderAbas() {
     var ativa = a.id === e.ativa;
     return '<button type="button" role="tab" id="det-tab-' + a.id + '" aria-selected="' + ativa + '" class="ds-tabs-nav__item' + (ativa ? ' active' : '') + '" data-on-click="ui.chamar" data-chamada-click="detAbrirAba(\'' + a.id + '\')">'
       + '<span class="material-symbols-outlined">' + a.icone + '</span><span>' + escapeHtml(a.rotulo) + '</span>'
-      + (e.contagens[a.id] != null ? '<span class="ds-tab-count">' + e.contagens[a.id] + '</span>' : '')
-      + (e.alertas[a.id] ? '<span class="ds-tab-count ds-tab-count--alerta" data-title="' + escapeHtml(e.alertas[a.id].titulo) + '">' + e.alertas[a.id].n + '</span>' : '')
+      + detContadorAba(e.contagens[a.id], e.alertas[a.id])
       + '</button>';
   }).join('');
   _detAbasOrdem.atualizar();   // a ordem por arrastar é preferência do usuário
@@ -21852,6 +22380,13 @@ function detRenderAbas() {
 function detContagem(id, n) { estadoPlanoDetalhe.contagens[id] = n; detRenderAbas(); }
 // itens da aba que exigem ação de quem abre (âmbar, com dica): informados pela aba (na tela real, pelo SDK do app e já na abertura, pelo servidor); 0 some
 function detAlerta(id, n, titulo) { estadoPlanoDetalhe.alertas[id] = n ? { n: n, titulo: titulo || '' } : null; detRenderAbas(); }
+// UM só contador por aba (design_system.md, "Contador da aba"): o total de itens; com alerta, o mesmo contador fica âmbar e o motivo
+// (que já traz o número) vai na dica. Aba sem total mostra o número do alerta.
+function detContadorAba(n, alerta) {
+  if (alerta) return '<span class="ds-tab-count ds-tab-count--alerta" data-title="' + escapeHtml(alerta.titulo) + '">' + (n != null ? n : alerta.n) + '</span>';
+  if (n != null) return '<span class="ds-tab-count">' + n + '</span>';
+  return '';
+}
 // garante a aba montada nesta carga do registro (na tela real, carrega o app e lhe envia o registro). O espaço da aba é criado uma vez
 // e reaproveitado (o conteúdo injetado de um app não se recria). A tela cujas abas dependem umas das outras monta todas na carga, por aqui
 function detGarantirAba(id) {
