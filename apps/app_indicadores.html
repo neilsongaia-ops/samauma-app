@@ -32,15 +32,15 @@
 
 
 <!-- ARQUIVO: app_indicadores_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,campo-acao,campo-data,campo-numero-unidade,campo-texto,campo-url,campos-condicionais,contador,contexto,destaque,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,campo-acao,campo-data,campo-numero-unidade,campo-texto,campo-url,campos-condicionais,contador,contexto,destaque,etapa-recusas,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
 
-  <div id="imd-modal" class="modal-overlay hidden" data-app-portal="1" data-fechar="imdFechar">
+  <div id="imd-modal" class="modal-overlay hidden" data-app-portal="1" data-fechar="imdCancelar">
     <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="imd-titulo">
 
-      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="imdFechar()" data-title="Fechar" aria-label="Fechar">
+      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="imdCancelar()" data-title="Fechar" aria-label="Fechar">
         <span class="material-symbols-outlined">close</span>
       </button>
 
@@ -63,6 +63,15 @@
           </div>
           <div class="wizard-steps-viewport" id="imd-rolagem">
           <form id="imd-form" novalidate>
+
+            <!-- 0 RECUSAS: primeira etapa só ao corrigir um item recusado na análise (imdAbrirCorrecao): quem recusou, o motivo e cada campo recusado numa caixa de destaque (nome e valor) -->
+            <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-recusas">
+              <div class="ds-stack ds-stack--2 ds-wizard__largo">
+                <span class="ds-texto-leve" id="imd-recusa-quem"></span>
+                <p id="imd-recusa-motivo"></p>
+              </div>
+              <div class="ds-wizard__largo" id="imd-recusa-campos"></div>
+            </section>
 
             <!-- 1 IDENTIFICAÇÃO -->
             <section class="wizard-step ds-wizard__grade" id="imd-etapa-1">
@@ -190,7 +199,7 @@
           </div>
 
           <div class="ds-wizard__rodape">
-            <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="imdFechar()">Cancelar</button>
+            <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="imdCancelar()">Cancelar</button>
             <div class="ds-wizard__rodape-dir">
               <button type="button" class="ds-btn ds-btn--ghost hidden" id="imd-voltar" data-on-click="ui.chamar" data-chamada-click="imdIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
               <button type="button" class="ds-btn ds-btn--primary" id="imd-continuar" data-on-click="ui.chamar" data-chamada-click="imdAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
@@ -204,9 +213,10 @@
 
 <script>
 // Modal do indicador (criar, editar, usar existente, consolidar). O servidor impõe de novo toda regra daqui (apiSalvarIndicador / apiAtualizarIndicador).
-// Entrada única: imdAbrir({ idElemento }) cria a partir de um elemento; imdAbrir({}) cria escolhendo o elemento; imdAbrir({ idIndicador }) edita.
-var IMD_ETAPAS = ['Identificação', 'Medição', 'Responsáveis', 'Consolidação', 'Referência'];
-var IMD_ETAPA_CONSOLIDACAO = 3;   // só entra na trilha com "Consolidar" ligado
+// Entrada única: imdAbrir({ idElemento }) cria a partir de um elemento; imdAbrir({}) cria escolhendo o elemento; imdAbrir({ idIndicador }) edita;
+// imdAbrirCorrecao(id, recusa) edita um indicador recusado na análise, começando pela etapa Recusas.
+var IMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Responsáveis', 'Consolidação', 'Referência'];
+var IMD_ETAPA_CONSOLIDACAO = 4;   // só entra na trilha com "Consolidar" ligado
 var IMD_GRUPO_MESMO_PLANO = '__mesmo_plano__';
 var IMD_ROTULO_LIGACAO = { PAI: 'Elemento pai', FILHO: 'Elemento filho', RELACIONADO: 'Relacionado' };
 // campos da definição: travados quando o indicador vem de "Usar existente" (nome, medida e linha de base são do indicador existente)
@@ -220,8 +230,12 @@ var imdConsOriginal = '';   // assinatura dos obrigados ao abrir a edição: só
 var imdVinculosMapa = {}, imdVinculosEscolhidos = {}, imdVinculosDe = '';   // vínculos a escolher: { idUsuario: [{ idServidor, matricula, unidade }] }
 var imdExistente = null, imdExistentes = null, imdPromExistentes = null, imdSusp = null, imdSuspFiltro = '';
 var imdSugDispensada = false, imdSuspAuto = false;
+var imdRecusa = null;   // a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] }
+var imdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 
 function imdEl(id) { return document.getElementById(id); }
+// a seção da etapa k (índice de IMD_ETAPAS) vem da ordem no formulário
+function imdSecao(k) { return imdEl('imd-form').querySelectorAll(':scope > .wizard-step')[k]; }
 function imdPlano() { return (_indCtx && _indCtx.plano) || (dadosDetalhados && dadosDetalhados.plano) || null; }
 function imdErroServidor(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message || String(err))); }
 
@@ -418,25 +432,25 @@ function imdIniciarSeletores() {
   imdSel = {};
   imdSel.elem = SeletorLista.criar({
     containerId: 'imd-selelem', semGrupos: true, filtrosTipo: true, unico: true,
-    getOpcoes: function() { return imdOpcoesElementos(); }, getLimite: function() { return null; }, onChange: function() { imdAoMudarElemento(); imdTrilha(); },
+    getOpcoes: function() { return imdOpcoesElementos(); }, getLimite: function() { return null; }, onChange: function() { imdAoMudarElemento(); imdMudou(); },
     textos: { rotulo: 'Elemento do plano', icone: 'category', cor: 'elemento', obrigatorio: true, ajuda: '', placeholder: 'Selecione o elemento', vazio: 'Nenhum elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Elemento do plano escolhido', telaTitulo: 'Elemento do plano', telaBusca: 'Buscar elementos deste plano', remover: 'Remover ' }
   });
   imdSel.extra = SeletorLista.criar({
     containerId: 'imd-selelemextra', semGrupos: true, filtrosTipo: true,
     getOpcoes: function() { return imdOpcoesElementos(imdElementoPrincipal()); },
     getLimite: function() { var l = _indConfig.elementosLimite; return (l === null || l === undefined) ? null : Math.max(0, l - 1); },
-    onChange: function() { imdAtualizarGrupos(); imdAtualizarEscopo(); imdTrilha(); },
+    onChange: function() { imdAtualizarGrupos(); imdAtualizarEscopo(); imdMudou(); },
     textos: { rotulo: 'Também aferido em', icone: 'category', cor: 'elemento', ajuda: 'Outros elementos deste plano em que este mesmo indicador também é aferido. O elemento do plano continua sendo o principal.', vazio: 'Nenhum outro elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Outros elementos escolhidos', telaTitulo: 'Também aferido em', telaBusca: 'Buscar elementos deste plano', remover: 'Remover ' }
   });
   imdSel.sup = SeletorLista.criar({
     containerId: 'imd-selsup', getOpcoes: imdOpcoesSuperiores, getTodasOpcoes: imdTodasSuperiores,
-    getLimite: function() { return _indConfig.vinculoIndicadorLimite; }, onChange: function() { imdTrilha(); },
+    getLimite: function() { return _indConfig.vinculoIndicadorLimite; }, onChange: imdMudou,
     textos: { rotulo: 'Contribui para indicador superior', icone: 'north_east', cor: 'indicador', ajuda: 'Indicadores que serão impactados pelos resultados deste indicador: os de elementos superiores (planos superiores) e os de elementos pai, filho ou relacionados neste plano.', vazio: 'Nenhum indicador disponível: os elementos deste indicador não têm elementos superiores, pai, filho ou relacionados com indicadores.', vazioBusca: ' entre os indicadores disponíveis', desativado: 'O vínculo com indicadores superiores está desativado neste plano.', chipsAria: 'Indicadores superiores escolhidos', telaTitulo: 'Contribui para', telaBusca: 'Buscar indicadores', remover: 'Remover vínculo com ' }
   });
   imdSel.resp = SeletorResponsaveis.criar({
     containerId: 'imd-selresp', label: 'Responsáveis pela coleta', helpText: 'Unidades ou servidores que lançam os resultados deste indicador. Pode adicionar mais de um.',
     getUnidades: function() { return imdEscopo.unidades; }, getUsuarios: function() { return imdUsuarios; },
-    getLimite: function() { return _indConfig.respIndicadorLimite; }, getObrigatorio: function() { return !!_indConfig.respObrigatorio; },
+    getLimite: function() { return _indConfig.respIndicadorLimite; }, getObrigatorio: function() { return !!_indConfig.respObrigatorio; }, onChange: imdMudou,
     textoLimite: function(l) { return 'Este plano permite até ' + l + ' responsáve' + (l === 1 ? 'l' : 'is') + ' pela coleta por indicador. Remova um para incluir outro.'; },
     filtroUsuarios: function(lista) {
       var unidades = new Set(imdEscopo.unidades.map(function(u) { return String(u.id); })), exclusivos = new Set(imdEscopo.exclusivos.map(String));
@@ -444,13 +458,13 @@ function imdIniciarSeletores() {
     }
   });
   imdSel.linhas = ListaLinhas.criar({
-    containerId: 'imd-linhas', limite: 20, minimo: 1, adicionar: 'Adicionar variável', onChange: function() { imdTrilha(); },
+    containerId: 'imd-linhas', limite: 20, minimo: 1, adicionar: 'Adicionar variável', onChange: imdMudou,
     campos: [{ chave: 'nome', rotulo: 'Nome da variável', placeholder: 'Ex.: D', maxlength: 30, obrigatorio: true }, { chave: 'rotulo', rotulo: 'Rótulo', placeholder: 'Ex.: Docentes', maxlength: 100 }]
   });
   // quem compõe o consolidado: unidades abaixo da unidade do plano e pessoas com exercício nelas
   imdSel.cons = SeletorResponsaveis.criar({
     containerId: 'imd-selcons', label: 'Quem compõe o consolidado', helpText: 'Unidades abaixo da sua e pessoas que lançam as variáveis. Cada uma lança a sua parte e o total vira o valor deste indicador.', filtroCompetencia: false,
-    onChange: function() { imdVinculosAtualizar(); imdTrilha(); },
+    onChange: function() { imdVinculosAtualizar(); imdMudou(); },
     getUnidades: function() { var pl = imdPlano(); return pl ? imdUnidadesDe(pl.idUnidade, false) : []; }, getUsuarios: function() { return imdUsuarios; },
     filtroUsuarios: function(lista) {
       var pl = imdPlano(), unidades = new Set(pl ? imdUnidadesDe(pl.idUnidade, true).map(function(u) { return String(u.id); }) : []);
@@ -459,11 +473,11 @@ function imdIniciarSeletores() {
   });
   modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);
   var form = imdEl('imd-form');
-  form.addEventListener('input', function(e) { imdLimparErro(e.target); imdTrilha(); });
+  form.addEventListener('input', function(e) { imdLimparErro(e.target); imdMudou(); });
   form.addEventListener('change', function(e) {
     imdLimparErro(e.target);
     if (e.target.id === 'imd-freq') { imdContinuo(); imdAtualizarSwitches(); }
-    imdTrilha();
+    imdMudou();
   });
   modal.addEventListener('click', function() { setTimeout(imdTrilha, 0); });
   modal.addEventListener('keydown', imdTeclado);
@@ -479,6 +493,8 @@ function imdIndicadorPorId(id) {
 function imdAbrirDoElemento(idElemento) { imdAbrir({ idElemento: idElemento }); }
 function imdAbrirEdicao(idIndicador) { imdAbrir({ idIndicador: idIndicador }); }
 function imdAbrirNovo() { imdAbrir({}); }
+function imdAbrirCorrecao(idIndicador, recusa) { imdAbrir({ idIndicador: idIndicador, recusa: recusa }); }
+// op: {} novo · { idElemento } novo a partir do elemento · { idIndicador } edição · { idIndicador, recusa } correção de um recusado na análise
 function imdAbrir(op) {
   op = op || {};
   var pl = imdPlano();
@@ -487,7 +503,8 @@ function imdAbrir(op) {
   if (op.idIndicador && !ind) { showMessage('error', 'Erro', 'Indicador não encontrado nos dados carregados.'); return; }
   if (!ind && !op.idElemento && !imdElementosDoPlano().length) { showMessage('warning', 'Atenção', 'Cadastre pelo menos um elemento do plano antes de criar indicadores.'); return; }
 
-  imdEtapa = 0; imdSaiu = {}; imdSalvando = false;
+  imdSaiu = {}; imdSalvando = false;
+  imdRecusa = (ind && op.recusa) || null;
   imdEdicao = !!ind; imdIdEdicao = ind ? String(ind.id) : ''; imdUltimaAlteracao = ind ? ind.ultimaAlteracao : 0;
   imdExistente = null; imdExistentes = null; imdPromExistentes = null; imdSugDispensada = false;
   imdEl('imd-form').reset();
@@ -531,6 +548,9 @@ function imdAbrir(op) {
   bloquearFundo();
   imdContinuo();
   imdAtualizarSwitches();
+  imdRecusaMostrar();
+  imdAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
+  imdEtapa = imdPassos()[0];
   imdRender(0);
   SeletorOpcao.sincronizar(modal);
   uiContadoresAtualizar(modal);
@@ -560,6 +580,12 @@ function imdPreencherEdicao(ind) {
   imdEl('imd-fonte').value = ind.fonteDados || '';
 }
 function imdFechar() { clearTimeout(imdTimer); if (imdSusp) imdSusp.fechar(true); imdEl('imd-modal').classList.add('hidden'); desbloquearFundo(); }
+// Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
+function imdMudou() { imdAlterado = true; imdTrilha(); }
+function imdCancelar() {
+  if (!imdAlterado) { imdFechar(); return; }
+  showConfirm('Descartar alterações?', 'O que foi preenchido neste formulário será perdido.', imdFechar);
+}
 
 // Travas da definição (frequência, regra, intervalo, início e vínculos): só na EDIÇÃO e fora da janela de elaboração/revisão. O servidor aplica a mesma regra.
 function imdAplicarTrava() {
@@ -630,13 +656,15 @@ function imdVinculosDesenhar(pessoas) {
 }
 
 // ---------- etapas ----------
-// etapas que valem agora (índices de IMD_ETAPAS): a Consolidação só com o interruptor ligado
+// etapas que valem agora (índices de IMD_ETAPAS): a Recusas só ao corrigir um item recusado; a Consolidação só com o interruptor ligado
 function imdPassos() {
-  return IMD_ETAPAS.map(function(n, k) { return k; }).filter(function(k) { return k !== IMD_ETAPA_CONSOLIDACAO || imdConsolidando(); });
+  var passos = IMD_ETAPAS.map(function(n, k) { return k; });
+  if (!imdRecusa) passos.shift();
+  return passos.filter(function(k) { return k !== IMD_ETAPA_CONSOLIDACAO || imdConsolidando(); });
 }
 // obrigatórios da etapa k: campos [required] e [data-obrig-cond] à vista, mais os seletores e as variáveis que estiverem NELA (a posição vem do HTML)
 function imdObrigatorios(k) {
-  var etapa = imdEl('imd-etapa-' + (k + 1)), lista = [];
+  var etapa = imdSecao(k), lista = [];
   // a etapa fora da tela também fica hidden: só conta como oculto o campo escondido DENTRO dela (ex.: intervalo da frequência Personalizada)
   var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
   etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) { if (!oculto(c) && !c.disabled) lista.push({ el: c, ok: String(c.value || '').trim() !== '' }); });
@@ -664,7 +692,7 @@ function imdTrilha() {
 function imdRender(sentido) {
   var passos = imdPassos(), pos = passos.indexOf(imdEtapa);
   IMD_ETAPAS.forEach(function(n, k) {
-    var p = imdEl('imd-etapa-' + (k + 1));
+    var p = imdSecao(k);
     p.classList.toggle('hidden', k !== imdEtapa);
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === imdEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
@@ -681,7 +709,7 @@ function imdRender(sentido) {
   setTimeout(imdFocarPrimeiro, 60);
 }
 function imdFocarPrimeiro() {
-  var etapa = imdEl('imd-etapa-' + (imdEtapa + 1));
+  var etapa = imdSecao(imdEtapa);
   var alvo = Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), textarea, select, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly && !c.disabled; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
   if (alvo) alvo.focus({ preventScroll: true });
 }
@@ -897,6 +925,21 @@ function imdPayload() {
   if (imdEdicao) { dados.id = imdIdEdicao; dados.ultimaAlteracao = imdUltimaAlteracao; }
   return dados;
 }
+// ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
+// Sem campos, o indicador inteiro foi recusado. O valor vem da aba: enquanto o item está recusado, os campos recusados não mudaram.
+function imdRecusaMostrar() {
+  if (!imdRecusa) return;
+  var r = imdRecusa, campos = r.campos || [];
+  imdEl('imd-recusa-quem').textContent = (campos.length ? 'Recusado' : 'O indicador inteiro foi recusado') + (r.quem ? ' por ' + r.quem : '') + (r.em ? ' em ' + r.em : '');
+  var motivo = imdEl('imd-recusa-motivo');
+  motivo.textContent = r.motivo || ''; motivo.classList.toggle('hidden', !r.motivo);
+  imdEl('imd-recusa-campos').innerHTML = campos.length ? imdRecusaListaHtml(campos) : '';
+}
+function imdRecusaValorHtml(v) { return v ? escapeHtml(v) : '<span class="ds-texto-leve">Em branco</span>'; }
+function imdRecusaListaHtml(campos) {
+  return '<div class="ds-stack ds-stack--2">' + campos.map(function(c) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(c.rotulo) + '</span><span class="ds-destaque__texto">' + imdRecusaValorHtml(c.valor) + '</span></div>'; }).join('') + '</div>';
+}
+
 function imdSalvar() {
   if (imdSalvando) return;
   var passos = imdPassos();
@@ -924,7 +967,7 @@ function imdSalvar() {
 
 // ---------- teclado ----------
 function imdTeclado(e) {
-  if (e.key === 'Escape') { if (!imdEl('imd-modal').querySelector('.selsup-tela')) { e.preventDefault(); imdFechar(); } return; }
+  if (e.key === 'Escape') { if (!imdEl('imd-modal').querySelector('.selsup-tela')) { e.preventDefault(); imdCancelar(); } return; }
   if (e.key === 'Enter' && !e.shiftKey) {
     var t = e.target;
     if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-imd-seletor')) return;
@@ -1772,8 +1815,12 @@ function inaRevAtividade(id) {
   var cont = inaRevJanela('Atividade · ' + inaRevNomeItem(id), '', window.innerWidth > 768 ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo()">Fechar</button>' : '');
   if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum parecer para este item.</p>';
 }
-// Corrigir = editar o indicador; gravado, a aba recarrega e o servidor passa o item a "alterado"
-function inaRevCorrigir(id) { imdAbrirEdicao(id); }
+// Corrigir = editar o indicador começando pela etapa Recusas; gravado, a aba recarrega e o servidor passa o item a "alterado".
+// O valor de cada campo é o atual: enquanto o item está recusado, os campos recusados não mudaram (mudar um deles o passa a "alterado").
+function inaRevCorrigir(id) {
+  var p = inaRevEstado(id).p || {}, i = { id: id };
+  imdAbrirCorrecao(id, { quem: p.quem, em: p.q, motivo: p.motivo, campos: (p.campos || []).map(function(k) { return { rotulo: inaCampoRotulo(k), valor: inaCampoValor(i, k) }; }) });
+}
 function inaRevPodeCorrigir(id) { return !!inaRev && inaRev.devolvida && _indPermiteEdicao() && inaRevEstado(id).st === 'RECUSADO'; }
 // as decisões em lote (barra de seleção) só para quem revisa
 function inaRevPagina() {
