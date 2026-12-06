@@ -327,7 +327,7 @@ body.high-contrast .risco-nat-chip.active { background: #000; border-color: #fff
 
 <!-- A ABA RISCOS (gerada do modelo da aba: resumo com a matriz, filtros, tabela, causas, painel e revisão item a item) -->
 <!-- ARQUIVO: app_riscos_aba.html
-     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas,area-gaveta,aviso-item,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item ordem:situacao;responsavel avisos:nome]
+     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <!-- A ABA: a seção que o app injeta na página hospedeira -->
@@ -511,7 +511,7 @@ function rsaAvisoMobile(i) {
   todos.sort(function(a, b) { return RSA_GRAVIDADE.indexOf(a.tom) - RSA_GRAVIDADE.indexOf(b.tom); });
   return todos.length ? { tom: todos[0].tom, t: todos[0].texto } : null;
 }
-var RSA_BADGE = { success: 'ds-badge--success', warning: 'ds-badge--warning', danger: 'ds-badge--danger', info: 'ds-badge--info', pending: 'ds-badge--pending', 'risco-alto': 'ds-badge--risco-alto' };
+var RSA_BADGE = { success: 'ds-badge--success', warning: 'ds-badge--warning', danger: 'ds-badge--danger', info: 'ds-badge--info', pending: 'ds-badge--pending' };
 var estadoAbaRiscos = {
   itens: [],
   busca: '',
@@ -528,7 +528,7 @@ var _rsaIniciada = false;   // initAbaRiscos roda uma vez por montagem da aba (o
 var RSA_NIVEIS = ['RE', 'RA', 'RM', 'RB'];
 // os rótulos dos níveis, na ordem do filtro (lidos na hora: as constantes dos riscos vêm do script do app, que roda depois deste)
 function rsaNiveisRotulos() { return RSA_NIVEIS.map(function(n) { return _RISCO_NIVEL_ROTULO[n]; }); }
-var RSA_NIVEL_TOM = { RB: 'success', RM: 'warning', RA: 'risco-alto', RE: 'danger' };
+var RSA_NIVEL_PONTO = { RB: 'nivel-baixo', RM: 'nivel-medio', RA: 'nivel-alto', RE: 'nivel-extremo' };   // selo do nível: neutro, só a bolinha na cor do nível (como a situação do plano)
 var RSA_NIVEL_BARRA = { RB: 'ds-tone-success', RM: 'ds-tone-warning', RA: 'ds-tone-risco-alto', RE: 'ds-tone-danger' };   // preenchimento da barra no Por nível
 var RSA_NIVEL_CELULA = { RB: '', RM: ' rsc-cel--RM', RA: ' rsc-cel--RA', RE: ' rsc-cel--RE' };   // cor da célula da matriz (Baixo é a cor padrão da célula)
 
@@ -550,12 +550,12 @@ function _rsaMapear() {
   return _riscosCache.map(function(r) {
     var pend = _riscoPendente(r), cob = _riscoCobertura(r), resps = r.responsaveis || [], avisos = {}, alerta = null;
     var nivel = r.nivelRisco || 'RM';
-    if (pend && podeEditar) alerta = { tom: RSA_NIVEL_TOM[nivel], texto: 'Sem ação', acao: 'Definir tratamento', icone: 'add' };
+    if (pend && podeEditar) alerta = { tom: 'danger', texto: 'Sem ação', acao: 'Definir tratamento', icone: 'add' };
     else if (pend) avisos.nome = { tom: 'danger', texto: 'Sem ação de tratamento' };   // quem não edita vê o caso, sem a ação
     else if (cob.descobertas) avisos.nome = { tom: 'warning', texto: cob.descobertas + (cob.descobertas === 1 ? ' causa sem ação' : ' causas sem ação') };
     var pesoP = Number(r.pesoProbabilidade) || 0, pesoI = Number(r.pesoImpacto) || 0;
     return {
-      id: String(r.id), nome: r.risco || '', nivel: nivel, status: _RISCO_NIVEL_ROTULO[nivel] || '—',
+      id: String(r.id), nome: r.risco || '', nivel: nivel, status: _RISCO_NIVEL_ROTULO[nivel] || '—', tipo: _RISCO_NIVEL_ROTULO[nivel] || '—',   // tipo = o nível, à esquerda da 1ª linha do celular
       resp: resps[0] ? resps[0].nome : '', respTipo: resps[0] ? resps[0].tipo : '', respAdic: resps.slice(1).map(function(x) { return x.nome; }),
       respNomes: resps.map(function(x) { return x.nome; }), naturezas: r.naturezasRisco || [],
       pi: (r.probabilidade || '') + '|' + (r.impacto || ''), prazo: (r.probabilidade || '—') + ' × ' + String(r.impacto || '—').toLowerCase(),
@@ -572,6 +572,14 @@ function rsaAtualizar() {
   estadoAbaRiscos.itens = _rsaMapear();
   if (_rsaIniciada) { rsaPublicarAcoes(); rsaRender(); } else initAbaRiscos();
   if (rsaPainelId) { if (_riscoPorId(rsaPainelId)) rsaDetalhes(rsaPainelId); else rsaDetalhesFechar(); }
+  _rsaCausasNaGaveta();
+}
+// Celular: a área de causas aberta na gaveta do item acompanha cada mudança e releitura (a da lista já se redesenhou com ela)
+function _rsaCausasNaGaveta() {
+  Array.prototype.forEach.call(document.querySelectorAll('.ds-sheet .ds-causas[data-escopo="rsa"]'), function(a) {
+    var i = estadoAbaRiscos.itens.filter(function(x) { return x.id === a.dataset.chave; })[0];
+    if (i) a.outerHTML = _rsaCausasHTML(i);
+  });
 }
 // Outro plano: a aba volta ao estado inicial (filtros, ordem, seleção, abertos e painel)
 function rsaReiniciar() {
@@ -581,7 +589,7 @@ function rsaReiniciar() {
   rsaAbertos = {};
   if (rsaSel) rsaSel.limpar();
   var busca = document.getElementById('rsa-busca'); if (busca) busca.value = '';
-  var rot = document.getElementById('rsa-ord-rotulo'); if (rot) rot.textContent = RSA_ROTULOS.prioridade;
+  var rot = document.getElementById('rsa-ord-rotulo'); if (rot) rot.textContent = rsaOrdRotulo('prioridade');
   if (rsaPainelId) rsaDetalhesFechar();
   if (_rsaIniciada) rsaRender();
 }
@@ -799,9 +807,11 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     var rec = rsaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o título já é riscado em todo item recusado
     var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : '<span class="ds-texto-leve">—</span>';
     resp = rsaRiscar(rec, 'Responsaveis', resp);
-    var stBadge = uiBadgeHTML(i.status, RSA_NIVEL_TOM[i.nivel]);   // nível do risco: o tom de cada nível (Alto = laranja do risco)
+    var stBadge = uiBadgeHTML(i.status, RSA_NIVEL_PONTO[i.nivel]);   // nível do risco: neutro com a bolinha do nível; cor cheia só no alerta
+    var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // no computador a informação já está numa coluna
+    var piRecusado = rec.indexOf('Probabilidade') > -1 || rec.indexOf('Impacto') > -1;   // nível e última coluna vêm de probabilidade × impacto: recusar um dos dois os risca
+    if (piRecusado) tipoHtml = tipoHtml.replace(/^<span/, '<span data-recusado');
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
-    var piRecusado = rec.indexOf('Probabilidade') > -1 || rec.indexOf('Impacto') > -1;   // a última coluna é probabilidade × impacto: recusar um dos dois a risca
     if (piRecusado) tdVig = tdVig.replace(/^<td/, '<td data-recusado');
     var linha4 = '';   // 4ª linha do celular
     linha4 = rsaRevLinha4(i) || linha4;
@@ -813,7 +823,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div>'
       + '</div></td>';
     // Item que pede uma ação: a última coluna vira célula de decisão (botão de pendência sempre visível + ⋮); o motivo vai no tooltip do botão
-    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary', 'risco-alto': 'ds-btn--pendencia-ra' };
+    var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
     if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="app_riscos_aba.27" data-aclick0="' + escapeHtml(i.id) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('rsa-' + i.id, _rsaAcoes(i, true), { maxDireto: 0 }) + '</div>'
       + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('rsa-m-' + i.id, [{ icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "rsaAcaoAlerta('" + escapeJsAttr(i.id) + "')", principal: true }].concat(_rsaAcoes(i, true)), { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
     if (rsaRev) celulaAcoes = rsaRevCelula(i) || celulaAcoes;   // Aprovar/Recusar no lugar do destaque
@@ -836,6 +846,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
       + celCheck
       + celSeta
       + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
+      + tipoHtml
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(i.nome) + '">'
       + escapeHtml(i.nome) + '</div>'
       + rsaAvisoCelula(i, 'nome')
@@ -849,11 +860,11 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<div class="ds-tabela__prog">' + linha4 + '</div>'
       + '</td>';
     tbody.appendChild(tr);
-    // 3ª linha do celular: alerta (só o de fato), nível e responsável
+    // 3ª linha do celular: alerta (só o de fato), responsável e naturezas (o nível está na 1ª linha)
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + RSA_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
-    metaItens.push(stBadge);
     metaItens.push(resp);
+    i.naturezas.forEach(function(n) { metaItens.push(rsaRiscar(rec, 'NaturezasRisco', '<span class="ds-badge ds-badge--neutral">' + escapeHtml(n) + '</span>')); });
     if (rsaRev) metaItens = rsaRevMeta(i.id, metaItens);
     uiMetaPreencher(tr, metaItens);
   });
@@ -1032,7 +1043,7 @@ function _rsaNiveisHTML(lista) {
   return RSA_NIVEIS.map(function(n) {
     var rot = _RISCO_NIVEL_ROTULO[n], sel = e.status === rot, c = cont[n] || 0;
     return '<button type="button" class="ds-resumo__linha' + (sel ? ' is-selecionada' : '') + '" aria-pressed="' + sel + '" data-on-click="app_riscos_aba.38" data-acampo="status" data-avalor="' + rot + '">'
-      + uiBadgeHTML(rot, RSA_NIVEL_TOM[n])
+      + uiBadgeHTML(rot, RSA_NIVEL_PONTO[n])
       + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + RSA_NIVEL_BARRA[n] + '" style="width:' + (total ? Math.round(c / total * 100) : 0) + '%"></div></div>'
       + '<span class="ds-resumo__n">' + c + '</span></button>';
   }).join('');
@@ -1158,7 +1169,7 @@ function _rsaDetalhesHTML(r) {
   return secao('Sobre o risco',
       linha('Risco', r.risco)
       + linha('Vínculo', _riscoVinculoTxt(r))
-      + linha('Nível', _RISCO_NIVEL_ROTULO[nivel], uiBadgeHTML(_RISCO_NIVEL_ROTULO[nivel], RSA_NIVEL_TOM[nivel]))
+      + linha('Nível', _RISCO_NIVEL_ROTULO[nivel], uiBadgeHTML(_RISCO_NIVEL_ROTULO[nivel], RSA_NIVEL_PONTO[nivel]))
       + linha('Apetite ao risco', r.apetiteRisco ? (r.apetiteRisco === 'Não' ? 'Fora do apetite' : 'Dentro do apetite') : '')
       + linha('Probabilidade', r.probabilidade)
       + linha('Impacto', r.impacto)
@@ -1360,6 +1371,9 @@ var RSA_ROTULOS = {
   status: 'Nível',
   prazo: 'Prob. × Impacto',
 };
+// Cabeçalho da lista no celular: só o nome curto (o completo, que explica o critério, fica no menu de ordenar)
+var RSA_ROTULOS_CURTOS = { prioridade: 'Prioridade' };
+function rsaOrdRotulo(c) { return RSA_ROTULOS_CURTOS[c] || RSA_ROTULOS[c]; }
 function rsaMenuOrdenar(gatilho) {
   abrirMenuSelecao(gatilho, [
     { label: 'Ordenar por', itens: Object.keys(RSA_ROTULOS).map(function(c) { return { label: RSA_ROTULOS[c], ativo: estadoAbaRiscos.ordem === c, onclick: "rsaOrdenarPor('" + c + "')" }; }) },
@@ -1369,12 +1383,12 @@ function rsaMenuOrdenar(gatilho) {
     ] }
   ], { titulo: 'Ordenar' });
 }
-function rsaOrdenarPor(col) { estadoAbaRiscos.ordem = col; document.getElementById('rsa-ord-rotulo').textContent = RSA_ROTULOS[col]; rsaRender(); }
+function rsaOrdenarPor(col) { estadoAbaRiscos.ordem = col; document.getElementById('rsa-ord-rotulo').textContent = rsaOrdRotulo(col); rsaRender(); }
 function rsaDirecao(dir) { estadoAbaRiscos.dir = dir; rsaRender(); }
 function rsaOrdenar(chave) {
   var e = estadoAbaRiscos;
   if (e.ordem === chave) e.dir = e.dir === 'asc' ? 'desc' : 'asc'; else { e.ordem = chave; e.dir = chave === 'status' || chave === 'prazo' ? 'desc' : 'asc'; }   // nível e prob. × impacto: o mais alto primeiro
-  document.getElementById('rsa-ord-rotulo').textContent = RSA_ROTULOS[e.ordem];
+  document.getElementById('rsa-ord-rotulo').textContent = rsaOrdRotulo(e.ordem);
   rsaRender();
 }
 
