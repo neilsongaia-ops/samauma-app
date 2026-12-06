@@ -1634,6 +1634,7 @@ body .form-control:focus { border-color: var(--ds-color-action); box-shadow: var
 .ds-resumo__cartoes { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); }
 .ds-resumo__cartao { flex: 1 1 340px; min-width: 0; padding: var(--ds-space-5); border-radius: var(--ds-r-2xl); background: var(--ds-color-surface); border: var(--ds-borda) solid var(--ds-color-border); }
 .ds-resumo__cartao--largo { flex: 999 1 420px; }
+.ds-resumo__pontos { display: none; }   /* só no celular (carrossel dos cartões) */
 .ds-resumo__cab { display: flex; align-items: center; gap: var(--ds-space-2); margin-bottom: var(--ds-space-4); }
 .ds-resumo__titulo { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-bold); color: var(--ds-color-text); }
 /* as linhas dividem as colunas (subgrid): o rótulo mede o maior rótulo e todas as barras começam no mesmo ponto */
@@ -1656,13 +1657,22 @@ button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shad
   :has(> .ds-resumo + .ds-pagina__filtros) > .ds-resumo + .ds-pagina__filtros ~ * { order: 3; }
   .ds-resumo:not(.is-aberto) { display: none; }
   /* no celular o resumo é leve: cartões mais justos, título e linhas menores */
-  .ds-resumo__cartoes { gap: var(--ds-space-2); }
   .ds-resumo__cartao { padding: var(--ds-space-3); border-radius: var(--ds-r-lg); }
   .ds-resumo__cab { margin-bottom: var(--ds-space-2); }
   .ds-resumo__titulo { font-size: var(--ds-text-sm); }
   .ds-resumo__linhas { row-gap: var(--ds-space-0-5); }
   .ds-resumo__linha { padding: var(--ds-space-1) var(--ds-space-1-5); font-size: var(--ds-text-xs); }
   .ds-resumo__n { font-size: var(--ds-text-sm); }
+  /* carrossel: um cartão por vez, lado a lado; o arrasto passa um e o encaixa no centro (nunca meio cartão à vista),
+     sem barra de rolagem; todos com a altura do maior; os pontos abaixo (.ds-resumo__pontos, montados por uiResumoAlternar) dizem quantos são e qual está à vista */
+  .ds-resumo__cartoes { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; gap: var(--ds-space-3); }
+  .ds-resumo__cartoes::-webkit-scrollbar { display: none; }
+  .ds-resumo__cartoes > .ds-resumo__cartao { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+  .ds-resumo > .ds-resumo__pontos { display: flex; justify-content: center; }
+  .ds-resumo__ponto { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .ds-resumo__ponto::before { content: ''; width: 6px; height: 6px; border-radius: var(--ds-r-pill); background: var(--ds-color-border-strong); transition: width var(--ds-duration-base) var(--ds-ease-standard), background var(--ds-duration-base) var(--ds-ease-standard); }
+  .ds-resumo__ponto[aria-current="true"]::before { width: 16px; background: var(--ds-color-action); }
+  .ds-resumo__ponto:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); border-radius: var(--ds-r-pill); }
   /* a linha do resumo: uma faixa só (texto + seta dentro), sem borda, fundo cinza neutro, cantos de pílula, na altura das pílulas de filtro
      (36 px, centrada na linha: trocar a faixa pelas pílulas não move a lista). Com pílula à vista (filtro aplicado ou busca aberta) a faixa
      dá lugar às pílulas e a seta avulsa (.ds-resumo__seta) fica no fim da linha para abrir os cartões. */
@@ -12569,6 +12579,27 @@ function uiResumoAlternar(botao) {
   if (!area) return;
   var aberto = String(area.classList.toggle('is-aberto'));
   document.querySelectorAll('[aria-controls="' + id + '"]').forEach(function (b) { b.setAttribute('aria-expanded', aberto); });
+  _uiResumoPontos(area, cartoes);   // no web os pontos ficam escondidos (CSS)
+}
+// Carrossel do celular: um ponto por cartão (o da vez com aria-current), montados uma vez; o arrasto atualiza o ponto e o toque no ponto leva ao cartão
+function _uiResumoPontos(area, faixa) {
+  var lista = faixa.querySelectorAll(':scope > .ds-resumo__cartao');
+  if (area.querySelector(':scope > .ds-resumo__pontos') || lista.length < 2) return;
+  var pontos = document.createElement('div');
+  pontos.className = 'ds-resumo__pontos';
+  pontos.innerHTML = Array.prototype.map.call(lista, function (c, n) {
+    var t = c.querySelector('.ds-resumo__titulo');
+    return '<button type="button" class="ds-resumo__ponto" aria-label="' + escapeHtml((t ? t.textContent.trim() + ', ' : '') + 'cartão ' + (n + 1) + ' de ' + lista.length) + '"' + (n ? '' : ' aria-current="true"') + '></button>';
+  }).join('');
+  area.appendChild(pontos);
+  var botoes = pontos.children;
+  Array.prototype.forEach.call(botoes, function (b, n) {
+    b.addEventListener('click', function () { faixa.scrollTo({ left: lista[n].offsetLeft - faixa.offsetLeft, behavior: 'smooth' }); });
+  });
+  faixa.addEventListener('scroll', function () {
+    var atual = Math.round(faixa.scrollLeft / Math.max(1, faixa.clientWidth));
+    Array.prototype.forEach.call(botoes, function (b, n) { if (n === atual) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  }, { passive: true });
 }
 function uiProgressoHTML(pct, dica) {
   // sem progresso medido (plano sem elementos contáveis) mostra a barra zerada, nunca um traço
@@ -19319,8 +19350,9 @@ uiRegistrarAcoes('pages_modelo_aba', {
 </div>
 
 <script>
-// Estado da casca: as abas (na tela real, os apps instalados no registro), a aberta, as já montadas NESTA carga do registro e a contagem de cada uma
-var estadoModeloCasca = { abas: [], ativa: '', montadas: {}, contagens: {}, alertas: {} };
+// Estado da casca: as abas (na tela real, os apps instalados no registro), a aberta, as já montadas NESTA carga do registro, a contagem de cada uma
+// e a posição de rolagem de cada aba (as abas dividem a mesma área de rolagem: quem volta a uma aba volta aonde estava)
+var estadoModeloCasca = { abas: [], ativa: '', montadas: {}, contagens: {}, alertas: {}, rolagens: {} };
 // Registros do contrato com as abas (ver o cabeçalho): cada aba se registra pelo próprio id
 var MDC_ACOES_ABA = {};
 var MDC_ATUALIZAR_ABA = {};
@@ -19372,12 +19404,14 @@ function mdcGarantirAba(id) {
 }
 // abre a aba (montando-a na primeira vez); as ações da casca passam a trazer as da aba aberta
 function mdcAbrirAba(id) {
-  var e = estadoModeloCasca, conteudo = document.getElementById('mdc-conteudo');
+  var e = estadoModeloCasca, conteudo = document.getElementById('mdc-conteudo'), area = document.getElementById('main-content'), trocou = e.ativa !== id;
+  if (trocou && e.ativa) e.rolagens[e.ativa] = area.scrollTop;   // guarda onde a aba que sai estava
   mdcGarantirAba(id);
   Array.prototype.forEach.call(conteudo.children, function(el) { el.classList.toggle('hidden', el.id !== 'mdc-aba-' + id); });   // também as de abas que o registro não tem
   e.ativa = id;
   mdcRenderAbas();
   mdcPublicarAcoes();
+  if (trocou) area.scrollTop = e.rolagens[id] || 0;   // a aba que entra volta aonde estava (a primeira vez, ao topo)
 }
 // Monta o conteúdo da aba: troque pela montagem do app da tela (o app chama init<Nome>() da aba e se registra nos três registros)
 function mdcMontarAba(id, el) {
@@ -22398,8 +22432,9 @@ uiRegistrarAcoes('pages_indicadores', {
 </div>
 
 <script>
-// Estado da casca: as abas (na tela real, os apps instalados no registro), a aberta, as já montadas NESTA carga do registro e a contagem de cada uma
-var estadoPlanoDetalhe = { abas: [], ativa: '', montadas: {}, contagens: {}, alertas: {} };
+// Estado da casca: as abas (na tela real, os apps instalados no registro), a aberta, as já montadas NESTA carga do registro, a contagem de cada uma
+// e a posição de rolagem de cada aba (as abas dividem a mesma área de rolagem: quem volta a uma aba volta aonde estava)
+var estadoPlanoDetalhe = { abas: [], ativa: '', montadas: {}, contagens: {}, alertas: {}, rolagens: {} };
 // Registros do contrato com as abas (ver o cabeçalho): cada aba se registra pelo próprio id
 var DET_ACOES_ABA = {};
 var DET_ATUALIZAR_ABA = {};
@@ -22445,13 +22480,15 @@ function detGarantirAba(id) {
 }
 // abre a aba (montando-a na primeira vez); as ações da casca passam a trazer as da aba aberta
 function detAbrirAba(id) {
-  var e = estadoPlanoDetalhe, conteudo = document.getElementById('det-conteudo');
+  var e = estadoPlanoDetalhe, conteudo = document.getElementById('det-conteudo'), area = document.getElementById('main-content'), trocou = e.ativa !== id;
+  if (trocou && e.ativa) e.rolagens[e.ativa] = area.scrollTop;   // guarda onde a aba que sai estava
   detGarantirAba(id);
   Array.prototype.forEach.call(conteudo.children, function(el) { el.classList.toggle('hidden', el.id !== 'det-aba-' + id); });   // também as de abas que o registro não tem
   _appAtualizarVisibilidade();   // os apps carregam os dados só com a aba à vista
   e.ativa = id;
   detRenderAbas();
   detPublicarAcoes();
+  if (trocou) area.scrollTop = e.rolagens[id] || 0;   // a aba que entra volta aonde estava (a primeira vez, ao topo)
 }
 // Monta o app da aba no espaço <pageParam>-conteudo (os apps o procuram por esse id) e lhe envia o plano; o app descontinuado só avisa
 function detMontarAba(id, el) {
@@ -22587,8 +22624,6 @@ uiPuxarParaAtualizar('page-plano-detalhe', function() { var fn = DET_ATUALIZAR_A
 
 <style>
 /* --- LAYOUT GERAL & RESPONSIVIDADE --- */
-#det-conteudo { padding-bottom: 80px; }
-
 .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
 .text-danger { color: var(--ds-color-danger) !important; border-color: var(--ds-color-danger) !important; }
 .text-danger:hover { background: rgba(217, 48, 37, 0.1) !important; }
@@ -23314,6 +23349,7 @@ function carregarDetalhesPlano(idPlano, metaOtimista, abaInicial) {
   _logsAuditCache = [];
   fecharPainelDetalhes();
   limparTelaDetalhes(trocouDePlano, refreshNoLugar, abaInicial);
+  if (!refreshNoLugar) estadoPlanoDetalhe.rolagens = {};   // abrir o plano (outro ou o mesmo de novo) começa cada aba do topo; o refresh no lugar mantém as posições
 
   // Renderização otimista: quando o chamador já tem os metadados do
   // cabeçalho em mãos (lista de Planejamento Institucional, ou os refreshs
