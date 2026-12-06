@@ -4338,7 +4338,8 @@ var SeletorResponsaveis = (function() {
 
     <!-- ARQUIVO: components_seletor_lista.html -->
 <!-- Seletor de lista com busca (múltiplo ou único), chips e tela cheia no mobile. Compartilhado: o MESMO padrão visual
-     do seletor de responsáveis serve aos campos de lista (elementos, indicadores, opções fixas). Incluído uma vez por index.html. -->
+     do seletor de responsáveis serve aos campos de lista (elementos, indicadores, opções fixas). Incluído uma vez por index.html.
+     Opções para lista que não é de elementos: cfg.semCor (item sem a marca de cor) e textos.placeholderBusca (texto do campo na escolha múltipla). -->
 <style>
 .selsup-ajuda:empty { display: none; }
 .selsup-filtros { flex-wrap: wrap; position: sticky; top: 0; z-index: 3; background: var(--ds-color-surface); }
@@ -4648,13 +4649,13 @@ var SeletorLista = (function () {
       var meta = (o.meta !== undefined ? String(o.meta) : (o.tipo || '') + ' · ' + (o.codigo || '')) + (escolhido ? ' · já escolhido' : (c.atingido ? ' · limite atingido' : (o.motivoNaoVinculavel === 'LIMITE' ? (o.textoLimite || ' · limite do plano superior atingido') : '')));
       var cls = 'selsup-opcao' + (escolhido ? ' escolhida' : (desab ? ' desabilitada' : '')) + (ST.ativoId === id && !mob ? ' ativa' : '');
       var corpo = '<span class="selsup-opcao-corpo"><span class="selsup-opcao-titulo">' + destacar(o.titulo || '', ST.busca) + '</span>' +
-        '<span class="selsup-opcao-meta">' + (mob ? '<span class="selsup-chip-cor" style="display:inline-block;margin-right:6px;background:' + corSegura(o.cor) + '"></span>' : '') + esc(meta) + '</span></span>';
+        '<span class="selsup-opcao-meta">' + (mob && !cfg.semCor ? '<span class="selsup-chip-cor" style="display:inline-block;margin-right:6px;background:' + corSegura(o.cor) + '"></span>' : '') + esc(meta) + '</span></span>';
       if (mob) {
         return '<div class="' + cls + '" role="option" id="' + uid + '-m-opt-' + esc(id) + '" data-id="' + esc(id) + '" aria-selected="' + escolhido + '" aria-disabled="' + (desab && !escolhido) + '">' +
           '<span class="material-symbols-outlined ds-opcao-marca' + (escolhido ? '' : ' ds-opcao-marca--desmarcada') + '" aria-hidden="true">' + SeletorTela.marcador(!cfg.unico, escolhido) + '</span>' + corpo + '</div>';
       }
       return '<div class="' + cls + '" role="option" id="' + uid + '-opt-' + esc(id) + '" data-id="' + esc(id) + '" aria-selected="' + escolhido + '" aria-disabled="' + desab + '">' +
-        '<span class="selsup-opcao-cor" style="background:' + corSegura(o.cor) + '" aria-hidden="true"></span>' + corpo +
+        (cfg.semCor ? '' : '<span class="selsup-opcao-cor" style="background:' + corSegura(o.cor) + '" aria-hidden="true"></span>') + corpo +
         (escolhido ? '<span class="material-symbols-outlined selsup-opcao-check" aria-hidden="true">check</span>' : '') + '</div>';
     }
     // Filtros por tipo (só quando há 2+ tipos): mesmo visual dos filtros do seletor de responsáveis
@@ -4707,9 +4708,9 @@ var SeletorLista = (function () {
           (indisp ? ' · Indisponível: este plano superior foi desvinculado. O vínculo continua valendo até você removê-lo.' : '');
         var marca = (indisp || comErro)
           ? '<span class="material-symbols-outlined selsup-chip-ico" aria-hidden="true" style="color:' + (indisp ? 'var(--ds-color-text-muted)' : 'var(--ds-color-danger-fg)') + '">' + (indisp ? 'link_off' : 'error') + '</span>'
-          : '<span class="selsup-chip-cor" aria-hidden="true" style="background:' + cor + '"></span>';
+          : (cfg.semCor ? '' : '<span class="selsup-chip-cor" aria-hidden="true" style="background:' + cor + '"></span>');
         return '<span class="ds-resp selsup-chip' + (indisp ? ' selsup-chip--indisponivel' : '') + (comErro ? ' selsup-chip--erro' : '') + '" role="listitem" data-title="' + esc(full) + '">' +
-          marca + '<span class="selsup-chip-codigo" style="color:' + cor + '">' + esc(x.codigo || '') + '</span>' +
+          marca + (cfg.semCor ? '' : '<span class="selsup-chip-codigo" style="color:' + cor + '">' + esc(x.codigo || '') + '</span>') +
           '<span class="selsup-chip-titulo">' + esc(x.titulo || '') + '</span>' +
           (curto(x) ? '<span class="selsup-chip-plano">· ' + esc(curto(x)) + '</span>' : '') +
           '<button type="button" class="selsup-chip-x" data-remover="' + esc(String(x.id)) + '" data-title="Remover" aria-label="' + esc(T.remover) + esc((x.codigo || '') + ' ' + (x.titulo || '')) + '">' +
@@ -4745,7 +4746,7 @@ var SeletorLista = (function () {
       $('limpar').classList.toggle('hidden', !(cfg.unico && c.n && !ST.desab && !ST.carregando));
       elInput.placeholder = ST.carregando ? 'Carregando itens dos planos superiores…'
         : (cfg.unico && T.placeholder ? T.placeholder
-        : (c.atingido ? 'Limite atingido — remova um item para escolher outro' : (mobile() ? 'Toque para escolher' : 'Buscar por título, código ou tipo')));
+        : (c.atingido ? 'Limite atingido — remova um item para escolher outro' : (mobile() ? 'Toque para escolher' : (T.placeholderBusca || 'Buscar por título, código ou tipo'))));
       elInput.classList.toggle('ds-input--error', !!ST.erro);
       elInput.setAttribute('aria-invalid', ST.erro ? 'true' : 'false');
       $('spinner').style.display = ST.carregando ? 'block' : 'none';
@@ -4997,6 +4998,7 @@ var SeletorOpcao = (function () {
 // Ex.: variáveis do indicador consolidado (nome + rótulo). Uso:
 //   var lista = ListaLinhas.criar({ containerId, campos: [{ chave, rotulo, placeholder, maxlength, obrigatorio, tipo?, min?, max?, step? }, { … }], limite, minimo, adicionar, onChange });
 //   tipo: 'date' ou 'number' (padrão: texto); min/max/step valem para os dois.
+//   Linha com identidade: se a linha de setLinhas traz `id`, ele acompanha a linha (editar, reordenar, remover outras) e volta em getLinhas; linha nova não tem `id`.
 //   lista.getLinhas() → [{ chave: valor }] · lista.setLinhas([{…}]) · lista.completa() → todos os campos obrigatórios preenchidos? · lista.validar() → idem, marcando os vazios em vermelho.
 // Só a validação de obrigatório é daqui; nome repetido, formato e limites de verdade são do servidor.
 var ListaLinhas = (function () {
@@ -5009,12 +5011,13 @@ var ListaLinhas = (function () {
     function getLinhas() {
       return Array.prototype.map.call(linhasDoDom(), function (tr) {
         var v = {};
+        if (tr.dataset.id) v.id = tr.dataset.id;
         campos.forEach(function (c) { v[c.chave] = tr.querySelector('[data-chave="' + c.chave + '"]').value; });
         return v;
       });
     }
     function linhaHtml(v) {
-      return '<div class="ds-lista-linhas__linha">' + campos.map(function (c) {
+      return '<div class="ds-lista-linhas__linha"' + (v && v.id ? ' data-id="' + escapeHtml(String(v.id)) + '"' : '') + '>' + campos.map(function (c) {
         var tipo = c.tipo === 'date' || c.tipo === 'number' ? c.tipo : 'text';
         return '<input type="' + tipo + '" class="ds-input" data-chave="' + c.chave + '" aria-label="' + escapeHtml(c.rotulo) + '" placeholder="' + escapeHtml(c.placeholder || c.rotulo) + '"'
           + (c.maxlength ? ' maxlength="' + c.maxlength + '"' : '')
