@@ -1322,6 +1322,13 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   .modal-overlay:not(.hidden) > .modal-card--lg, .ds-wizard__painel--frente, .ds-wizard__painel--tras, .ds-wizard__num .material-symbols-outlined, .ds-opcao-cartao.is-selecionada .ds-opcao-marca, .ds-wizard__sucesso-icone, .ds-treme { animation: none; }
 }
 .ds-wizard__rodape-dir { display: flex; align-items: center; gap: var(--ds-space-2); margin-left: auto; }
+/* Variante de uma etapa só (.ds-wizard--unica, com .modal-card--unica na casca): sem etapas, a trilha vira a faixa do título no alto; modal estreito, de altura pelo conteúdo.
+   No celular vale o mesmo do wizard (tela cheia, trilha em faixa), por isso a variante só muda o computador. */
+@media (min-width: 769px) {
+  .modal-card.modal-card--lg.modal-card--unica { width: min(560px, calc(100vw - 32px)); height: auto; max-height: min(640px, calc(100vh - 48px)); }
+  .ds-wizard.ds-wizard--unica { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .ds-wizard--unica > .ds-wizard__trilha { gap: var(--ds-space-2); padding: var(--ds-space-4) var(--ds-space-12) var(--ds-space-3) var(--ds-space-6); overflow-y: visible; border-right: 0; border-bottom: var(--ds-borda) solid var(--ds-color-border); }
+}
 @media (max-width: 768px) {
   .modal-card.modal-card--lg { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .ds-wizard { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -1955,6 +1962,32 @@ tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-w
 .ds-causas__novo label:focus-within { border-style: solid; border-color: var(--ds-color-action); }
 .ds-causas__novo label .material-symbols-outlined { font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); }
 .ds-causas__novo input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; outline: none; font: inherit; font-size: var(--ds-text-sm); color: var(--ds-color-text); }
+/* Causas e consequências em colunas (CausasConsequencias.colunas): .ds-subtabela com três colunas independentes (Causas, Consequências, Ações), cada uma uma lista de itens; no celular as colunas empilham */
+.ds-causas-colunas { display: grid; grid-template-columns: 1fr 1fr 176px; }
+.ds-causas-colunas__col { min-width: 0; border-right: var(--ds-borda) solid var(--ds-glass-border); }
+.ds-causas-colunas__col:last-child { border-right: 0; }
+.ds-causas-colunas__cab { display: flex; align-items: center; height: var(--ds-subtabela-cab-altura); padding: 0 12px; border-bottom: var(--ds-borda) solid var(--ds-glass-border); font-size: var(--ds-subtabela-cab-fonte); font-weight: var(--ds-weight-semibold); color: var(--ds-color-text-muted); }
+.ds-causas-colunas__col:last-child .ds-causas-colunas__cab { justify-content: flex-end; }
+.ds-causas-colunas__corpo { padding: var(--ds-space-2) 0 var(--ds-space-3); }
+.ds-causas-colunas__acoes { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-2); padding: 0 12px; }
+.ds-causas-colunas .ds-causas__novo { margin: var(--ds-space-2) 12px 0; }
+.ds-causas__item { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); min-height: var(--ds-subtabela-linha-altura); padding: 0 12px; font-size: var(--ds-text-sm); color: var(--ds-color-text); cursor: pointer; }
+.ds-causas__item:hover, .ds-causas__item:focus-within { background: var(--ds-sidebar-item-hover); }
+.ds-causas__item--edita { cursor: default; }
+.ds-causas__item--edita input { flex: 1; min-width: 0; }
+.ds-causas__texto { min-width: 0; overflow-wrap: anywhere; padding: var(--ds-space-1) 0; }
+.ds-causas__item-acoes { display: inline-flex; flex-shrink: 0; opacity: 0; visibility: hidden; }
+.ds-causas__item:hover > .ds-causas__item-acoes, .ds-causas__item:focus-within > .ds-causas__item-acoes, .ds-causas__item--edita > .ds-causas__item-acoes { opacity: 1; visibility: visible; }
+@media (max-width: 768px) {
+  .ds-causas-colunas { grid-template-columns: 1fr; }
+  .ds-causas-colunas__col { border-right: 0; border-bottom: var(--ds-borda) solid var(--ds-glass-border); }
+  .ds-causas-colunas__col:last-child { border-bottom: 0; }
+  .ds-causas-colunas__col:last-child .ds-causas-colunas__cab { justify-content: flex-start; }
+  .ds-causas-colunas__acoes { align-items: flex-start; }
+  .ds-causas__item-acoes { opacity: 1; visibility: visible; }
+  .ds-causas__item-acoes .acoes-direto { display: none; }
+  .ds-causas__item-acoes .acoes-so-mobile { display: inline-flex; }
+}
 /* Celular: cada par vira um bloco empilhado (causa, consequência e a coluna da direita, cada uma com o nome da coluna em data-rotulo), com um separador entre os pares */
 @media (max-width: 768px) {
   .ds-causas > .ds-subtabela :is(table, tbody, tr) { display: block; width: auto; }
@@ -5087,6 +5120,19 @@ var ListaLinhas = (function () {
 //     coluna: { cabecalho, total: function (par) → número, singular, plural, vazio },  // (opcional) a coluna da direita conta o que o par tem (ex.: ações)
 //     acoesPar: function (par) → [itens de acoesLinhaHTML] })                         // (opcional) ações a mais por par, antes de editar e excluir
 //   CausasConsequencias.nova(escopo, chave) · .editar(escopo, chave, idPar) · .excluir(escopo, chave, idPar) · .descartar(escopo, chave, idPar)
+//
+// Modo LISTA (causas e consequências independentes, sem par): uma subtabela de uma coluna de texto por lista, com o mesmo campo de "adicionar" e a mesma edição na linha.
+//   CausasConsequencias.registrar('riscos-causas', { adicionar: function (chave, texto) { return Promise; }, atualizar: function (chave, idItem, texto) { return Promise; },
+//     excluir: function (chave, idItem, item) { … }, aoMudar: function (chave) { … } });
+//   CausasConsequencias.lista({ escopo, chave, titulo, adicionar, itens: [{ id, texto }], editavel,
+//     coluna: { cabecalho, total: function (item) → número, singular, plural, vazio, semDestaque },   // (opcional) a coluna da direita; semDestaque = o "vazio" não fica em laranja
+//     acoesItem: function (item) → [itens de acoesLinhaHTML] })                                    // (opcional) ações a mais por item, antes de editar e excluir
+//   Clicar no texto da linha abre a edição (Enter ou ✓ grava, Esc cancela); o último item da lista não se exclui.
+//
+// Modo COLUNAS (causas e consequências independentes, lado a lado): UMA subtabela com três colunas — Causas, Consequências e Ações —, cada coluna uma lista
+// (as listas não se alinham por linha: não há par). Registre cada lista com registrar() como no modo lista (escopo = escopo + '-causas' e escopo + '-consequencias').
+//   CausasConsequencias.colunas({ escopo, chave, causas: [{ id, texto }], consequencias: [{ id, texto }], editavel,
+//     acoes: { cabecalho, total, singular, plural, vazio, aoAbrir: 'js', aoNova: 'js', rotuloNova } })   // a coluna Ações só conta; aoAbrir (ver as ações) e aoNova (nova ação) são chamadas ui.chamar
 // `chave` identifica a área (ex.: o id do risco); o componente guarda um rascunho por chave e por par em edição.
 var CausasConsequencias = (function () {
   var registros = {}, rascunhos = {}, paresDa = {};
@@ -5155,6 +5201,77 @@ var CausasConsequencias = (function () {
     return '<div class="ds-causas" data-escopo="' + escapeHtml(escopo) + '" data-chave="' + escapeHtml(chave) + '">' + tabela + novo + '</div>';
   }
 
+  // Modo lista: "adicionar" (idItem vazio; solto abaixo da tabela) ou editar um item existente (no lugar da linha, com ✓ e ✕). Um só campo de texto.
+  function camposListaHtml(idItem, rasc, rotulo, emDiv) {
+    var edita = !!idItem, preenchido = (rasc.causa || '').trim();
+    var campo = '<input type="text"' + (edita ? ' class="ds-input"' : '') + ' data-causa maxlength="500" placeholder="' + escapeHtml(rotulo) + '" value="' + escapeHtml(rasc.causa || '') + '" data-on-keydown="components_causas_consequencias.8" data-on-input="components_causas_consequencias.9" aria-label="' + escapeHtml(rotulo) + '">';
+    var gravar = '<button type="button" class="ds-icon-action ds-icon-action--sm' + (edita || preenchido ? '' : ' hidden') + '" data-gravar data-on-click="components_causas_consequencias.5" data-title="Gravar" aria-label="Gravar"' + (preenchido ? '' : ' disabled') + '><span class="material-symbols-outlined">check</span></button>';
+    var cancelar = '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="components_causas_consequencias.6" data-title="Cancelar" aria-label="Cancelar edição"><span class="material-symbols-outlined">close</span></button>';
+    if (edita && emDiv) return '<div class="ds-causas__item ds-causas__item--edita" data-novo data-edita="' + escapeHtml(String(idItem)) + '">' + campo + '<span class="ds-causas__item-acoes">' + gravar + cancelar + '</span></div>';
+    if (edita) return '<tr data-novo data-edita="' + escapeHtml(String(idItem)) + '"><td>' + campo + '</td><td class="ds-col-sobreposta">' + gravar + cancelar + '</td></tr>';
+    return '<div class="ds-causas__novo" data-novo><label><span class="material-symbols-outlined" aria-hidden="true">add</span>' + campo + '</label><span>' + gravar + '</span></div>';
+  }
+
+  function lista(cfg) {
+    var escopo = String(cfg.escopo), chave = String(cfg.chave), itens = cfg.itens || [], col = cfg.coluna || {};
+    var temVarios = itens.length > 1, ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave), titulo = cfg.titulo || '', rotuloNovo = cfg.adicionar || 'Adicionar';
+    paresDa[chaveR(escopo, chave)] = itens;
+    var linhas = itens.map(function (it) {
+      var iid = String(it.id), edit = cfg.editavel && rascunhos[chaveR(escopo, chave, iid)];
+      if (edit) return camposListaHtml(iid, edit, rotuloNovo);
+      var ij = escapeJsAttr(iid), n = col.total ? col.total(it) : 0;
+      var acoesItem = (cfg.acoesItem ? cfg.acoesItem(it) : []).concat([
+        { icone: 'edit', rotulo: 'Editar', onclick: "CausasConsequencias.editar('" + ej + "','" + cj + "','" + ij + "')" },
+        { icone: 'delete', rotulo: 'Excluir', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + ij + "')", cor: 'var(--ds-color-danger-fg)', oculto: !temVarios }
+      ]);
+      var acoes = cfg.editavel ? acoesLinhaHTML('lista-' + escopo + '-' + chave + '-' + iid, acoesItem, { maxDireto: 3 }) : '';
+      var total = col.total ? '<span class="ds-causas__total' + (n || col.semDestaque ? '' : ' ds-causas__total--sem') + '">' + (n ? n + ' ' + (n === 1 ? col.singular : col.plural) : col.vazio) + '</span>' : '';
+      return '<tr' + (cfg.editavel ? ' class="ds-linha-clicavel" data-id="' + escapeHtml(iid) + '" data-on-click="components_causas_consequencias.7"' : '') + '>'
+        + '<td data-rotulo="' + escapeHtml(titulo) + '"' + ((it.texto || '').length > 60 ? ' data-title="' + escapeHtml(it.texto) + '"' : '') + '>' + escapeHtml(it.texto || '—') + '</td>'
+        + '<td class="ds-col-sobreposta" data-rotulo="' + escapeHtml(col.cabecalho || '') + '"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + total + '</div>'
+        +   '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td></tr>';
+    }).join('');
+    var tabela = linhas
+      ? '<div class="ds-subtabela"><table><colgroup><col><col></colgroup><thead><tr><th>' + escapeHtml(titulo) + '</th><th>' + escapeHtml(col.cabecalho || '') + '</th></tr></thead><tbody>' + linhas + '</tbody></table></div>'
+      : '';
+    var novo = cfg.editavel ? camposListaHtml('', rascunhos[chaveR(escopo, chave)] || {}, rotuloNovo) : (linhas ? '' : '<div class="ds-causas__vazio">Nenhum item cadastrado.</div>');
+    return '<div class="ds-causas" data-lista data-escopo="' + escapeHtml(escopo) + '" data-chave="' + escapeHtml(chave) + '">' + tabela + novo + '</div>';
+  }
+
+  // Uma lista de itens (sem tabela): cada item é uma linha com o texto e, ao passar o mouse, editar e excluir; clicar no texto edita.
+  function itensLista(cfg) {
+    var escopo = String(cfg.escopo), chave = String(cfg.chave), itens = cfg.itens || [], rotuloNovo = cfg.adicionar || 'Adicionar';
+    var temVarios = itens.length > 1, ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave);
+    paresDa[chaveR(escopo, chave)] = itens;
+    var linhas = itens.map(function (it) {
+      var iid = String(it.id), edit = cfg.editavel && rascunhos[chaveR(escopo, chave, iid)];
+      if (edit) return camposListaHtml(iid, edit, rotuloNovo, true);
+      var ij = escapeJsAttr(iid), texto = it.texto || '—';
+      var acoes = cfg.editavel ? acoesLinhaHTML('item-' + escopo + '-' + chave + '-' + iid, [
+        { icone: 'edit', rotulo: 'Editar', onclick: "CausasConsequencias.editar('" + ej + "','" + cj + "','" + ij + "')" },
+        { icone: 'delete', rotulo: 'Excluir', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + ij + "')", cor: 'var(--ds-color-danger-fg)', oculto: !temVarios }
+      ], { maxDireto: 2 }) : '';
+      return '<div class="ds-causas__item" data-id="' + escapeHtml(iid) + '"' + (cfg.editavel ? ' data-on-click="components_causas_consequencias.7"' : '') + '><span class="ds-causas__texto">' + escapeHtml(texto) + '</span>'
+        + (acoes ? '<span class="ds-causas__item-acoes">' + acoes + '</span>' : '') + '</div>';
+    }).join('');
+    var novo = cfg.editavel ? camposListaHtml('', rascunhos[chaveR(escopo, chave)] || {}, rotuloNovo) : (linhas ? '' : '<div class="ds-causas__vazio">Nenhum item cadastrado.</div>');
+    return '<div class="ds-causas" data-lista data-escopo="' + escapeHtml(escopo) + '" data-chave="' + escapeHtml(chave) + '">' + linhas + novo + '</div>';
+  }
+
+  function colunas(cfg) {
+    var a = cfg.acoes || {}, n = a.total || 0, escopo = String(cfg.escopo);
+    var coluna = function (cab, corpo) { return '<div class="ds-causas-colunas__col"><div class="ds-causas-colunas__cab">' + escapeHtml(cab) + '</div><div class="ds-causas-colunas__corpo">' + corpo + '</div></div>'; };
+    var botaoAcao = function (cls, js, icone, texto) { return '<button type="button" class="' + cls + '" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(js) + '">' + (icone ? '<span class="material-symbols-outlined">' + icone + '</span>' : '') + escapeHtml(texto) + '</button>'; };
+    var total = n
+      ? (a.aoAbrir ? botaoAcao('ds-btn ds-btn--ghost ds-btn--sm', a.aoAbrir, '', n + ' ' + (n === 1 ? a.singular : a.plural)) : '<span class="ds-causas__total">' + n + ' ' + (n === 1 ? a.singular : a.plural) + '</span>')
+      : '<span class="ds-causas__total ds-causas__total--sem">' + escapeHtml(a.vazio || '') + '</span>';
+    var nova = cfg.editavel && a.aoNova ? botaoAcao('ds-btn ds-btn--ghost ds-btn--sm', a.aoNova, 'add', a.rotuloNova || 'Nova ação') : '';
+    return '<div class="ds-subtabela ds-causas-colunas">'
+      + coluna('Causas', itensLista({ escopo: escopo + '-causas', chave: cfg.chave, itens: cfg.causas, editavel: cfg.editavel, adicionar: 'Adicionar causa' }))
+      + coluna('Consequências', itensLista({ escopo: escopo + '-consequencias', chave: cfg.chave, itens: cfg.consequencias, editavel: cfg.editavel, adicionar: 'Adicionar consequência' }))
+      + coluna(a.cabecalho || 'Ações', '<div class="ds-causas-colunas__acoes">' + total + nova + '</div>') + '</div>';
+  }
+
   function descartar(escopo, chave, idPar) { delete rascunhos[chaveR(escopo, chave, idPar)]; }
   function cancelar(escopo, chave, idPar) { descartar(escopo, chave, idPar); cb(escopo).aoMudar(chave); }
 
@@ -5169,7 +5286,7 @@ var CausasConsequencias = (function () {
   function editar(escopo, chave, idPar) {
     var p = (paresDa[chaveR(escopo, chave)] || []).filter(function (x) { return String(x.id) === String(idPar); })[0];
     if (!p) return;
-    rascunhos[chaveR(escopo, chave, idPar)] = { causa: p.causa || '', consequencia: p.consequencia || '', etapa: 2 };
+    rascunhos[chaveR(escopo, chave, idPar)] = { causa: p.texto !== undefined ? p.texto || '' : p.causa || '', consequencia: p.consequencia || '', etapa: 2 };   // item de lista tem 'texto'; par, 'causa' e 'consequencia'
     cb(escopo).aoMudar(chave);
     var b = bloco(escopo, chave, String(idPar)), campo = b && b.querySelector('[data-causa]');
     if (campo) { campo.scrollIntoView({ block: 'nearest' }); campo.focus(); campo.select(); }
@@ -5184,11 +5301,14 @@ var CausasConsequencias = (function () {
   function gravar(escopo, chave, idPar) {
     var d = rascunhos[chaveR(escopo, chave, idPar)] || {};
     var causa = (d.causa || '').trim(), consequencia = (d.consequencia || '').trim();
-    if (!causa || !consequencia) return;
+    var a = area(escopo, chave), lista = !!(a && a.hasAttribute('data-lista'));   // lista: só o texto; par: causa e consequência
+    if (!causa || (!lista && !consequencia)) return;
     var b = bloco(escopo, chave, idPar), btn = b && b.querySelector('[data-gravar]');
     if (btn) btn.disabled = true;
     var r = cb(escopo);
-    (idPar ? r.atualizar(chave, String(idPar), causa, consequencia) : r.adicionar(chave, causa, consequencia)).then(function () {
+    var pedido = lista ? (idPar ? r.atualizar(chave, String(idPar), causa) : r.adicionar(chave, causa))
+      : (idPar ? r.atualizar(chave, String(idPar), causa, consequencia) : r.adicionar(chave, causa, consequencia));
+    pedido.then(function () {
       descartar(escopo, chave, idPar);
       r.aoMudar(chave);
       if (!idPar) nova(escopo, chave);
@@ -5225,6 +5345,22 @@ var CausasConsequencias = (function () {
     if (c.b.querySelector('[data-causa]').value.trim() && campo.value.trim()) gravar(c.escopo, c.chave, c.idPar);
   }
 
+  // Modo lista: Enter com texto grava; Esc limpa/cancela.
+  function teclaLista(ev, campo) {
+    var c = doCampo(campo);
+    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar); return; }
+    if (ev.isComposing || ev.key !== 'Enter') return;
+    ev.preventDefault();
+    if (campo.value.trim()) gravar(c.escopo, c.chave, c.idPar);
+  }
+  function digitadoLista(campo) {
+    var c = doCampo(campo), d = rascunho(c.escopo, c.chave, c.idPar);
+    d.causa = campo.value;
+    var bt = c.b.querySelector('[data-gravar]');
+    bt.disabled = !d.causa.trim();
+    if (!c.idPar) bt.classList.toggle('hidden', !d.causa.trim());   // o campo de adicionar só mostra o ✓ com texto
+  }
+
   function digitado(campo) {
     var c = doCampo(campo), d = rascunho(c.escopo, c.chave, c.idPar);
     d.causa = c.b.querySelector('[data-causa]').value;
@@ -5238,12 +5374,18 @@ var CausasConsequencias = (function () {
     '3': function (event) { teclaConsequencia(event, this); },
     '4': function () { digitado(this); },
     '5': function (event) { event.stopPropagation(); var c = doCampo(this); gravar(c.escopo, c.chave, c.idPar); },
-    '6': function (event) { event.stopPropagation(); var c = doCampo(this); cancelar(c.escopo, c.chave, c.idPar); }
+    '6': function (event) { event.stopPropagation(); var c = doCampo(this); cancelar(c.escopo, c.chave, c.idPar); },
+    '7': function (event) {   // modo lista: clicar no texto da linha abre a edição (as ações da linha têm o seu próprio clique)
+      if (event.target.closest('.ds-celula-sobreposta__acoes, .ds-causas__item-acoes')) return;
+      var a = this.closest('.ds-causas'); editar(a.dataset.escopo, a.dataset.chave, this.dataset.id);
+    },
+    '8': function (event) { teclaLista(event, this); },
+    '9': function () { digitadoLista(this); }
   });
 
   return {
     registrar: function (escopo, funcoes) { registros[escopo] = funcoes; },
-    html: html, nova: nova, editar: editar, excluir: excluir, descartar: descartar
+    html: html, lista: lista, colunas: colunas, nova: nova, editar: editar, excluir: excluir, descartar: descartar
   };
 })();
 </script>
@@ -9922,7 +10064,7 @@ function _cfgSecaoHTML(g, lista, violPorChave) {
       '<span class="material-symbols-outlined" style="font-size:18px">' + (aberto ? 'expand_less' : 'expand_more') + '</span></button></div>' +
       (aberto ? '<ul class="cfgp-limite-lista">' + v.itens.map(function (it) {
         var ico = it.entidade === 'PLANO' ? 'description' : (it.entidade === 'INDICADOR' ? 'speed' : (it.entidade === 'RISCO' ? 'shield' : 'category'));
-        var qtdTxt = it.entidade === 'PLANO' ? ' planos superiores' : (v.chave === 'RISCO_PARES_LIMITE' ? ' causas' : v.chave === 'RISCO_TRATAMENTOS_LIMITE' ? ' ações' : v.chave === 'RISCO_POR_ELEMENTO_LIMITE' ? ' riscos' : v.chave === 'INDICADOR_ELEMENTOS_LIMITE' ? ' elementos' : (v.chave === 'INDICADOR_RECEBE_VINCULO_LIMITE' ? ' subordinados' : ' superiores'));
+        var qtdTxt = it.entidade === 'PLANO' ? ' planos superiores' : (v.chave === 'RISCO_CAUSAS_LIMITE' ? ' causas' : v.chave === 'RISCO_CONSEQUENCIAS_LIMITE' ? ' consequências' : v.chave === 'TRATAMENTO_ALVOS_LIMITE' ? ' causas ou consequências' : v.chave === 'RISCO_ELEMENTOS_LIMITE' ? ' elementos' : v.chave === 'RISCO_TRATAMENTOS_LIMITE' ? ' ações' : (v.chave === 'RISCO_POR_ELEMENTO_LIMITE' || v.chave === 'RISCO_PLANO_LIMITE' || v.chave === 'TRATAMENTO_RISCOS_LIMITE') ? ' riscos' : v.chave === 'RISCO_RECEBE_VINCULO_LIMITE' ? ' subordinados' : v.chave === 'INDICADOR_ELEMENTOS_LIMITE' ? ' elementos' : (v.chave === 'INDICADOR_RECEBE_VINCULO_LIMITE' ? ' subordinados' : ' superiores'));
         // indicador não tem painel de detalhes próprio: aparece só como texto
         var titulo = (it.entidade === 'INDICADOR' || it.entidade === 'RISCO') ? '<span>' + escapeHtml(it.titulo) + '</span>'
           : '<a data-cfg-abrir="' + escapeHtml(String(it.idEntidade)) + '" data-cfg-entidade="' + escapeHtml(it.entidade) + '">' + escapeHtml(it.titulo) + '</a>';
@@ -16375,6 +16517,8 @@ var estadoModelo = {
 // Numa página real a expansão é uma só, escolhida no checklist: as linhas [variante:…] ficam fixas e esta variável não existe.
 var mdlExpansao = 'area';
 var mdlResultados = false;   // o cenário "Filho com subtabela e resultados": a grade ganha a coluna de rótulos (Ano, Meta, Resultado) e a linha de resultados
+var mdlAreaColunas = false;   // [bloco:demo]   a cena "Com causas e consequências em colunas": uma subtabela com Causas, Consequências e Ações (CausasConsequencias.colunas)
+var mdlAreaListas = false;   // [bloco:demo]   a cena "Com causas e consequências em listas": a área do item são duas subtabelas independentes (CausasConsequencias.lista)
 var mdlAreaCausas = false;   // [bloco:demo]   a cena "Com área de causas": a área do item é o componente CausasConsequencias
 var mdlAreaGaveta = false;   // o cenário "Com área na gaveta": a expansão é a da área ('area') e, no celular, ela abre na gaveta
 var mdlSubtabela = false;   // o cenário "Pai e filhos com subtabela": a expansão é a de pai e filhos ('arvore') e o filho expande a subtabela
@@ -16777,7 +16921,7 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
     // [/bloco]
     var stBadge = uiBadgeHTML(i.status, uiStatusPlanoTom(i.status));   // [bloco:situacao-item]   (situação de outro item: o tom da própria tela no lugar de uiStatusPlanoTom)
     var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-item&!tipo-so-celular]
-    var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-so-celular]   (no computador a informação já está numa coluna)
+    var tipoHtml = '<span class="ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-so-celular]   (no computador a informação já está numa coluna)
     tipoHtml = mdlRiscar(rec, 'TipoElemento', tipoHtml);   // [bloco:tipo-item&revisao-recusa-campo]
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';   // [bloco:prazo|aviso-item]
     tdVig = mdlRiscar(rec, 'Prazo', tdVig);   // [bloco:prazo&revisao-recusa-campo|aviso-item&revisao-recusa-campo]
@@ -16921,6 +17065,8 @@ function _mdlAplicarAbertos() {
 // O que vai na área de detalhe do item: cada página decide (gráfico, informação, grade); na web abaixo da linha e, com a área na gaveta, no celular dentro dela
 function _mdlAreaHTML(i) {
   if (mdlAreaCausas) return _mdlCausasHTML(i);   // [variante:area-causas]
+  if (mdlAreaListas) return _mdlListasHTML(i);   // [variante:area-causas-listas]
+  if (mdlAreaColunas) return _mdlColunasHTML(i);   // [variante:area-causas-colunas]
   return '<p class="ds-texto-leve">Detalhe de ' + escapeHtml(i.nome) + '</p>';   // [bloco:demo]
   return '';
 }
@@ -16964,6 +17110,111 @@ CausasConsequencias.registrar('mdl', {
     });
   },
   aoMudar: function(id) { _mdlCausasRepintar(id); }
+});
+// [/bloco]
+// [bloco:area-causas-listas]
+// A área do item são duas subtabelas independentes, Causas e Consequências (componente CausasConsequencias.lista): cada uma com "adicionar" solto abaixo, edição no texto da linha e a coluna da direita com as ações de tratamento; a ação nasce do ícone da própria linha.
+// Troque: de onde vêm as listas (_mdlListasDe), os textos e a contagem da coluna da direita e as rotas que gravam e excluem (_mdlListasGravar, _mdlListasExcluir).
+var MDL_LISTAS = {
+  causas: { escopo: 'mdl-causas', titulo: 'Causas', adicionar: 'Adicionar causa', plural: 'causas' },
+  consequencias: { escopo: 'mdl-consequencias', titulo: 'Consequências', adicionar: 'Adicionar consequência', plural: 'consequências' }
+};
+function _mdlListaHTML(tipo, i) {
+  var L = MDL_LISTAS[tipo];
+  return CausasConsequencias.lista({
+    escopo: L.escopo, chave: String(i.id), titulo: L.titulo, adicionar: L.adicionar, itens: _mdlListasDe(i, tipo), editavel: true,
+    coluna: { cabecalho: 'Ação', total: function(x) { return x.acoes || 0; }, singular: 'ação', plural: 'ações', vazio: 'Sem ação', semDestaque: tipo !== 'causas' },
+    acoesItem: function(x) { return [{ icone: 'build', rotulo: 'Adicionar ação de tratamento', onclick: "mdlListasAcao('" + escapeJsAttr(String(i.id)) + "','" + tipo + "','" + escapeJsAttr(String(x.id)) + "')" }]; }   // [bloco:demo]
+  });
+}
+function _mdlListasHTML(i) {
+  return '<div class="ds-stack ds-stack--2">' + _mdlListaHTML('causas', i) + _mdlListaHTML('consequencias', i) + '</div>';
+}
+function _mdlListasDe(i, tipo) {
+  return _mdlListasDemo(i)[tipo];   // [bloco:demo]
+  return i[tipo] || [];
+}
+function _mdlListasGravar(id, tipo, idItem, texto) {
+  return _mdlListasGravarDemo(id, tipo, idItem, texto);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que grava a causa ou a consequência.'));
+}
+function _mdlListasExcluir(id, tipo, idItem) {
+  return _mdlListasExcluirDemo(id, tipo, idItem);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que exclui a causa ou a consequência.'));
+}
+function _mdlListasItem(id) { return estadoModelo.itens.filter(function(x) { return String(x.id) === String(id); })[0]; }
+function _mdlListasRepintar(id) {
+  var i = _mdlListasItem(id);
+  Object.keys(MDL_LISTAS).forEach(function(tipo) {
+    Array.prototype.forEach.call(document.querySelectorAll('.ds-causas[data-lista]'), function(a) { if (i && a.dataset.escopo === MDL_LISTAS[tipo].escopo && a.dataset.chave === String(id)) a.outerHTML = _mdlListaHTML(tipo, i); });
+  });
+}
+Object.keys(MDL_LISTAS).forEach(function(tipo) {
+  CausasConsequencias.registrar(MDL_LISTAS[tipo].escopo, {
+    adicionar: function(id, texto) { return _mdlListasGravar(id, tipo, '', texto); },
+    atualizar: function(id, idItem, texto) { return _mdlListasGravar(id, tipo, idItem, texto); },
+    excluir: function(id, idItem, item) {
+      showConfirm('Excluir ' + (tipo === 'causas' ? 'causa' : 'consequência') + '?', 'Deseja excluir <strong>' + escapeHtml(item.texto) + '</strong>?', function() {
+        _mdlListasExcluir(id, tipo, idItem).then(function() {
+          CausasConsequencias.descartar(MDL_LISTAS[tipo].escopo, id, idItem);
+          _mdlListasRepintar(id);
+        }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+      });
+    },
+    aoMudar: function(id) { _mdlListasRepintar(id); }
+  });
+});
+// [/bloco]
+// [bloco:area-causas-colunas]
+// A área do item é UMA subtabela com três colunas independentes — Causas, Consequências e Ações (componente CausasConsequencias.colunas). As listas não se alinham por linha (causa e consequência não formam par);
+// a coluna Ações só conta, e quem trata o quê fica nos detalhes do item. Cada lista se edita na própria linha e tem o seu campo de adicionar.
+// Troque: de onde vêm as listas (_mdlColunasDe), a contagem de ações e as rotas que gravam e excluem (_mdlColunasGravar, _mdlColunasExcluir).
+var MDL_COLUNAS = { causas: { escopo: 'mdl-causas', rotulo: 'causa' }, consequencias: { escopo: 'mdl-consequencias', rotulo: 'consequência' } };
+function _mdlColunasHTML(i) {
+  return CausasConsequencias.colunas({
+    escopo: 'mdl', chave: String(i.id), causas: _mdlColunasDe(i, 'causas'), consequencias: _mdlColunasDe(i, 'consequencias'), editavel: true,
+    acoes: { cabecalho: 'Ações', total: _mdlColunasAcoes(i), singular: 'ação', plural: 'ações', vazio: 'Sem ação', rotuloNova: 'Nova ação',
+      aoAbrir: "showMessage('info', 'Modelo', 'Aqui abre o painel de detalhes do item, com as ações e o que cada uma trata.')",   // [bloco:demo]
+      aoNova: "mdlColunasNovaAcao('" + escapeJsAttr(String(i.id)) + "')"   // [bloco:demo]
+    }
+  });
+}
+function _mdlColunasDe(i, tipo) {
+  return _mdlColunasDemo(i)[tipo];   // [bloco:demo]
+  return i[tipo] || [];
+}
+function _mdlColunasAcoes(i) {
+  return _mdlColunasDemo(i).acoes;   // [bloco:demo]
+  return (i.acoes || []).length;
+}
+function _mdlColunasGravar(id, tipo, idItem, texto) {
+  return _mdlColunasGravarDemo(id, tipo, idItem, texto);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que grava a causa ou a consequência.'));
+}
+function _mdlColunasExcluir(id, tipo, idItem) {
+  return _mdlColunasExcluirDemo(id, tipo, idItem);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que exclui a causa ou a consequência.'));
+}
+function _mdlColunasItem(id) { return estadoModelo.itens.filter(function(x) { return String(x.id) === String(id); })[0]; }
+function _mdlColunasRepintar(id) {
+  var i = _mdlColunasItem(id), a = i && document.querySelector('.ds-causas-colunas [data-chave="' + id + '"]');
+  var caixa = a && a.closest('.ds-causas-colunas');
+  if (caixa) caixa.outerHTML = _mdlColunasHTML(i);
+}
+Object.keys(MDL_COLUNAS).forEach(function(tipo) {
+  CausasConsequencias.registrar(MDL_COLUNAS[tipo].escopo, {
+    adicionar: function(id, texto) { return _mdlColunasGravar(id, tipo, '', texto); },
+    atualizar: function(id, idItem, texto) { return _mdlColunasGravar(id, tipo, idItem, texto); },
+    excluir: function(id, idItem, item) {
+      showConfirm('Excluir ' + MDL_COLUNAS[tipo].rotulo + '?', 'Deseja excluir <strong>' + escapeHtml(item.texto) + '</strong>?', function() {
+        _mdlColunasExcluir(id, tipo, idItem).then(function() {
+          CausasConsequencias.descartar(MDL_COLUNAS[tipo].escopo, id, idItem);
+          _mdlColunasRepintar(id);
+        }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+      });
+    },
+    aoMudar: function(id) { _mdlColunasRepintar(id); }
+  });
 });
 // [/bloco]
 // [bloco:area-gaveta]
@@ -17527,8 +17778,8 @@ function mdlRevAcoesPrincipais() {
 
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
-function mdlTipoAtual() { return mdlAreaCausas ? 'area-causas' : mdlRev ? 'revisar' : mdlCadeia ? 'cadeia' : mdlAreaGaveta ? 'area-gaveta' : (mdlSubtabela ? (mdlResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdlExpansao); }
-var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+function mdlTipoAtual() { return mdlAreaColunas ? 'area-causas-colunas' : mdlAreaListas ? 'area-causas-listas' : mdlAreaCausas ? 'area-causas' : mdlRev ? 'revisar' : mdlCadeia ? 'cadeia' : mdlAreaGaveta ? 'area-gaveta' : (mdlSubtabela ? (mdlResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdlExpansao); }
+var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['area-causas-listas', 'rule', 'Com causas e consequências em listas', 'A área são duas subtabelas independentes, com adicionar, editar, excluir e ação de tratamento na linha'], ['area-causas-colunas', 'view_column', 'Com causas e consequências em colunas', 'Uma subtabela com Causas, Consequências e Ações lado a lado, sem par; a coluna Ações só conta'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdlCenariosGaveta() {
   var atual = mdlTipoAtual();
   var itens = MDL_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdlTipo('" + t[0] + "')" }); });
@@ -17536,8 +17787,8 @@ function mdlCenariosGaveta() {
 }
 function mdlTipo(tipo) {
   mdlRev = null; mdlCadeia = tipo === 'cadeia'; mdlResultados = tipo === 'arvore-subtabela-resultados' || mdlCadeia; mdlSubtabela = tipo === 'arvore-subtabela' || mdlResultados;
-  mdlAreaGaveta = tipo === 'area-gaveta'; mdlAreaCausas = tipo === 'area-causas';
-  mdlExpansao = tipo === 'revisar' || mdlAreaGaveta || mdlAreaCausas ? 'area' : (mdlSubtabela ? 'arvore' : tipo);
+  mdlAreaGaveta = tipo === 'area-gaveta'; mdlAreaCausas = tipo === 'area-causas'; mdlAreaListas = tipo === 'area-causas-listas'; mdlAreaColunas = tipo === 'area-causas-colunas';
+  mdlExpansao = tipo === 'revisar' || mdlAreaGaveta || mdlAreaCausas || mdlAreaListas || mdlAreaColunas ? 'area' : (mdlSubtabela ? 'arvore' : tipo);
   mdlCenario(null);
   if (tipo === 'revisar') mdlRevIniciar(); else mdlMontarAcoes();
 }
@@ -17564,6 +17815,46 @@ function _mdlCausasGravarDemo(id, idPar, causa, consequencia) {
 function _mdlCausasExcluirDemo(id, idPar) {
   mdlCausasPares[id] = _mdlCausasDemo(_mdlCausasItem(id)).filter(function(p) { return p.id !== idPar; });
   return Promise.resolve();
+}
+var mdlColunasDados = {};
+function _mdlColunasDemo(i) {
+  return mdlColunasDados[i.id] || (mdlColunasDados[i.id] = {
+    causas: [{ id: 'c1', texto: 'Equipe reduzida no período' }, { id: 'c2', texto: 'Verba contingenciada' }],
+    consequencias: [{ id: 'q1', texto: 'Atraso na entrega' }, { id: 'q2', texto: 'Meta do ano não cumprida' }, { id: 'q3', texto: 'Perda de credibilidade' }],
+    acoes: 2
+  });
+}
+function _mdlColunasGravarDemo(id, tipo, idItem, texto) {
+  var lista = _mdlColunasDemo(_mdlColunasItem(id))[tipo];
+  if (idItem) lista.forEach(function(x) { if (x.id === idItem) x.texto = texto; });
+  else lista.push({ id: String(Date.now()), texto: texto });
+  return Promise.resolve();
+}
+function _mdlColunasExcluirDemo(id, tipo, idItem) {
+  var d = _mdlColunasDemo(_mdlColunasItem(id)); d[tipo] = d[tipo].filter(function(x) { return x.id !== idItem; });
+  return Promise.resolve();
+}
+function mdlColunasNovaAcao(id) { _mdlColunasDemo(_mdlColunasItem(id)).acoes++; _mdlColunasRepintar(id); }
+var mdlListasDados = {};
+function _mdlListasDemo(i) {
+  return mdlListasDados[i.id] || (mdlListasDados[i.id] = {
+    causas: [{ id: 'c1', texto: 'Equipe reduzida no período', acoes: 1 }, { id: 'c2', texto: 'Verba contingenciada', acoes: 0 }],
+    consequencias: [{ id: 'q1', texto: 'Atraso na entrega', acoes: 0 }, { id: 'q2', texto: 'Meta do ano não cumprida', acoes: 0 }]
+  });
+}
+function _mdlListasGravarDemo(id, tipo, idItem, texto) {
+  var lista = _mdlListasDemo(_mdlListasItem(id))[tipo];
+  if (idItem) lista.forEach(function(x) { if (x.id === idItem) x.texto = texto; });
+  else lista.push({ id: String(Date.now()), texto: texto, acoes: 0 });
+  return Promise.resolve();
+}
+function _mdlListasExcluirDemo(id, tipo, idItem) {
+  var d = _mdlListasDemo(_mdlListasItem(id)); d[tipo] = d[tipo].filter(function(x) { return x.id !== idItem; });
+  return Promise.resolve();
+}
+function mdlListasAcao(id, tipo, idItem) {
+  _mdlListasDemo(_mdlListasItem(id))[tipo].forEach(function(x) { if (x.id === idItem) x.acoes = (x.acoes || 0) + 1; });
+  _mdlListasRepintar(id);
 }
 function mdlCausasAcao(id, idPar) {
   _mdlCausasDemo(_mdlCausasItem(id)).forEach(function(p) { if (p.id === idPar) p.acoes = (p.acoes || 0) + 1; });
@@ -17967,6 +18258,8 @@ var estadoModeloAba = {
 // Numa página real a expansão é uma só, escolhida no checklist: as linhas [variante:…] ficam fixas e esta variável não existe.
 var mdaExpansao = 'area';
 var mdaResultados = false;   // o cenário "Filho com subtabela e resultados": a grade ganha a coluna de rótulos (Ano, Meta, Resultado) e a linha de resultados
+var mdaAreaColunas = false;   // [bloco:demo]   a cena "Com causas e consequências em colunas": uma subtabela com Causas, Consequências e Ações (CausasConsequencias.colunas)
+var mdaAreaListas = false;   // [bloco:demo]   a cena "Com causas e consequências em listas": a área do item são duas subtabelas independentes (CausasConsequencias.lista)
 var mdaAreaCausas = false;   // [bloco:demo]   a cena "Com área de causas": a área do item é o componente CausasConsequencias
 var mdaAreaGaveta = false;   // o cenário "Com área na gaveta": a expansão é a da área ('area') e, no celular, ela abre na gaveta
 var mdaSubtabela = false;   // o cenário "Pai e filhos com subtabela": a expansão é a de pai e filhos ('arvore') e o filho expande a subtabela
@@ -18352,7 +18645,7 @@ function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
     // [/bloco]
     var stBadge = uiBadgeHTML(i.status, uiStatusPlanoTom(i.status));   // [bloco:situacao-item]   (situação de outro item: o tom da própria tela no lugar de uiStatusPlanoTom)
     var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-item&!tipo-so-celular]
-    var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-so-celular]   (no computador a informação já está numa coluna)
+    var tipoHtml = '<span class="ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-so-celular]   (no computador a informação já está numa coluna)
     tipoHtml = mdaRiscar(rec, 'TipoElemento', tipoHtml);   // [bloco:tipo-item&revisao-recusa-campo]
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';   // [bloco:prazo|aviso-item|info-celular]
     tdVig = mdaRiscar(rec, 'Prazo', tdVig);   // [bloco:prazo&revisao-recusa-campo|aviso-item&revisao-recusa-campo]
@@ -18503,6 +18796,8 @@ function _mdaAplicarAbertos() {
 // O que vai na área de detalhe do item: cada página decide (gráfico, informação, grade); na web abaixo da linha e, com a área na gaveta, no celular dentro dela
 function _mdaAreaHTML(i) {
   if (mdaAreaCausas) return _mdaCausasHTML(i);   // [variante:area-causas]
+  if (mdaAreaListas) return _mdaListasHTML(i);   // [variante:area-causas-listas]
+  if (mdaAreaColunas) return _mdaColunasHTML(i);   // [variante:area-causas-colunas]
   return '<p class="ds-texto-leve">Detalhe de ' + escapeHtml(i.nome) + '</p>';   // [bloco:demo]
   return '';
 }
@@ -18546,6 +18841,111 @@ CausasConsequencias.registrar('mda', {
     });
   },
   aoMudar: function(id) { _mdaCausasRepintar(id); }
+});
+// [/bloco]
+// [bloco:area-causas-listas]
+// A área do item são duas subtabelas independentes, Causas e Consequências (componente CausasConsequencias.lista): cada uma com "adicionar" solto abaixo, edição no texto da linha e a coluna da direita com as ações de tratamento; a ação nasce do ícone da própria linha.
+// Troque: de onde vêm as listas (_mdaListasDe), os textos e a contagem da coluna da direita e as rotas que gravam e excluem (_mdaListasGravar, _mdaListasExcluir).
+var MDA_LISTAS = {
+  causas: { escopo: 'mda-causas', titulo: 'Causas', adicionar: 'Adicionar causa', plural: 'causas' },
+  consequencias: { escopo: 'mda-consequencias', titulo: 'Consequências', adicionar: 'Adicionar consequência', plural: 'consequências' }
+};
+function _mdaListaHTML(tipo, i) {
+  var L = MDA_LISTAS[tipo];
+  return CausasConsequencias.lista({
+    escopo: L.escopo, chave: String(i.id), titulo: L.titulo, adicionar: L.adicionar, itens: _mdaListasDe(i, tipo), editavel: true,
+    coluna: { cabecalho: 'Ação', total: function(x) { return x.acoes || 0; }, singular: 'ação', plural: 'ações', vazio: 'Sem ação', semDestaque: tipo !== 'causas' },
+    acoesItem: function(x) { return [{ icone: 'build', rotulo: 'Adicionar ação de tratamento', onclick: "mdaListasAcao('" + escapeJsAttr(String(i.id)) + "','" + tipo + "','" + escapeJsAttr(String(x.id)) + "')" }]; }   // [bloco:demo]
+  });
+}
+function _mdaListasHTML(i) {
+  return '<div class="ds-stack ds-stack--2">' + _mdaListaHTML('causas', i) + _mdaListaHTML('consequencias', i) + '</div>';
+}
+function _mdaListasDe(i, tipo) {
+  return _mdaListasDemo(i)[tipo];   // [bloco:demo]
+  return i[tipo] || [];
+}
+function _mdaListasGravar(id, tipo, idItem, texto) {
+  return _mdaListasGravarDemo(id, tipo, idItem, texto);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que grava a causa ou a consequência.'));
+}
+function _mdaListasExcluir(id, tipo, idItem) {
+  return _mdaListasExcluirDemo(id, tipo, idItem);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que exclui a causa ou a consequência.'));
+}
+function _mdaListasItem(id) { return estadoModeloAba.itens.filter(function(x) { return String(x.id) === String(id); })[0]; }
+function _mdaListasRepintar(id) {
+  var i = _mdaListasItem(id);
+  Object.keys(MDA_LISTAS).forEach(function(tipo) {
+    Array.prototype.forEach.call(document.querySelectorAll('.ds-causas[data-lista]'), function(a) { if (i && a.dataset.escopo === MDA_LISTAS[tipo].escopo && a.dataset.chave === String(id)) a.outerHTML = _mdaListaHTML(tipo, i); });
+  });
+}
+Object.keys(MDA_LISTAS).forEach(function(tipo) {
+  CausasConsequencias.registrar(MDA_LISTAS[tipo].escopo, {
+    adicionar: function(id, texto) { return _mdaListasGravar(id, tipo, '', texto); },
+    atualizar: function(id, idItem, texto) { return _mdaListasGravar(id, tipo, idItem, texto); },
+    excluir: function(id, idItem, item) {
+      showConfirm('Excluir ' + (tipo === 'causas' ? 'causa' : 'consequência') + '?', 'Deseja excluir <strong>' + escapeHtml(item.texto) + '</strong>?', function() {
+        _mdaListasExcluir(id, tipo, idItem).then(function() {
+          CausasConsequencias.descartar(MDA_LISTAS[tipo].escopo, id, idItem);
+          _mdaListasRepintar(id);
+        }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+      });
+    },
+    aoMudar: function(id) { _mdaListasRepintar(id); }
+  });
+});
+// [/bloco]
+// [bloco:area-causas-colunas]
+// A área do item é UMA subtabela com três colunas independentes — Causas, Consequências e Ações (componente CausasConsequencias.colunas). As listas não se alinham por linha (causa e consequência não formam par);
+// a coluna Ações só conta, e quem trata o quê fica nos detalhes do item. Cada lista se edita na própria linha e tem o seu campo de adicionar.
+// Troque: de onde vêm as listas (_mdaColunasDe), a contagem de ações e as rotas que gravam e excluem (_mdaColunasGravar, _mdaColunasExcluir).
+var MDA_COLUNAS = { causas: { escopo: 'mda-causas', rotulo: 'causa' }, consequencias: { escopo: 'mda-consequencias', rotulo: 'consequência' } };
+function _mdaColunasHTML(i) {
+  return CausasConsequencias.colunas({
+    escopo: 'mda', chave: String(i.id), causas: _mdaColunasDe(i, 'causas'), consequencias: _mdaColunasDe(i, 'consequencias'), editavel: true,
+    acoes: { cabecalho: 'Ações', total: _mdaColunasAcoes(i), singular: 'ação', plural: 'ações', vazio: 'Sem ação', rotuloNova: 'Nova ação',
+      aoAbrir: "showMessage('info', 'Modelo', 'Aqui abre o painel de detalhes do item, com as ações e o que cada uma trata.')",   // [bloco:demo]
+      aoNova: "mdaColunasNovaAcao('" + escapeJsAttr(String(i.id)) + "')"   // [bloco:demo]
+    }
+  });
+}
+function _mdaColunasDe(i, tipo) {
+  return _mdaColunasDemo(i)[tipo];   // [bloco:demo]
+  return i[tipo] || [];
+}
+function _mdaColunasAcoes(i) {
+  return _mdaColunasDemo(i).acoes;   // [bloco:demo]
+  return (i.acoes || []).length;
+}
+function _mdaColunasGravar(id, tipo, idItem, texto) {
+  return _mdaColunasGravarDemo(id, tipo, idItem, texto);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que grava a causa ou a consequência.'));
+}
+function _mdaColunasExcluir(id, tipo, idItem) {
+  return _mdaColunasExcluirDemo(id, tipo, idItem);   // [bloco:demo]
+  return Promise.reject(new Error('Ligue esta função à rota que exclui a causa ou a consequência.'));
+}
+function _mdaColunasItem(id) { return estadoModeloAba.itens.filter(function(x) { return String(x.id) === String(id); })[0]; }
+function _mdaColunasRepintar(id) {
+  var i = _mdaColunasItem(id), a = i && document.querySelector('.ds-causas-colunas [data-chave="' + id + '"]');
+  var caixa = a && a.closest('.ds-causas-colunas');
+  if (caixa) caixa.outerHTML = _mdaColunasHTML(i);
+}
+Object.keys(MDA_COLUNAS).forEach(function(tipo) {
+  CausasConsequencias.registrar(MDA_COLUNAS[tipo].escopo, {
+    adicionar: function(id, texto) { return _mdaColunasGravar(id, tipo, '', texto); },
+    atualizar: function(id, idItem, texto) { return _mdaColunasGravar(id, tipo, idItem, texto); },
+    excluir: function(id, idItem, item) {
+      showConfirm('Excluir ' + MDA_COLUNAS[tipo].rotulo + '?', 'Deseja excluir <strong>' + escapeHtml(item.texto) + '</strong>?', function() {
+        _mdaColunasExcluir(id, tipo, idItem).then(function() {
+          CausasConsequencias.descartar(MDA_COLUNAS[tipo].escopo, id, idItem);
+          _mdaColunasRepintar(id);
+        }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+      });
+    },
+    aoMudar: function(id) { _mdaColunasRepintar(id); }
+  });
 });
 // [/bloco]
 // [bloco:area-gaveta]
@@ -19133,8 +19533,8 @@ function mdaDemoSituacao(st) {
 
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
-function mdaTipoAtual() { return mdaAreaCausas ? 'area-causas' : mdaCasca ? 'revisar' : mdaCadeia ? 'cadeia' : mdaAreaGaveta ? 'area-gaveta' : (mdaSubtabela ? (mdaResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdaExpansao); }
-var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+function mdaTipoAtual() { return mdaAreaColunas ? 'area-causas-colunas' : mdaAreaListas ? 'area-causas-listas' : mdaAreaCausas ? 'area-causas' : mdaCasca ? 'revisar' : mdaCadeia ? 'cadeia' : mdaAreaGaveta ? 'area-gaveta' : (mdaSubtabela ? (mdaResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdaExpansao); }
+var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['area-causas-listas', 'rule', 'Com causas e consequências em listas', 'A área são duas subtabelas independentes, com adicionar, editar, excluir e ação de tratamento na linha'], ['area-causas-colunas', 'view_column', 'Com causas e consequências em colunas', 'Uma subtabela com Causas, Consequências e Ações lado a lado, sem par; a coluna Ações só conta'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdaCenariosGaveta() {
   var atual = mdaTipoAtual();
   var itens = MDA_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdaTipo('" + t[0] + "')" }); });
@@ -19142,8 +19542,8 @@ function mdaCenariosGaveta() {
 }
 function mdaTipo(tipo) {
   mdaCasca = null; mdaRev = null; mdaCadeia = tipo === 'cadeia'; mdaResultados = tipo === 'arvore-subtabela-resultados' || mdaCadeia; mdaSubtabela = tipo === 'arvore-subtabela' || mdaResultados;
-  mdaAreaGaveta = tipo === 'area-gaveta'; mdaAreaCausas = tipo === 'area-causas';
-  mdaExpansao = tipo === 'revisar' || mdaAreaGaveta || mdaAreaCausas ? 'area' : (mdaSubtabela ? 'arvore' : tipo);
+  mdaAreaGaveta = tipo === 'area-gaveta'; mdaAreaCausas = tipo === 'area-causas'; mdaAreaListas = tipo === 'area-causas-listas'; mdaAreaColunas = tipo === 'area-causas-colunas';
+  mdaExpansao = tipo === 'revisar' || mdaAreaGaveta || mdaAreaCausas || mdaAreaListas || mdaAreaColunas ? 'area' : (mdaSubtabela ? 'arvore' : tipo);
   mdaCenario(null);
   if (tipo === 'revisar') mdaCascaIniciar(); else mdaCascaEntregar();
 }
@@ -19170,6 +19570,46 @@ function _mdaCausasGravarDemo(id, idPar, causa, consequencia) {
 function _mdaCausasExcluirDemo(id, idPar) {
   mdaCausasPares[id] = _mdaCausasDemo(_mdaCausasItem(id)).filter(function(p) { return p.id !== idPar; });
   return Promise.resolve();
+}
+var mdaColunasDados = {};
+function _mdaColunasDemo(i) {
+  return mdaColunasDados[i.id] || (mdaColunasDados[i.id] = {
+    causas: [{ id: 'c1', texto: 'Equipe reduzida no período' }, { id: 'c2', texto: 'Verba contingenciada' }],
+    consequencias: [{ id: 'q1', texto: 'Atraso na entrega' }, { id: 'q2', texto: 'Meta do ano não cumprida' }, { id: 'q3', texto: 'Perda de credibilidade' }],
+    acoes: 2
+  });
+}
+function _mdaColunasGravarDemo(id, tipo, idItem, texto) {
+  var lista = _mdaColunasDemo(_mdaColunasItem(id))[tipo];
+  if (idItem) lista.forEach(function(x) { if (x.id === idItem) x.texto = texto; });
+  else lista.push({ id: String(Date.now()), texto: texto });
+  return Promise.resolve();
+}
+function _mdaColunasExcluirDemo(id, tipo, idItem) {
+  var d = _mdaColunasDemo(_mdaColunasItem(id)); d[tipo] = d[tipo].filter(function(x) { return x.id !== idItem; });
+  return Promise.resolve();
+}
+function mdaColunasNovaAcao(id) { _mdaColunasDemo(_mdaColunasItem(id)).acoes++; _mdaColunasRepintar(id); }
+var mdaListasDados = {};
+function _mdaListasDemo(i) {
+  return mdaListasDados[i.id] || (mdaListasDados[i.id] = {
+    causas: [{ id: 'c1', texto: 'Equipe reduzida no período', acoes: 1 }, { id: 'c2', texto: 'Verba contingenciada', acoes: 0 }],
+    consequencias: [{ id: 'q1', texto: 'Atraso na entrega', acoes: 0 }, { id: 'q2', texto: 'Meta do ano não cumprida', acoes: 0 }]
+  });
+}
+function _mdaListasGravarDemo(id, tipo, idItem, texto) {
+  var lista = _mdaListasDemo(_mdaListasItem(id))[tipo];
+  if (idItem) lista.forEach(function(x) { if (x.id === idItem) x.texto = texto; });
+  else lista.push({ id: String(Date.now()), texto: texto, acoes: 0 });
+  return Promise.resolve();
+}
+function _mdaListasExcluirDemo(id, tipo, idItem) {
+  var d = _mdaListasDemo(_mdaListasItem(id)); d[tipo] = d[tipo].filter(function(x) { return x.id !== idItem; });
+  return Promise.resolve();
+}
+function mdaListasAcao(id, tipo, idItem) {
+  _mdaListasDemo(_mdaListasItem(id))[tipo].forEach(function(x) { if (x.id === idItem) x.acoes = (x.acoes || 0) + 1; });
+  _mdaListasRepintar(id);
 }
 function mdaCausasAcao(id, idPar) {
   _mdaCausasDemo(_mdaCausasItem(id)).forEach(function(p) { if (p.id === idPar) p.acoes = (p.acoes || 0) + 1; });
@@ -19621,29 +20061,33 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
 <!-- [/bloco] -->
 
   <div id="mmd-modal" class="modal-overlay hidden" data-fechar="mmdFechar">
-    <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="mmd-titulo">
+    <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="mmd-titulo"> <!-- [classe:etapa-unica=modal-card--unica] -->
 
       <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="mmdCancelar()" data-title="Fechar" aria-label="Fechar">
         <span class="material-symbols-outlined">close</span>
       </button>
 
-      <div class="ds-wizard">
+      <div class="ds-wizard"> <!-- [classe:etapa-unica=ds-wizard--unica] -->
         <aside class="ds-wizard__trilha">
           <div class="ds-wizard__cabecalho">
             <span class="ds-wizard__contexto">PDU da Faculdade de Computação 2026–2028</span> <!-- [bloco:contexto] -->
             <h3 class="ds-wizard__titulo" id="mmd-titulo">Novo indicador</h3>
           </div>
+          <!-- [bloco:!etapa-unica] -->
           <div class="ds-wizard__etapas" id="mmd-etapas"><!-- mmdTrilha() --></div>
           <div class="ds-wizard__andamento">
             <div class="ds-wizard__barra"><span class="ds-wizard__barra-preenchimento" id="mmd-barra"></span></div>
           </div>
+          <!-- [/bloco] -->
         </aside>
 
         <div class="ds-wizard__corpo">
+          <!-- [bloco:!etapa-unica] -->
           <div class="ds-wizard__topo">
             <h2 class="ds-wizard__titulo-etapa" id="mmd-etapa-titulo">Identificação</h2>
             <span class="ds-wizard__passo" id="mmd-passo">1 de 5</span>
           </div>
+          <!-- [/bloco] -->
           <div class="wizard-steps-viewport" id="mmd-rolagem">
           <form id="mmd-form" novalidate>
 
@@ -19697,10 +20141,10 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
                 <input type="color" id="mmd-cor" class="ds-input ds-input--cor" value="#1967d2">
               </div>
               <!-- [/bloco] -->
-            </section>
+            </section> <!-- [bloco:!etapa-unica] -->
 
             <!-- 2 MEDIÇÃO -->
-            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-2">
+            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-2"> <!-- [bloco:!etapa-unica] -->
               <!-- [bloco:area-texto] -->
               <div class="ds-field ds-wizard__largo">
                 <label class="ds-label" for="mmd-formula">Fórmula de cálculo <span class="ds-obrig">obrigatório</span></label>
@@ -19758,10 +20202,10 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
                 <span class="ds-destaque__texto">(Processos tramitados em meio eletrônico / Total de processos abertos no período) × 100, apurada por unidade.</span>
               </div>
               <!-- [/bloco] -->
-            </section>
+            </section> <!-- [bloco:!etapa-unica] -->
 
             <!-- 3 RESPONSÁVEIS -->
-            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-3">
+            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-3"> <!-- [bloco:!etapa-unica] -->
               <div class="ds-field ds-wizard__largo" id="mmd-resp-campo"><div class="js-mmd-seletor" id="mmd-selresp"></div><div class="ds-campo-rodape"></div></div> <!-- [bloco:seletor-responsaveis] -->
               <!-- [bloco:lista-linhas] -->
               <div class="ds-field ds-wizard__largo" id="mmd-linhas-campo">
@@ -19770,21 +20214,21 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
                 <div class="ds-campo-rodape"></div>
               </div>
               <!-- [/bloco] -->
-            </section>
+            </section> <!-- [bloco:!etapa-unica] -->
 
             <!-- 4 EXECUÇÃO: só uma escolha única → avança sozinha na 1ª escolha -->
-            <section class="wizard-step hidden" id="mmd-etapa-4">
+            <section class="wizard-step hidden" id="mmd-etapa-4"> <!-- [bloco:!etapa-unica] -->
               <!-- [bloco:cartoes] -->
-              <div class="ds-field" id="mmd-cartoes-campo">
+              <div class="ds-field ds-wizard__largo" id="mmd-cartoes-campo">
                 <span class="ds-label" id="mmd-lb-exec">Quem lança os resultados? <span class="ds-obrig">obrigatório</span></span>
                 <div class="ds-opcao-cartoes" role="radiogroup" aria-labelledby="mmd-lb-exec" id="mmd-cartoes"></div>
                 <div class="ds-campo-rodape"></div>
               </div>
               <!-- [/bloco] -->
-            </section>
+            </section> <!-- [bloco:!etapa-unica] -->
 
             <!-- 5 REFERÊNCIA (só opcionais: opcional nunca leva rótulo) -->
-            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-5">
+            <section class="wizard-step ds-wizard__grade hidden" id="mmd-etapa-5"> <!-- [bloco:!etapa-unica] -->
               <!-- [bloco:campo-texto] -->
               <div class="ds-field">
                 <label class="ds-label" for="mmd-base">Índice base <span class="material-symbols-outlined ds-info" tabindex="0" data-title="O valor mais recente antes do início deste plano.">info</span></label>
@@ -19832,9 +20276,9 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
           <div class="ds-wizard__rodape">
             <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="mmdCancelar()">Cancelar</button>
             <div class="ds-wizard__rodape-dir">
-              <button type="button" class="ds-btn ds-btn--ghost hidden" id="mmd-voltar" data-on-click="ui.chamar" data-chamada-click="mmdIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
-              <button type="button" class="ds-btn ds-btn--primary" id="mmd-continuar" data-on-click="ui.chamar" data-chamada-click="mmdAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
-              <button type="button" class="ds-btn ds-btn--primary hidden" id="mmd-salvar" data-on-click="ui.chamar" data-chamada-click="mmdSalvar()"><span class="material-symbols-outlined">save</span>Salvar</button>
+              <button type="button" class="ds-btn ds-btn--ghost hidden" id="mmd-voltar" data-on-click="ui.chamar" data-chamada-click="mmdIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button> <!-- [bloco:!etapa-unica] -->
+              <button type="button" class="ds-btn ds-btn--primary" id="mmd-continuar" data-on-click="ui.chamar" data-chamada-click="mmdAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button> <!-- [bloco:!etapa-unica] -->
+              <button type="button" class="ds-btn ds-btn--primary hidden" id="mmd-salvar" data-on-click="ui.chamar" data-chamada-click="mmdSalvar()"><span class="material-symbols-outlined">save</span>Salvar</button> <!-- [classe:etapa-unica=-hidden] -->
             </div>
           </div>
         </div>
@@ -19845,7 +20289,7 @@ function mdcDemoTramitar(acao, aviso) { showConfirm('Trâmite ' + acao, aviso ||
 </div> <!-- [bloco:demo] -->
 
 <script>
-var MMD_ETAPAS = ['Identificação', 'Medição', 'Responsáveis', 'Execução', 'Referência'];   // [bloco:!etapa-recusas]
+var MMD_ETAPAS = ['Identificação', 'Medição', 'Responsáveis', 'Execução', 'Referência'];   // [bloco:!etapa-recusas&!etapa-unica]
 var MMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Responsáveis', 'Execução', 'Referência'];   // [bloco:etapa-recusas]
 
 // Dados de exemplo dos seletores (nenhuma chamada ao servidor): troque pelos dados da tela.
@@ -19882,7 +20326,8 @@ var MMD_CARTOES = [
   { icone: 'groups', t: 'Várias partes', x: 'Cada responsável lança a sua parcela; o valor é consolidado.' }
 ];
 // [/bloco]
-var mmdEtapa = 0, mmdSaiu = {}, mmdSel = null, mmdTimer = null;
+var mmdEtapa = 0, mmdSaiu = {}, mmdSel = null, mmdTimer = null;   // [bloco:!etapa-unica]
+var mmdEtapa = 0, mmdSel = null;   // [bloco:etapa-unica]   (uma etapa só: mmdEtapa é sempre 0)
 var mmdCartao = -1;   // [bloco:cartoes]
 var mmdRecusa = null;   // [bloco:etapa-recusas]   (a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] })
 var mmdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
@@ -19903,12 +20348,14 @@ function mmdDemoCorrecao() {
 function mmdEl(id) { return document.getElementById(id); }
 // a seção da etapa k (índice de MMD_ETAPAS) vem da ordem no formulário
 function mmdSecao(k) { return mmdEl('mmd-form').querySelectorAll(':scope > .wizard-step')[k]; }
+// [bloco:!etapa-unica]
 // etapas à vista, em ordem (índices de MMD_ETAPAS); a tela pode esconder etapas que não valem para o item
 function mmdPassos() {
   var passos = MMD_ETAPAS.map(function(n, k) { return k; });
   if (!mmdRecusa) passos.shift();   // [bloco:etapa-recusas]   (a etapa Recusas só existe ao corrigir um item recusado)
   return passos;
 }
+// [/bloco]
 
 // Seletores reais (os mesmos do modal de indicadores), com dados de exemplo. Montados uma vez por modal desenhado.
 function mmdIniciarSeletores() {
@@ -19957,7 +20404,7 @@ function mmdIniciarSeletores() {
     if (e.target.id === 'mmd-freq') mmdContinuo();   // [bloco:campos-condicionais]
     mmdMudou();
   });
-  modal.addEventListener('click', function() { setTimeout(mmdTrilha, 0); });
+  modal.addEventListener('click', function() { setTimeout(mmdTrilha, 0); });   // [bloco:!etapa-unica]
   modal.addEventListener('keydown', mmdTeclado);
   mmdEl('mmd-nome').addEventListener('input', mmdNomeDigitado);   // [bloco:sugestao-parecidos]
 }
@@ -19967,7 +20414,7 @@ function mmdIniciarSeletores() {
 function mmdAbrirCorrecao(recusa) { mmdAbrir(); mmdRecusa = recusa; mmdRecusaMostrar(); mmdEtapa = mmdPassos()[0]; mmdRender(0); }
 // [/bloco]
 function mmdAbrir() {
-  mmdSaiu = {};
+  mmdSaiu = {};   // [bloco:!etapa-unica]
   mmdRecusa = null;   // [bloco:etapa-recusas]   (só mmdAbrirCorrecao abre com a recusa)
   mmdCartao = -1;   // [bloco:cartoes]
   mmdEl('mmd-form').reset();
@@ -19984,14 +20431,21 @@ function mmdAbrir() {
   bloquearFundo();
   mmdContinuo();   // [bloco:campos-condicionais]
   mmdAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
-  mmdEtapa = mmdPassos()[0];
+  mmdEtapa = mmdPassos()[0];   // [bloco:!etapa-unica]
   mmdRender(0);
   SeletorOpcao.sincronizar(modal);   // [bloco:select-rico|campo-numero-unidade]
   uiContadoresAtualizar(modal);   // [bloco:contador]
 }
-function mmdFechar() { clearTimeout(mmdTimer); mmdEl('mmd-modal').classList.add('hidden'); desbloquearFundo(); }
+function mmdFechar() {
+  clearTimeout(mmdTimer);   // [bloco:!etapa-unica]
+  mmdEl('mmd-modal').classList.add('hidden');
+  desbloquearFundo();
+}
 // Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
-function mmdMudou() { mmdAlterado = true; mmdTrilha(); }
+function mmdMudou() {
+  mmdAlterado = true;
+  mmdTrilha();   // [bloco:!etapa-unica]
+}
 function mmdCancelar() {
   if (!mmdAlterado) { mmdFechar(); return; }
   showConfirm('Descartar alterações?', 'O que foi preenchido neste formulário será perdido.', mmdFechar);
@@ -20010,9 +20464,10 @@ function mmdObrigatorios(k) {
   if (etapa.contains(mmdEl('mmd-cartoes-campo'))) lista.push({ el: mmdEl('mmd-cartoes-campo'), cartao: true, ok: mmdCartao >= 0 });   // [bloco:cartoes]
   return lista;
 }
-function mmdCompleta(k) { return mmdObrigatorios(k).every(function(c) { return c.ok; }); }
-function mmdConcluida(k) { return !!mmdSaiu[k] && mmdCompleta(k); }
+function mmdCompleta(k) { return mmdObrigatorios(k).every(function(c) { return c.ok; }); }   // [bloco:!etapa-unica]
+function mmdConcluida(k) { return !!mmdSaiu[k] && mmdCompleta(k); }   // [bloco:!etapa-unica]
 
+// [bloco:!etapa-unica]
 function mmdTrilha() {
   if (!mmdSel) return;
   mmdEl('mmd-etapas').innerHTML = mmdPassos().map(function(k, i) {
@@ -20023,7 +20478,10 @@ function mmdTrilha() {
   }).join('');
 }
 
+// [/bloco]
+// Com etapa única não há o que navegar: mostra o início do formulário e põe o foco no primeiro campo.
 function mmdRender(sentido) {
+// [bloco:!etapa-unica]
   var passos = mmdPassos(), pos = passos.indexOf(mmdEtapa);
   MMD_ETAPAS.forEach(function(n, k) {
     var p = mmdSecao(k);
@@ -20038,9 +20496,10 @@ function mmdRender(sentido) {
   mmdEl('mmd-continuar').classList.toggle('hidden', ultima);
   mmdEl('mmd-salvar').classList.toggle('hidden', !ultima);
   mmdEl('mmd-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
+// [/bloco]
   mmdEl('mmd-rolagem').scrollTop = 0;
   mmdCartoesRender();   // [bloco:cartoes]
-  mmdTrilha();
+  mmdTrilha();   // [bloco:!etapa-unica]
   setTimeout(mmdFocarPrimeiro, 60);
 }
 function mmdFocarPrimeiro() {
@@ -20048,6 +20507,7 @@ function mmdFocarPrimeiro() {
   var alvo = etapa.querySelector('.ds-opcao-cartao.is-selecionada') || Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), textarea, select, .ds-opcao-cartao, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
   if (alvo) alvo.focus({ preventScroll: true });
 }
+// [bloco:!etapa-unica]
 function mmdIrPara(k) {
   if (k === mmdEtapa || mmdPassos().indexOf(k) < 0) return;
   clearTimeout(mmdTimer);
@@ -20060,6 +20520,7 @@ function mmdIr(delta) {
   if (i >= 0 && i < passos.length) mmdIrPara(passos[i]);
 }
 function mmdAvancar() { if (mmdValidar()) mmdIr(1); }
+// [/bloco]
 
 // ---------- validação: só ao tentar avançar ----------
 function mmdRodapeDe(el) { var f = el.closest('.ds-field'); return f && f.querySelector(':scope > .ds-campo-rodape'); }
@@ -20120,7 +20581,7 @@ function mmdUsar(e) {
   if (e) mmdEl('mmd-aviso-uso-texto').innerHTML = 'Nome e medida vêm de <strong>' + escapeHtml(e.codigo + ' ' + e.titulo) + '</strong>; os resultados formam uma série só.';
   // [/bloco]
   uiContadoresAtualizar(mmdEl('mmd-etapa-1'));   // [bloco:contador]
-  mmdTrilha();
+  mmdTrilha();   // [bloco:!etapa-unica]
 }
 // parecido = algum termo de 4+ letras do texto aparece no nome (sem acento nem caixa); texto vazio = todos
 function mmdSemAcento(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -20237,7 +20698,8 @@ function mmdCartoesRender() {
 }
 function mmdEscolher(k) {
   var primeira = !mmdSaiu[mmdEtapa] && mmdCartao < 0;   // [bloco:avanco-automatico]
-  mmdCartao = k; mmdCartoesRender(); mmdErro(mmdEl('mmd-cartoes-campo'), ''); mmdTrilha();
+  mmdCartao = k; mmdCartoesRender(); mmdErro(mmdEl('mmd-cartoes-campo'), '');
+  mmdTrilha();   // [bloco:!etapa-unica]
   var b = mmdEl('mmd-cartoes').children[k]; if (b) b.focus();
   if (primeira) { var etapa = mmdEtapa; mmdTimer = setTimeout(function() { if (mmdEtapa === etapa) mmdIr(1); }, 300); }   // [bloco:avanco-automatico]   (1ª escolha avança sozinha)
 }
@@ -20245,10 +20707,13 @@ function mmdEscolher(k) {
 
 // ---------- salvar: leva à 1ª etapa incompleta; se tudo certo, sucesso na casca e fecha ----------
 function mmdSalvar() {
+  // [bloco:!etapa-unica]
   var passos = mmdPassos();
   for (var i = 0; i < passos.length; i++) {
     if (!mmdCompleta(passos[i])) { if (passos[i] !== mmdEtapa) mmdIrPara(passos[i]); setTimeout(mmdValidar, 120); return; }
   }
+  // [/bloco]
+  if (!mmdValidar()) return;   // [bloco:etapa-unica]
   mmdFechar();   // [bloco:!sucesso]
   // [bloco:sucesso]
   var s = document.createElement('div');
@@ -20268,8 +20733,11 @@ function mmdTeclado(e) {
     var t = e.target;
     if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-mmd-seletor')) return;
     e.preventDefault();
+    // [bloco:!etapa-unica]
     var passos = mmdPassos();
     if (mmdEtapa === passos[passos.length - 1]) mmdSalvar(); else mmdAvancar();
+    // [/bloco]
+    mmdSalvar();   // [bloco:etapa-unica]
   }
   // [bloco:cartoes]
   if (/^Arrow/.test(e.key) && e.target.closest('#mmd-cartoes')) {

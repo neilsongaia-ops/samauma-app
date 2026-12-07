@@ -8,7 +8,7 @@
      ================================================================ -->
 
 <!-- ARQUIVO: app_riscos_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,contador,contexto,destaque,etapa-recusas,lista-linhas,select-rico,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,contador,contexto,destaque,etapa-recusas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,sucesso]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
@@ -59,19 +59,11 @@
                 </div>
               </div>
               <div class="ds-field ds-wizard__largo" id="rsm-nat-campo"><div class="js-rsm-seletor" id="rsm-selnat"></div><div class="ds-campo-rodape"></div></div>
+              <div class="ds-field ds-wizard__largo" id="rsm-sup-campo"><div class="js-rsm-seletor" id="rsm-selsup"></div><div class="ds-campo-rodape"></div></div>
             </section>
 
-            <!-- 2 CAUSAS E CONSEQUÊNCIAS -->
+            <!-- 2 AVALIAÇÃO -->
             <section class="wizard-step ds-wizard__grade hidden" id="rsm-etapa-2">
-              <div class="ds-field ds-wizard__largo" id="rsm-linhas-campo">
-                <span class="ds-label">Uma causa e a sua consequência em cada linha <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="As ações de tratamento se ligam a uma causa. Informe ao menos um par.">info</span></span>
-                <div id="rsm-linhas"></div>
-                <div class="ds-campo-rodape"></div>
-              </div>
-            </section>
-
-            <!-- 3 AVALIAÇÃO -->
-            <section class="wizard-step ds-wizard__grade hidden" id="rsm-etapa-3">
               <div class="ds-field">
                 <label class="ds-label" for="rsm-probabilidade">Probabilidade <span class="ds-obrig">obrigatório</span></label>
                 <select id="rsm-probabilidade" class="ds-select" required><option value="">Selecione</option><option value="Muito Baixa">Muito Baixa (peso 1)</option><option value="Baixa">Baixa (peso 2)</option><option value="Média">Média (peso 5)</option><option value="Alta">Alta (peso 8)</option><option value="Muito Alta">Muito Alta (peso 10)</option></select>
@@ -93,8 +85,8 @@
               </div>
             </section>
 
-            <!-- 4 RESPONSÁVEIS -->
-            <section class="wizard-step ds-wizard__grade hidden" id="rsm-etapa-4">
+            <!-- 3 RESPONSÁVEIS -->
+            <section class="wizard-step ds-wizard__grade hidden" id="rsm-etapa-3">
               <div class="ds-field ds-wizard__largo" id="rsm-resp-campo"><div class="js-rsm-seletor" id="rsm-selresp"></div><div class="ds-campo-rodape"></div></div>
             </section>
           </form>
@@ -114,7 +106,7 @@
   </div>
 
 <script>
-var RSM_ETAPAS = ['Recusas', 'Identificação', 'Causas e consequências', 'Avaliação', 'Responsáveis'];
+var RSM_ETAPAS = ['Recusas', 'Identificação', 'Avaliação', 'Responsáveis'];
 
 var rsmEtapa = 0, rsmSaiu = {}, rsmSel = null, rsmTimer = null;
 var rsmEdicao = null;   // o risco em edição ({ id, ultimaAlteracao }) ou null (risco novo)
@@ -132,7 +124,7 @@ function rsmPassos() {
   return passos;
 }
 
-// Seletores do risco: elemento do plano (um), naturezas (vários), responsáveis e a lista de pares causa/consequência. Montados uma vez por modal desenhado.
+// Seletores do risco: elementos do plano (um ou vários), naturezas, riscos superiores e responsáveis. Montados uma vez por modal desenhado.
 function rsmOpcoesNaturezas() { return (_cacheNaturezasRisco || []).map(function(n) { return { id: n.valor, titulo: n.valor, meta: '' }; }); }
 function rsmIniciarSeletores() {
   var modal = rsmEl('rsm-modal');
@@ -140,14 +132,19 @@ function rsmIniciarSeletores() {
   modal.dataset.montado = '1';
   rsmSel = {};
   rsmSel.elem = SeletorLista.criar({
-    containerId: 'rsm-selelem', semGrupos: true, filtrosTipo: true, unico: true,
-    getOpcoes: _opcoesElementosRisco, getLimite: function() { return null; }, onChange: rsmMudou,
-    textos: { rotulo: 'Elemento do plano', icone: 'category', cor: 'elemento', obrigatorio: true, ajuda: '', placeholder: 'Selecione o elemento', vazio: 'Nenhum elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Elemento do plano escolhido', telaTitulo: 'Elemento do plano', telaBusca: 'Buscar elementos deste plano', remover: 'Remover ' }
+    containerId: 'rsm-selelem', semGrupos: true, filtrosTipo: true,
+    getOpcoes: _opcoesElementosRisco, getLimite: function() { return _rscLimites.elementosLimite === undefined ? null : _rscLimites.elementosLimite; }, onChange: rsmMudou,
+    textos: { rotulo: 'Elementos do plano', icone: 'category', cor: 'elemento', obrigatorio: true, ajuda: 'Os elementos que este risco ameaça.', vazio: 'Nenhum elemento neste plano.', vazioBusca: ' neste plano', chipsAria: 'Elementos do plano escolhidos', telaTitulo: 'Elementos do plano', telaBusca: 'Buscar elementos deste plano', remover: 'Remover ' }
   });
   rsmSel.nat = SeletorLista.criar({
     containerId: 'rsm-selnat', semGrupos: true, semCor: true,
     getOpcoes: rsmOpcoesNaturezas, getLimite: function() { return null; }, onChange: rsmMudou,
     textos: { rotulo: 'Natureza do risco', icone: 'label', obrigatorio: true, ajuda: '', placeholderBusca: 'Buscar natureza', vazio: 'Nenhuma natureza cadastrada. Configure em Configurações do Sistema → Planejamento → Riscos.', vazioBusca: '', chipsAria: 'Naturezas escolhidas', telaTitulo: 'Natureza do risco', telaBusca: 'Buscar naturezas', remover: 'Remover ' }
+  });
+  rsmSel.sup = SeletorLista.criar({
+    containerId: 'rsm-selsup', semCor: true, getOpcoes: rsmOpcoesSuperiores, getTodasOpcoes: rsmOpcoesSuperiores,
+    getLimite: function() { return _rscLimites.vinculoLimite === undefined ? null : _rscLimites.vinculoLimite; }, onChange: rsmMudou,
+    textos: { rotulo: 'Contribui para o risco', icone: 'north_east', ajuda: 'Riscos que este risco ajuda a explicar: os deste plano e os dos planos superiores. É só alinhamento: o nível e o tratamento de cada um continuam próprios.', vazio: 'Nenhum risco disponível.', vazioBusca: ' entre os riscos disponíveis', chipsAria: 'Riscos superiores escolhidos', telaTitulo: 'Contribui para o risco', telaBusca: 'Buscar riscos', remover: 'Remover alinhamento com ' }
   });
   rsmSel.resp = SeletorResponsaveis.criar({
     containerId: 'rsm-selresp', label: 'Responsáveis pelo risco', getObrigatorio: function() { return _rscRespObrigatorio; },
@@ -161,19 +158,21 @@ function rsmIniciarSeletores() {
     rsmLimparErro(e.target);
     rsmMudou();
   });
-  rsmEl('rsm-etapa-3').addEventListener('change', rsmNivelAtualizar);
+  rsmEl('rsm-etapa-2').addEventListener('change', rsmNivelAtualizar);
   modal.addEventListener('click', function() { setTimeout(rsmTrilha, 0); });
   modal.addEventListener('keydown', rsmTeclado);
 }
-// A lista de pares nasce de novo a cada abertura: o limite de pares é do plano (ListaLinhas lê o limite ao ser criada)
-function rsmCriarLinhas(pares) {
-  var antigo = rsmEl('rsm-linhas'), novo = antigo.cloneNode(false);
-  antigo.parentNode.replaceChild(novo, antigo);
-  rsmSel.linhas = ListaLinhas.criar({
-    containerId: 'rsm-linhas', limite: _rscLimites.paresLimite || null, minimo: 1, adicionar: 'Adicionar par', onChange: rsmMudou,
-    campos: [{ chave: 'causa', rotulo: 'Causa', placeholder: 'Causa', maxlength: 500, obrigatorio: true }, { chave: 'consequencia', rotulo: 'Consequência', placeholder: 'Consequência correspondente', maxlength: 500, obrigatorio: true }]
+// Riscos para os quais este pode contribuir (do plano e de planos superiores aprovados, vindos do servidor), menos o próprio risco em edição; o plano deste risco vem primeiro
+function rsmOpcoesSuperiores() {
+  var proprio = rsmEdicao ? String(rsmEdicao.id) : '';
+  return (_rscParaAlinhar || []).filter(function(r) { return String(r.id) !== proprio; }).map(function(r) {
+    return { id: r.id, titulo: r.risco, meta: _RISCO_NIVEL_ROTULO[r.nivelRisco] || '', idPlanoOrigem: r.idPlano, nomePlanoOrigem: r.nomePlano, nomeCurtoPlanoOrigem: r.nomePlano, planoPrincipal: !!r.mesmoPlano };
   });
-  rsmSel.linhas.setLinhas(pares);
+}
+// O campo só aparece quando há risco para alinhar (ou o risco já tem alinhamento); editar o alinhamento só vale na janela estrutural do plano
+function rsmAtualizarSuperiores() {
+  rsmEl('rsm-sup-campo').classList.toggle('hidden', rsmOpcoesSuperiores().length === 0 && !rsmSel.sup.getQuantidade());
+  rsmSel.sup.atualizar();
 }
 // Nível e apetite ao risco, calculados de probabilidade × impacto (o servidor calcula igual)
 function rsmNivelAtualizar() {
@@ -208,15 +207,19 @@ function rsmAbrir(op) {
   rsmEl('rsm-contexto').textContent = (plano && (plano.nomeCurto || plano.nome)) || '';
   modal.classList.remove('hidden');
   rsmIniciarSeletores();
-  rsmCriarLinhas(risco ? (risco.causasConsequencias || []).map(function(p) { return { id: p.id, causa: p.causa, consequencia: p.consequencia }; }) : []);
   rsmEl('rsm-descricao').value = risco ? risco.risco : '';
   rsmEl('rsm-probabilidade').value = risco ? risco.probabilidade : '';
   rsmEl('rsm-impacto').value = risco ? risco.impacto : '';
   rsmNivelAtualizar();
-  var idElemento = risco ? risco.idElemento : op.idElemento;
+  var idsElementos = risco ? risco.idsElementos || [] : (op.idElemento ? [op.idElemento] : []).map(String);
   rsmSel.elem.limpar();
-  var opcaoElem = _opcoesElementosRisco().filter(function(o) { return String(o.id) === String(idElemento); });
-  if (opcaoElem.length) rsmSel.elem.setLista(opcaoElem);
+  rsmSel.elem.setLista(_opcoesElementosRisco().filter(function(o) { return idsElementos.indexOf(String(o.id)) > -1; }));
+  rsmSel.sup.limpar();
+  var opcoesSup = rsmOpcoesSuperiores();
+  rsmSel.sup.setLista(((risco && risco.contribuiPara) || []).map(function(c) { return opcoesSup.filter(function(o) { return String(o.id) === String(c.id); })[0] || { id: c.id, titulo: c.risco, meta: '', idPlanoOrigem: c.idPlano, nomePlanoOrigem: c.nomePlano, nomeCurtoPlanoOrigem: c.nomePlano, planoPrincipal: String(c.idPlano) === String(_rscObterIdPlano()) }; }));
+  var travarSup = !!risco && !_rscAlinhamentoEditavel;   // o alinhamento só muda na elaboração, na análise ou em revisão (o servidor confere igual)
+  rsmSel.sup.setDesabilitado(travarSup, travarSup ? 'O alinhamento com outros riscos só pode ser alterado durante a elaboração, a análise ou em revisão do plano.' : '');
+  rsmAtualizarSuperiores();
   rsmSel.nat.limpar();
   rsmSel.resp.limpar();
   // naturezas e pessoas chegam do servidor na primeira vez: preenchem quando chegam, sem contar como alteração do usuário
@@ -260,16 +263,6 @@ function rsmCancelar() {
 // obrigatórios da etapa k: campos [required] e [data-obrig-cond] à vista, mais os seletores e a lista que estiverem NELA (a posição vem do HTML, não do número da etapa).
 // Cada pendência leva a sua mensagem (msg); a descrição também confere o tamanho mínimo e a repetição no plano (o servidor confere igual)
 var RSM_MSGS = { 'rsm-descricao': 'Descreva o risco ou evento.', 'rsm-probabilidade': 'Selecione a probabilidade.', 'rsm-impacto': 'Selecione o impacto.' };
-// par do risco em edição que tem ação de tratamento ligada e sumiu da lista (ou null)
-function rsmParComAcaoRemovido() {
-  var risco = rsmEdicao && _riscoPorId(rsmEdicao.id);
-  if (!risco) return null;
-  var ficam = {};
-  rsmSel.linhas.getLinhas().forEach(function(l) { if (l.id) ficam[String(l.id)] = true; });
-  var comAcao = {};
-  (risco.tratamentos || []).forEach(function(t) { if (t.idCausa) comAcao[String(t.idCausa)] = true; });
-  return (risco.causasConsequencias || []).filter(function(p) { return comAcao[String(p.id)] && !ficam[String(p.id)]; })[0] || null;
-}
 function rsmObrigatorios(k) {
   var etapa = rsmSecao(k), lista = [];
   var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
@@ -283,13 +276,8 @@ function rsmObrigatorios(k) {
     }
     lista.push(item);
   });
-  if (etapa.contains(rsmEl('rsm-ctx-sel'))) lista.push({ el: rsmEl('rsm-ctx-sel'), sel: true, ok: rsmSel.elem.getIds().length > 0, msg: 'Selecione o elemento do plano.' });
+  if (etapa.contains(rsmEl('rsm-ctx-sel'))) lista.push({ el: rsmEl('rsm-ctx-sel'), sel: true, ok: rsmSel.elem.getIds().length > 0, msg: 'Selecione ao menos um elemento do plano.' });
   if (etapa.contains(rsmEl('rsm-nat-campo'))) lista.push({ el: rsmEl('rsm-nat-campo'), sel: true, ok: rsmSel.nat.getIds().length > 0, msg: 'Selecione ao menos uma natureza.' });
-  if (etapa.contains(rsmEl('rsm-linhas-campo'))) {
-    var removido = rsmParComAcaoRemovido();   // o servidor recusa igual (riscoExigirParesComAcaoMantidos)
-    lista.push({ el: rsmEl('rsm-linhas-campo'), sel: true, linhas: true, ok: rsmSel.linhas.completa() && !removido,
-      msg: removido ? 'A causa "' + removido.causa + '" tem ação de tratamento ligada e não pode ser removida por aqui. Exclua-a pela área de causas do risco.' : 'Preencha a causa e a consequência de cada par.' });
-  }
   if (_rscRespObrigatorio && etapa.contains(rsmEl('rsm-resp-campo'))) lista.push({ el: rsmEl('rsm-resp-campo'), sel: true, ok: rsmSel.resp.getLista().length > 0, msg: 'Adicione ao menos um responsável pelo risco.' });
   return lista;
 }
@@ -364,7 +352,6 @@ function rsmLimparErro(el) {
 function rsmValidar() {
   var lista = rsmObrigatorios(rsmEtapa), falhas = lista.filter(function(c) { return !c.ok; });
   lista.forEach(function(c) { rsmMarcar(c, !c.ok); rsmErro(c.el, c.ok ? '' : c.msg || 'Preencha este campo.'); });
-  lista.forEach(function(c) { if (c.linhas) rsmSel.linhas.validar(); });
   if (!falhas.length) return true;
   var campo = falhas[0].el.closest('.ds-field') || falhas[0].el;
   campo.classList.remove('ds-treme'); void campo.offsetWidth; campo.classList.add('ds-treme');
@@ -396,16 +383,15 @@ function rsmRecusaListaHtml(campos) {
 
 // ---------- salvar: leva à 1ª etapa incompleta; se tudo certo, grava, mostra o sucesso na casca e fecha ----------
 function rsmPayload() {
-  var idElemento = rsmSel.elem.getIds()[0], el = _elementosResumoCache.find(function(e) { return String(e.id) === String(idElemento); }) || {};
   var dados = {
-    idPlano: _rscObterIdPlano(), tipoRisco: 'ELEMENTO', idElemento: idElemento,
-    objetoAnalisado: el.codigo ? (el.codigo + ' — ' + el.titulo) : (el.titulo || ''),
+    idPlano: _rscObterIdPlano(), idsElementos: rsmSel.elem.getIds(),
     risco: rsmEl('rsm-descricao').value.trim(),
-    causasConsequencias: rsmSel.linhas.getLinhas().map(function(l) { return { id: l.id, causa: l.causa.trim(), consequencia: l.consequencia.trim() }; }),
     naturezasRisco: rsmSel.nat.getIds(),
     probabilidade: rsmEl('rsm-probabilidade').value, impacto: rsmEl('rsm-impacto').value,
     responsaveis: rsmSel.resp.getLista().map(function(r) { return { id: r.id, tipo: r.tipo }; })
   };
+  // omitido = o servidor não mexe no alinhamento (campo escondido, ou travado fora da janela estrutural)
+  if (!rsmEl('rsm-sup-campo').classList.contains('hidden') && !(rsmEdicao && !_rscAlinhamentoEditavel)) dados.idsContribuiPara = rsmSel.sup.getIds();
   if (rsmEdicao) { dados.id = rsmEdicao.id; dados.ultimaAlteracao = rsmEdicao.ultimaAlteracao; }
   return dados;
 }
@@ -443,86 +429,461 @@ function rsmTeclado(e) {
 </script>
 
 
-<!-- MODAL: AÇÃO DE TRATAMENTO -->
-<div id="modal-tratamento-form" class="modal-overlay hidden" data-app-portal="1" data-fechar="fecharModalTratamentoForm" data-on-click="risco.11">
-  <div class="modal-card" style="max-width:560px">
-    <div class="modal-header">
-      <div>
-        <h3 id="modal-trat-form-titulo">Nova Ação de Tratamento</h3>
-        <p id="modal-trat-form-risco-desc" style="font-size:0.82rem;color:var(--ds-color-text-muted);margin:2px 0 0;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></p>
-      </div>
-      <button class="btn-icon-close" data-on-click="risco.12">
+<!-- ARQUIVO: app_riscos_tratamento_modal.html
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,avanco-automatico,campo-data,campo-numero-unidade,campo-texto,campos-condicionais,cartoes,contador,contexto,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,sucesso]
+     A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
+     Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
+
+  <div id="rtm-modal" class="modal-overlay hidden" data-app-portal="1" data-fechar="rtmCancelar">
+    <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="rtm-titulo">
+
+      <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="rtmCancelar()" data-title="Fechar" aria-label="Fechar">
         <span class="material-symbols-outlined">close</span>
       </button>
-    </div>
-    <div class="modal-body">
-      <form id="form-tratamento" data-on-submit="risco.13">
-        <input type="hidden" id="trat-id-edicao">
-        <input type="hidden" id="trat-id-risco">
 
-        <div class="form-group" style="margin-bottom:10px">
-          <label style="font-size:0.82rem;font-weight:600">Ação de Tratamento *</label>
-          <input type="text" id="trat-acao" class="form-control" maxlength="500" placeholder="Descreva a ação...">
-          <small class="ds-contador"></small>
-        </div>
-        <div class="form-group" style="margin-bottom:10px">
-          <label style="font-size:0.82rem;font-weight:600">Detalhamento</label>
-          <textarea id="trat-descricao" class="form-control" rows="2" maxlength="500" placeholder="Detalhes adicionais..."></textarea>
-          <small class="ds-contador"></small>
-        </div>
-        <div class="form-row" style="margin-bottom:10px">
-          <div class="form-group" style="flex:1;margin-bottom:0">
-            <label style="font-size:0.82rem;font-weight:600">Periodicidade *</label>
-            <select id="trat-periodicidade" class="form-control" data-on-change="risco.14">
-              <option value="" disabled selected>Selecione...</option>
-              <option value="Pontual">Pontual (ação única)</option>
-              <option value="Mensal">Mensal</option>
-              <option value="Bimestral">Bimestral</option>
-              <option value="Trimestral">Trimestral</option>
-              <option value="Semestral">Semestral</option>
-              <option value="Anual">Anual</option>
-              <option value="Personalizada">Personalizada</option>
-            </select>
+      <div class="ds-wizard">
+        <aside class="ds-wizard__trilha">
+          <div class="ds-wizard__cabecalho">
+            <span class="ds-wizard__contexto" id="rtm-contexto"></span>
+            <h3 class="ds-wizard__titulo" id="rtm-titulo">Nova ação de tratamento</h3>
           </div>
-          <div class="form-group hidden" id="trat-intervalo-wrap" style="flex:1;margin-bottom:0">
-            <label style="font-size:0.82rem;font-weight:600">A cada</label>
-            <div style="display:flex;gap:6px">
-              <input type="number" min="1" id="trat-intervalo-qtd" class="form-control" placeholder="Nº" style="max-width:70px">
-              <select id="trat-intervalo-unidade" class="form-control">
-                <option value="Dias">Dias</option>
-                <option value="Semanas">Semanas</option>
-                <option value="Meses">Meses</option>
-              </select>
+          <div class="ds-wizard__etapas" id="rtm-etapas"><!-- rtmTrilha() --></div>
+          <div class="ds-wizard__andamento">
+            <div class="ds-wizard__barra"><span class="ds-wizard__barra-preenchimento" id="rtm-barra"></span></div>
+          </div>
+        </aside>
+
+        <div class="ds-wizard__corpo">
+          <div class="ds-wizard__topo">
+            <h2 class="ds-wizard__titulo-etapa" id="rtm-etapa-titulo">Natureza</h2>
+            <span class="ds-wizard__passo" id="rtm-passo">1 de 4</span>
+          </div>
+          <div class="wizard-steps-viewport" id="rtm-rolagem">
+          <form id="rtm-form" novalidate>
+
+            <!-- 1 NATUREZA: só uma escolha única → avança sozinha na 1ª escolha -->
+            <section class="wizard-step" id="rtm-etapa-1">
+              <div class="ds-field ds-wizard__largo" id="rtm-cartoes-campo">
+                <span class="ds-label" id="rtm-lb-nat">Como a ação atua sobre o risco? <span class="ds-obrig">obrigatório</span></span>
+                <div class="ds-opcao-cartoes" role="radiogroup" aria-labelledby="rtm-lb-nat" id="rtm-cartoes"></div>
+                <div class="ds-campo-rodape"></div>
+              </div>
+            </section>
+
+            <!-- 2 AÇÃO -->
+            <section class="wizard-step ds-wizard__grade hidden" id="rtm-etapa-2">
+              <div class="ds-field ds-wizard__largo">
+                <label class="ds-label" for="rtm-acao">Ação de tratamento <span class="ds-obrig">obrigatório</span></label>
+                  <input type="text" id="rtm-acao" class="ds-input" required maxlength="500" placeholder="Descreva a ação">
+                <div class="ds-campo-rodape">
+                  <span class="ds-contador"></span>
+                </div>
+              </div>
+              <div class="ds-field ds-wizard__largo">
+                <label class="ds-label" for="rtm-detalhe">Detalhamento</label>
+                <textarea id="rtm-detalhe" class="ds-textarea" maxlength="500" rows="3" placeholder="Detalhes adicionais"></textarea>
+                <div class="ds-campo-rodape">
+                  <span class="ds-contador"></span>
+                </div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-label" for="rtm-periodicidade">Periodicidade <span class="ds-obrig">obrigatório</span></label>
+                <select id="rtm-periodicidade" class="ds-select" required><option value="">Selecione</option><option value="Pontual">Pontual (ação única)</option><option value="Mensal">Mensal</option><option value="Bimestral">Bimestral</option><option value="Trimestral">Trimestral</option><option value="Semestral">Semestral</option><option value="Anual">Anual</option><option value="Personalizada">Personalizada</option></select>
+                <div class="ds-campo-rodape"></div>
+              </div>
+              <!-- Campo que só aparece conforme outra escolha (aqui, periodicidade "Personalizada"): obrigatório só enquanto visível (data-obrig-cond) -->
+              <div class="ds-field hidden" id="rtm-cont-1">
+                <label class="ds-label" for="rtm-intervalo">A cada <span class="ds-obrig">obrigatório</span></label>
+                <div class="ds-form-linha">
+                  <input type="number" id="rtm-intervalo" class="ds-input" min="1" max="999" placeholder="15" data-obrig-cond="1">
+                  <select id="rtm-intervalo-unidade" class="ds-select" aria-label="Unidade do intervalo"><option>Dias</option><option>Semanas</option><option>Meses</option></select>
+                </div>
+                <div class="ds-campo-rodape"></div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-label" for="rtm-data">Data de referência <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Data a partir da qual a periodicidade é contada, base dos próximos lembretes. Na periodicidade Pontual, é a data-limite da ação.">info</span></label>
+                <input type="date" id="rtm-data" class="ds-input" required>
+                <div class="ds-campo-rodape"></div>
+              </div>
+            </section>
+
+            <!-- 3 RISCOS E ALVOS -->
+            <section class="wizard-step ds-wizard__grade hidden" id="rtm-etapa-3">
+              <div class="ds-field ds-wizard__largo" id="rtm-riscos-campo"><div class="js-rtm-seletor" id="rtm-selriscos"></div><div class="ds-campo-rodape"></div></div>
+              <div class="ds-field ds-wizard__largo" id="rtm-alvos-campo"><div class="js-rtm-seletor" id="rtm-selalvos"></div><div class="ds-campo-rodape"></div></div>
+            </section>
+
+            <!-- 4 RESPONSÁVEIS -->
+            <section class="wizard-step ds-wizard__grade hidden" id="rtm-etapa-4">
+              <div class="ds-field ds-wizard__largo" id="rtm-resp-campo"><div class="js-rtm-seletor" id="rtm-selresp"></div><div class="ds-campo-rodape"></div></div>
+            </section>
+          </form>
+          </div>
+
+          <div class="ds-wizard__rodape">
+            <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="rtmCancelar()">Cancelar</button>
+            <div class="ds-wizard__rodape-dir">
+              <button type="button" class="ds-btn ds-btn--ghost hidden" id="rtm-voltar" data-on-click="ui.chamar" data-chamada-click="rtmIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
+              <button type="button" class="ds-btn ds-btn--primary" id="rtm-continuar" data-on-click="ui.chamar" data-chamada-click="rtmAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
+              <button type="button" class="ds-btn ds-btn--primary hidden" id="rtm-salvar" data-on-click="ui.chamar" data-chamada-click="rtmSalvar()"><span class="material-symbols-outlined">save</span>Salvar</button>
             </div>
           </div>
-          <div class="form-group" style="flex:1;margin-bottom:0">
-            <label style="font-size:0.82rem;font-weight:600">Data de Referência *
-              <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle;cursor:help;color:var(--ds-color-text-muted)" data-title="Data a partir da qual a periodicidade é contada (base para calcular os próximos lembretes). Se a periodicidade for 'Pontual', esta é a data-limite da ação.">info</span>
-            </label>
-            <input type="date" id="trat-data-referencia" class="form-control">
-          </div>
         </div>
-
-        <div class="form-group" style="margin-bottom:10px">
-          <label style="font-size:0.82rem;font-weight:600">Vincular a uma Causa (opcional)</label>
-          <select id="trat-causa-vinculo" class="form-control">
-            <option value="">Geral (risco como um todo)</option>
-          </select>
-        </div>
-
-        <div class="form-group" style="margin-bottom:0">
-          <div id="trat-selresp"></div>
-        </div>
-      </form>
-    </div>
-    <div class="modal-footer">
-      <button type="button" class="btn btn-outline" data-on-click="risco.12">Cancelar</button>
-      <button type="submit" form="form-tratamento" class="btn btn-primary">
-        <span class="material-symbols-outlined icon">save</span> <span id="trat-form-botao-texto">Salvar</span>
-      </button>
+      </div>
     </div>
   </div>
-</div>
+
+<script>
+var RTM_ETAPAS = ['Natureza', 'Ação', 'Riscos e alvos', 'Responsáveis'];
+
+// Natureza da ação (barreira do bowtie): o lado do evento em que atua decide o que o "Trata em" oferece (CAUSA ou CONSEQUENCIA)
+var RTM_CARTOES = [
+  { natureza: 'Preventiva', lado: 'CAUSA', icone: 'block', t: 'Preventiva', x: 'Atua nas causas, para impedir o evento.' },
+  { natureza: 'Detectiva', lado: 'CAUSA', icone: 'visibility', t: 'Detectiva', x: 'Atua nas causas, para perceber cedo o evento.' },
+  { natureza: 'Mitigadora', lado: 'CONSEQUENCIA', icone: 'low_priority', t: 'Mitigadora', x: 'Atua nas consequências, para reduzir o impacto.' },
+  { natureza: 'Corretiva', lado: 'CONSEQUENCIA', icone: 'build', t: 'Corretiva', x: 'Atua nas consequências, para corrigir os danos.' },
+  { natureza: 'Contingência', lado: 'CONSEQUENCIA', icone: 'restart_alt', t: 'Contingência', x: 'Atua nas consequências, com resposta pronta.' }
+];
+var rtmEtapa = 0, rtmSaiu = {}, rtmSel = null, rtmTimer = null;
+var rtmCartao = -1;
+var rtmEdicao = null;    // a ação em edição ({ id }) ou null (ação nova)
+var rtmSalvando = false;
+var rtmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
+
+function rtmEl(id) { return document.getElementById(id); }
+// a seção da etapa k (índice de RTM_ETAPAS) vem da ordem no formulário
+function rtmSecao(k) { return rtmEl('rtm-form').querySelectorAll(':scope > .wizard-step')[k]; }
+// etapas à vista, em ordem (índices de RTM_ETAPAS); a tela pode esconder etapas que não valem para o item
+function rtmPassos() {
+  var passos = RTM_ETAPAS.map(function(n, k) { return k; });
+  return passos;
+}
+
+// ---------- seletores: riscos tratados, "Trata em" (causas ou consequências dos riscos escolhidos) e responsáveis ----------
+function rtmOpcoesRiscos() {
+  return _riscosCache.map(function(r) { return { id: r.id, titulo: r.risco, tipo: _RISCO_NIVEL_ROTULO[r.nivelRisco] || '', meta: _RISCO_NIVEL_ROTULO[r.nivelRisco] || '' }; });
+}
+// Os riscos escolhidos, como objetos do plano (o escopo dos responsáveis e os alvos vêm deles)
+function rtmRiscosEscolhidos() {
+  return (rtmSel && rtmSel.riscos ? rtmSel.riscos.getIds() : []).map(_riscoPorId).filter(Boolean);
+}
+function rtmLado() { return rtmCartao < 0 ? '' : RTM_CARTOES[rtmCartao].lado; }
+// Alvo = uma causa ou consequência de um risco escolhido, só do lado que a natureza atua; o id leva o risco ('idRisco|C|idItem'), o grupo é o risco
+function rtmAlvoId(idRisco, tipo, idItem) { return String(idRisco) + '|' + tipo + '|' + String(idItem); }
+function rtmOpcoesAlvos() {
+  var lado = rtmLado(), saida = [];
+  if (!lado) return saida;
+  rtmRiscosEscolhidos().forEach(function(r) {
+    var itens = lado === 'CAUSA' ? (r.causas || []) : (r.consequencias || []), tipo = lado === 'CAUSA' ? 'C' : 'Q';
+    itens.forEach(function(c) {
+      saida.push({ id: rtmAlvoId(r.id, tipo, c.id), titulo: c.texto, tipo: lado === 'CAUSA' ? 'Causa' : 'Consequência', idPlanoOrigem: r.id, nomePlanoOrigem: r.risco, nomeCurtoPlanoOrigem: r.risco, planoPrincipal: false });
+    });
+  });
+  return saida;
+}
+// Os riscos ou a natureza mudaram: o "Trata em" só guarda o que ainda vale (risco ainda escolhido e item do lado da natureza)
+function rtmAlvosAtualizar(manter) {
+  var ids = (manter || rtmSel.alvos.getIds()).map(String);
+  rtmSel.alvos.setLista(rtmOpcoesAlvos().filter(function(o) { return ids.indexOf(String(o.id)) > -1; }));
+}
+function rtmIniciarSeletores() {
+  var modal = rtmEl('rtm-modal');
+  if (modal.dataset.montado) return;   // o roteador pode redesenhar a página: sem a marca, remonta
+  modal.dataset.montado = '1';
+  rtmSel = {};
+  rtmSel.riscos = SeletorLista.criar({
+    containerId: 'rtm-selriscos', semGrupos: true, semCor: true, filtrosTipo: true,
+    getOpcoes: rtmOpcoesRiscos, getLimite: function() { return _rscLimites.tratamentoRiscosLimite === undefined ? null : _rscLimites.tratamentoRiscosLimite; },
+    onChange: function() { rtmAlvosAtualizar(); rtmMudou(); },
+    textos: { rotulo: 'Riscos tratados', icone: 'shield', obrigatorio: true, ajuda: 'Os riscos deste plano que a ação trata.', placeholderBusca: 'Buscar risco', vazio: 'Este plano não tem riscos.', vazioBusca: '', chipsAria: 'Riscos tratados', telaTitulo: 'Riscos tratados', telaBusca: 'Buscar riscos', remover: 'Remover ' }
+  });
+  rtmSel.alvos = SeletorLista.criar({
+    containerId: 'rtm-selalvos', semCor: true, getOpcoes: rtmOpcoesAlvos, getTodasOpcoes: rtmOpcoesAlvos,
+    getLimite: function() { return null; }, onChange: rtmMudou,
+    textos: { rotulo: 'Trata em', icone: 'category', ajuda: 'As causas ou consequências em que a ação atua, conforme a natureza. Em um risco sem nenhuma escolhida, a ação trata o risco todo.', vazio: 'Os riscos escolhidos não têm itens deste lado.', vazioBusca: ' entre os itens dos riscos escolhidos', chipsAria: 'Itens tratados', telaTitulo: 'Trata em', telaBusca: 'Buscar causas ou consequências', remover: 'Remover ' }
+  });
+  rtmSel.resp = SeletorResponsaveis.criar({
+    containerId: 'rtm-selresp', label: 'Responsáveis', getObrigatorio: function() { return _rscRespObrigatorio; },
+    getUnidades: function() { return cacheUnidadesTrat; }, getUsuarios: function() { return cacheUsuariosTrat; },
+    filtroUnidades: function(lista) { return _unidadesContextoPermitidoTrat(lista); }, filtroUsuarios: function(lista) { return _filtroUsuariosPorContextoTrat(cacheUnidadesTrat, lista); }, onChange: rtmMudou
+  });
+  modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);
+  var form = rtmEl('rtm-form');
+  form.addEventListener('input', function(e) { rtmLimparErro(e.target); rtmMudou(); });
+  form.addEventListener('change', function(e) {
+    rtmLimparErro(e.target);
+    if (e.target.id === 'rtm-periodicidade') rtmContinuo();
+    rtmMudou();
+  });
+  modal.addEventListener('click', function() { setTimeout(rtmTrilha, 0); });
+  modal.addEventListener('keydown', rtmTeclado);
+}
+
+// op: { idRiscos: [ids] } ação nova (já com o risco de onde nasceu) · { trat } edição
+function rtmAbrir(op) {
+  var trat = op.trat || null;
+  var ids = trat ? trat.idsRiscos : (op.idRiscos || []);
+  if (!trat && ids.some(function(id) { return !_riscoPorId(id); })) { showMessage('error', 'Erro', 'Risco não encontrado.'); return; }
+  rtmEdicao = trat ? { id: trat.id } : null;
+  rtmSalvando = false;
+  rtmSaiu = {};
+  rtmCartao = trat ? RTM_CARTOES.findIndex(function(c) { return c.natureza === trat.natureza; }) : -1;
+  rtmEl('rtm-form').reset();
+  var modal = rtmEl('rtm-modal');
+  modal.querySelectorAll('.ds-campo-rodape > .ds-help--error').forEach(function(e) { e.remove(); });   // só as do modal: o erro dos seletores é deles
+  modal.querySelectorAll('.ds-input--error, .ds-textarea--error, .ds-select--error').forEach(function(c) { c.classList.remove('ds-input--error', 'ds-textarea--error', 'ds-select--error'); });
+  var suc = modal.querySelector('.ds-wizard__sucesso'); if (suc) suc.remove();
+  rtmEl('rtm-titulo').textContent = trat ? 'Editar ação de tratamento' : 'Nova ação de tratamento';
+  var plano = _rscCtx && _rscCtx.plano;
+  rtmEl('rtm-contexto').textContent = (plano && (plano.nomeCurto || plano.nome)) || '';
+  rtmEl('rtm-acao').value = trat ? (trat.acao || '') : '';
+  rtmEl('rtm-detalhe').value = trat ? (trat.descricao || '') : '';
+  rtmEl('rtm-periodicidade').value = trat ? (trat.periodicidade || '') : '';
+  rtmEl('rtm-intervalo').value = trat ? (trat.intervaloQtd || '') : '';
+  rtmEl('rtm-intervalo-unidade').value = trat ? (trat.intervaloUnidade || 'Dias') : 'Dias';
+  rtmEl('rtm-data').value = trat ? (trat.dataReferencia || '') : '';
+  modal.classList.remove('hidden');
+  rtmIniciarSeletores();
+  rtmSel.riscos.limpar();
+  rtmSel.riscos.setLista(rtmOpcoesRiscos().filter(function(o) { return ids.map(String).indexOf(String(o.id)) > -1; }));
+  rtmSel.alvos.limpar();
+  if (trat) rtmAlvosAtualizar(trat.riscos.filter(function(l) { return l.idCausa || l.idConsequencia; }).map(function(l) { return l.idCausa ? rtmAlvoId(l.idRisco, 'C', l.idCausa) : rtmAlvoId(l.idRisco, 'Q', l.idConsequencia); }));
+  rtmSel.resp.limpar();
+  // as pessoas chegam do servidor na primeira vez: preenchem quando chegam, sem contar como alteração do usuário
+  prepararDadosTratResp(function() {
+    var alterado = rtmAlterado;
+    rtmSel.resp.atualizarObrigatorio();
+    var herdados = trat ? trat.responsaveis : (rtmRiscosEscolhidos()[0] || {}).responsaveis;   // ação nova nasce com os responsáveis do 1º risco
+    if (herdados && herdados.length) rtmSel.resp.setLista(herdados.map(function(r) { return { id: r.id, tipo: r.tipo, nome: r.nome }; }));
+    rtmAlterado = alterado;
+  });
+  bloquearFundo();
+  rtmContinuo();
+  rtmAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
+  rtmEtapa = rtmPassos()[0];
+  rtmRender(0);
+  SeletorOpcao.sincronizar(modal);
+  uiContadoresAtualizar(modal);
+}
+// Entradas para quem abre o modal (botões das linhas e do painel)
+function riscosNovaAcaoTratamento(idRisco) { rtmAbrir({ idRiscos: [idRisco] }); }
+function riscosEditarAcaoTratamento(idTratamento) {
+  var trat = _rscTratamentos.find(function(t) { return String(t.id) === String(idTratamento); });
+  if (trat) rtmAbrir({ trat: trat });
+}
+function rtmFechar() {
+  clearTimeout(rtmTimer);
+  rtmEl('rtm-modal').classList.add('hidden');
+  desbloquearFundo();
+}
+// Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
+function rtmMudou() {
+  rtmAlterado = true;
+  rtmTrilha();
+}
+function rtmCancelar() {
+  if (!rtmAlterado) { rtmFechar(); return; }
+  showConfirm('Descartar alterações?', 'O que foi preenchido neste formulário será perdido.', rtmFechar);
+}
+
+// ---------- etapas ----------
+// A ação não se repete no plano (comparada sem acento, caixa e espaços extras); a ação em edição não conta contra si mesma
+function rtmAcaoRepetida(texto) {
+  var alvo = _riscoTextoComparavel(texto);
+  return _rscTratamentos.some(function(t) { return _riscoTextoComparavel(t.acao) === alvo && !(rtmEdicao && String(t.id) === String(rtmEdicao.id)); });
+}
+// Itens escolhidos no "Trata em" de cada risco (idRisco → quantos); o limite por risco vem da configuração do plano
+function rtmAlvosPorRisco() {
+  return rtmSel.alvos.getIds().reduce(function(m, id) { var r = String(id).split('|')[0]; m[r] = (m[r] || 0) + 1; return m; }, {});
+}
+function rtmAlvosExcedem() {
+  var limite = _rscLimites.tratamentoAlvosLimite, por = rtmAlvosPorRisco();
+  return limite !== undefined && limite !== null && Object.keys(por).some(function(r) { return por[r] > limite; });
+}
+// obrigatórios da etapa k: campos [required] e [data-obrig-cond] à vista, mais os seletores e os cartões que estiverem NELA (a posição vem do HTML, não do número da etapa).
+// Cada pendência leva a sua mensagem (msg)
+var RTM_MSGS = { 'rtm-acao': 'Descreva a ação de tratamento.', 'rtm-periodicidade': 'Selecione a periodicidade.', 'rtm-intervalo': 'Informe o intervalo.', 'rtm-data': 'Informe a data de referência.' };
+function rtmObrigatorios(k) {
+  var etapa = rtmSecao(k), lista = [];
+  // a etapa fora da tela também fica hidden: só conta como oculto o campo escondido DENTRO dela (ex.: intervalo da periodicidade Personalizada)
+  var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
+  etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) {
+    if (oculto(c)) return;
+    var item = { el: c, ok: String(c.value || '').trim() !== '', msg: RTM_MSGS[c.id] };
+    if (c.id === 'rtm-acao' && item.ok && rtmAcaoRepetida(c.value)) { item.ok = false; item.msg = 'Já existe uma ação de tratamento com este texto neste plano.'; }
+    lista.push(item);
+  });
+  if (etapa.contains(rtmEl('rtm-riscos-campo'))) lista.push({ el: rtmEl('rtm-riscos-campo'), sel: true, ok: rtmSel.riscos.getIds().length > 0, msg: 'Selecione ao menos um risco.' });
+  if (etapa.contains(rtmEl('rtm-alvos-campo'))) lista.push({ el: rtmEl('rtm-alvos-campo'), sel: true, ok: !rtmAlvosExcedem(), msg: 'Escolha até ' + _rscLimites.tratamentoAlvosLimite + ' itens por risco.' });
+  if (etapa.contains(rtmEl('rtm-resp-campo')) && _rscRespObrigatorio) lista.push({ el: rtmEl('rtm-resp-campo'), sel: true, ok: rtmSel.resp.getLista().length > 0, msg: 'Adicione ao menos um responsável.' });
+  if (etapa.contains(rtmEl('rtm-cartoes-campo'))) lista.push({ el: rtmEl('rtm-cartoes-campo'), cartao: true, ok: rtmCartao >= 0, msg: 'Escolha uma opção.' });
+  return lista;
+}
+function rtmCompleta(k) { return rtmObrigatorios(k).every(function(c) { return c.ok; }); }
+function rtmConcluida(k) { return !!rtmSaiu[k] && rtmCompleta(k); }
+
+function rtmTrilha() {
+  if (!rtmSel) return;
+  rtmEl('rtm-etapas').innerHTML = rtmPassos().map(function(k, i) {
+    var ativa = k === rtmEtapa, ok = !ativa && rtmConcluida(k);
+    return '<button type="button" class="ds-wizard__etapa' + (ativa ? ' is-ativa' : ok ? ' is-concluida' : '') + '"' + (ativa ? ' aria-current="step"' : '') + ' data-on-click="ui.chamar" data-chamada-click="rtmIrPara(' + k + ')">'
+      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined">check</span>' : String(i + 1)) + '</span>'
+      + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(RTM_ETAPAS[k]) + '</span></span></button>';
+  }).join('');
+}
+
+function rtmRender(sentido) {
+  var passos = rtmPassos(), pos = passos.indexOf(rtmEtapa);
+  RTM_ETAPAS.forEach(function(n, k) {
+    var p = rtmSecao(k);
+    p.classList.toggle('hidden', k !== rtmEtapa);
+    p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
+    if (k === rtmEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
+  });
+  var ultima = pos === passos.length - 1;
+  rtmEl('rtm-etapa-titulo').textContent = RTM_ETAPAS[rtmEtapa];
+  rtmEl('rtm-passo').textContent = (pos + 1) + ' de ' + passos.length;
+  rtmEl('rtm-voltar').classList.toggle('hidden', pos === 0);
+  rtmEl('rtm-continuar').classList.toggle('hidden', ultima);
+  rtmEl('rtm-salvar').classList.toggle('hidden', !ultima);
+  rtmEl('rtm-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
+  rtmEl('rtm-rolagem').scrollTop = 0;
+  rtmCartoesRender();
+  rtmTrilha();
+  setTimeout(rtmFocarPrimeiro, 60);
+}
+function rtmFocarPrimeiro() {
+  var etapa = rtmSecao(rtmEtapa);
+  var alvo = etapa.querySelector('.ds-opcao-cartao.is-selecionada') || Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), textarea, select, .ds-opcao-cartao, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
+  if (alvo) alvo.focus({ preventScroll: true });
+}
+function rtmIrPara(k) {
+  if (k === rtmEtapa || rtmPassos().indexOf(k) < 0) return;
+  clearTimeout(rtmTimer);
+  rtmSaiu[rtmEtapa] = true;
+  var sentido = k > rtmEtapa ? 1 : -1;
+  rtmEtapa = k; rtmRender(sentido);
+}
+function rtmIr(delta) {
+  var passos = rtmPassos(), i = passos.indexOf(rtmEtapa) + delta;
+  if (i >= 0 && i < passos.length) rtmIrPara(passos[i]);
+}
+function rtmAvancar() { if (rtmValidar()) rtmIr(1); }
+
+// ---------- validação: só ao tentar avançar ----------
+function rtmRodapeDe(el) { var f = el.closest('.ds-field'); return f && f.querySelector(':scope > .ds-campo-rodape'); }
+function rtmErro(el, texto) {
+  var rod = rtmRodapeDe(el); if (!rod) return;
+  var e = rod.querySelector('.ds-help--error');
+  if (!texto) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement('small'); e.className = 'ds-help ds-help--error'; e.setAttribute('role', 'alert'); rod.insertBefore(e, rod.firstChild); }
+  e.innerHTML = '<span class="material-symbols-outlined">error</span>' + escapeHtml(texto);
+}
+function rtmMarcar(c, erro) {
+  if (c.sel || c.cartao) return;
+  var cls = c.el.tagName === 'TEXTAREA' ? 'ds-textarea--error' : c.el.tagName === 'SELECT' ? 'ds-select--error' : 'ds-input--error';
+  c.el.classList.toggle(cls, erro);
+}
+function rtmLimparErro(el) {
+  if (!el || !el.closest) return;
+  if (String(el.value || '').trim() !== '') { rtmMarcar({ el: el }, false); rtmErro(el, ''); }
+}
+function rtmValidar() {
+  var lista = rtmObrigatorios(rtmEtapa), falhas = lista.filter(function(c) { return !c.ok; });
+  lista.forEach(function(c) { rtmMarcar(c, !c.ok); rtmErro(c.el, c.ok ? '' : c.msg || 'Preencha este campo.'); });
+  if (!falhas.length) return true;
+  var campo = falhas[0].el.closest('.ds-field') || falhas[0].el;
+  campo.classList.remove('ds-treme'); void campo.offsetWidth; campo.classList.add('ds-treme');
+  var foco = falhas[0].cartao ? campo.querySelector('.ds-opcao-cartao') : falhas[0].sel ? campo.querySelector('input, button') : falhas[0].el;
+  if (foco) foco.focus();
+  return false;
+}
+// mostra o intervalo, que só vale na periodicidade "Personalizada"
+function rtmContinuo() {
+  rtmEl('rtm-cont-1').classList.toggle('hidden', rtmEl('rtm-periodicidade').value !== 'Personalizada');
+}
+
+// ---------- cartões: a natureza é escolha única obrigatória, abre sem nada marcado (na edição, com a natureza da ação) ----------
+function rtmCartoesRender() {
+  rtmEl('rtm-cartoes').innerHTML = RTM_CARTOES.map(function(c, k) {
+    var sel = k === rtmCartao;
+    return '<button type="button" role="radio" aria-checked="' + sel + '" tabindex="' + (sel || (rtmCartao < 0 && k === 0) ? 0 : -1) + '" class="ds-opcao-cartao' + (sel ? ' is-selecionada' : '') + '" data-on-click="ui.chamar" data-chamada-click="rtmEscolher(' + k + ')">'
+      + '<span class="material-symbols-outlined ds-opcao-cartao__icone" aria-hidden="true">' + c.icone + '</span>'
+      + '<span class="ds-opcao-cartao__corpo"><span class="ds-opcao-cartao__titulo">' + escapeHtml(c.t) + '</span><span class="ds-opcao-cartao__texto">' + escapeHtml(c.x) + '</span></span>'
+      + '<span class="material-symbols-outlined ds-opcao-marca' + (sel ? '' : ' ds-opcao-marca--desmarcada') + '" aria-hidden="true">' + (sel ? 'check_circle' : 'radio_button_unchecked') + '</span></button>';
+  }).join('');
+}
+function rtmEscolher(k) {
+  var primeira = !rtmSaiu[rtmEtapa] && rtmCartao < 0;
+  rtmCartao = k; rtmCartoesRender(); rtmErro(rtmEl('rtm-cartoes-campo'), '');
+  rtmAlvosAtualizar();   // mudar a natureza descarta os alvos do outro lado
+  rtmMudou();
+  var b = rtmEl('rtm-cartoes').children[k]; if (b) b.focus();
+  if (primeira) { var etapa = rtmEtapa; rtmTimer = setTimeout(function() { if (rtmEtapa === etapa) rtmIr(1); }, 300); }   // 1ª escolha avança sozinha
+}
+
+// ---------- salvar: leva à 1ª etapa incompleta; se tudo certo, grava, mostra o sucesso na casca e fecha ----------
+// Cada risco vira uma linha por item escolhido no "Trata em"; sem item escolhido, uma linha para o risco todo
+function rtmPayload() {
+  var alvos = rtmSel.alvos.getIds().map(String), riscos = [];
+  rtmSel.riscos.getIds().forEach(function(id) {
+    var seus = alvos.filter(function(a) { return a.split('|')[0] === String(id); });
+    if (!seus.length) { riscos.push({ idRisco: id }); return; }
+    seus.forEach(function(a) {
+      var p = a.split('|'), lig = { idRisco: id };
+      if (p[1] === 'C') lig.idCausa = p[2]; else lig.idConsequencia = p[2];
+      riscos.push(lig);
+    });
+  });
+  var personalizada = rtmEl('rtm-periodicidade').value === 'Personalizada';
+  var dados = {
+    idPlano: _rscObterIdPlano(), natureza: RTM_CARTOES[rtmCartao].natureza, riscos: riscos, acao: rtmEl('rtm-acao').value.trim(), descricao: rtmEl('rtm-detalhe').value.trim(),
+    periodicidade: rtmEl('rtm-periodicidade').value,
+    intervaloQtd: personalizada ? rtmEl('rtm-intervalo').value : '', intervaloUnidade: personalizada ? rtmEl('rtm-intervalo-unidade').value : '',
+    dataReferencia: rtmEl('rtm-data').value,
+    responsaveis: rtmSel.resp.getLista().map(function(r) { return { id: r.id, tipo: r.tipo, nome: r.nome }; })
+  };
+  if (rtmEdicao) dados.id = rtmEdicao.id;
+  return dados;
+}
+function rtmSalvar() {
+  if (rtmSalvando) return;
+  var passos = rtmPassos();
+  for (var i = 0; i < passos.length; i++) {
+    if (!rtmCompleta(passos[i])) { if (passos[i] !== rtmEtapa) rtmIrPara(passos[i]); setTimeout(rtmValidar, 120); return; }
+  }
+  var dados = rtmPayload();
+  rtmSalvando = true;
+  mostrarLoader();
+  _riscosSDK.chamar('apiSalvarTratamento', dados).then(function() {
+    esconderLoader();
+    var s = document.createElement('div');
+    s.className = 'ds-wizard__sucesso'; s.setAttribute('role', 'status');
+    s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone">check</span><h3 class="ds-wizard__titulo">Ação salva</h3><p class="ds-help">' + escapeHtml(dados.acao) + '</p>';
+    rtmEl('rtm-modal').querySelector('.modal-card').appendChild(s);
+    carregarRiscos();
+    setTimeout(rtmFechar, 1400);
+  }, function(err) { rtmSalvando = false; esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+}
+
+// ---------- teclado ----------
+function rtmTeclado(e) {
+  if (e.key === 'Escape') { if (!rtmEl('rtm-modal').querySelector('.selsup-tela')) { e.preventDefault(); rtmCancelar(); } return; }
+  if (e.key === 'Enter' && !e.shiftKey) {
+    var t = e.target;
+    if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-rtm-seletor')) return;
+    e.preventDefault();
+    var passos = rtmPassos();
+    if (rtmEtapa === passos[passos.length - 1]) rtmSalvar(); else rtmAvancar();
+  }
+  if (/^Arrow/.test(e.key) && e.target.closest('#rtm-cartoes')) {
+    e.preventDefault();
+    var d = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+    rtmEscolher(((rtmCartao < 0 ? 0 : rtmCartao) + d + RTM_CARTOES.length) % RTM_CARTOES.length);
+  }
+}
+</script>
+
 
 <!-- ================================================================
      ESTILOS DO APP RISCOS
@@ -567,7 +928,7 @@ function rsmTeclado(e) {
 
 <!-- A ABA RISCOS (gerada do modelo da aba: resumo com a matriz, filtros, tabela, causas, painel e revisão item a item) -->
 <!-- ARQUIVO: app_riscos_aba.html
-     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome]
+     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas-colunas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <!-- A ABA: a seção que o app injeta na página hospedeira -->
@@ -773,13 +1134,14 @@ var RSA_NIVEL_BARRA = { RB: 'ds-tone-success', RM: 'ds-tone-warning', RA: 'ds-to
 var RSA_NIVEL_CELULA = { RB: '', RM: ' rsc-cel--RM', RA: ' rsc-cel--RA', RE: ' rsc-cel--RE' };   // cor da célula da matriz (Baixo é a cor padrão da célula)
 
 // Campos que o revisor pode recusar num risco: os de PARECER_CAMPOS_RECUSAVEIS.RISCO (servidor, que confere cada um). O nome não entra: item recusado sempre tem o título riscado.
-var RSA_CAMPOS = [{ k: 'IdElemento', r: 'Elemento' }, { k: 'NaturezasRisco', r: 'Natureza' }, { k: 'ApetiteRisco', r: 'Apetite ao risco' }, { k: 'Probabilidade', r: 'Probabilidade' },
-  { k: 'Impacto', r: 'Impacto' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'CausasConsequencias', r: 'Causas e consequências' }, { k: 'Tratamentos', r: 'Ações de tratamento' }];
+var RSA_CAMPOS = [{ k: 'Elementos', r: 'Elementos' }, { k: 'NaturezasRisco', r: 'Natureza' }, { k: 'ApetiteRisco', r: 'Apetite ao risco' }, { k: 'Probabilidade', r: 'Probabilidade' },
+  { k: 'Impacto', r: 'Impacto' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'Causas', r: 'Causas' }, { k: 'Consequencias', r: 'Consequências' }, { k: 'ContribuiPara', r: 'Contribui para' }];
 function rsaCampoValor(i, k) {
-  var r = _riscoPorId(i.id) || {}, pares = r.causasConsequencias || [], trats = r.tratamentos || [];
-  return { IdElemento: _riscoVinculoTxt(r), NaturezasRisco: (r.naturezasRisco || []).join('; '), ApetiteRisco: r.apetiteRisco === 'Não' ? 'Fora do apetite' : (r.apetiteRisco === 'Sim' ? 'Dentro do apetite' : ''),
+  var r = _riscoPorId(i.id) || {}, causas = r.causas || [], conseq = r.consequencias || [], sup = r.contribuiPara || [];
+  return { Elementos: _riscoElementosTxt(r), NaturezasRisco: (r.naturezasRisco || []).join('; '), ApetiteRisco: r.apetiteRisco === 'Não' ? 'Fora do apetite' : (r.apetiteRisco === 'Sim' ? 'Dentro do apetite' : ''),
     Probabilidade: r.probabilidade, Impacto: r.impacto, Responsaveis: (r.responsaveis || []).map(function(x) { return nomeRespExibicao(x.nome, x.tipo); }).join('; '),
-    CausasConsequencias: pares.length ? pares.length + (pares.length === 1 ? ' causa' : ' causas') : '', Tratamentos: trats.length ? trats.length + (trats.length === 1 ? ' ação' : ' ações') : '' }[k] || '';
+    Causas: causas.map(function(c) { return c.texto; }).join('; '), Consequencias: conseq.map(function(c) { return c.texto; }).join('; '),
+    ContribuiPara: sup.map(function(c) { return c.risco; }).join('; ') }[k] || '';
 }
 function rsaCampoRotulo(k) { return (RSA_CAMPOS.filter(function(c) { return c.k === k; })[0] || { r: k }).r; }
 
@@ -797,12 +1159,12 @@ function _rsaMapear() {
     return {
       id: String(r.id), nome: r.risco || '', nivel: nivel, status: _RISCO_NIVEL_ROTULO[nivel] || '—', tipo: _RISCO_NIVEL_ROTULO[nivel] || '—',   // tipo = o nível, à esquerda da 1ª linha do celular
       resp: resps[0] ? resps[0].nome : '', respTipo: resps[0] ? resps[0].tipo : '', respAdic: resps.slice(1).map(function(x) { return x.nome; }),
-      respNomes: resps.map(function(x) { return x.nome; }), naturezas: r.naturezasRisco || [],
+      respNomes: resps.map(function(x) { return x.nome; }), naturezas: r.naturezasRisco || [], elementos: r.elementos || [], superiores: (r.contribuiPara || []).length,
       pi: (r.probabilidade || '') + '|' + (r.impacto || ''), prazo: (r.probabilidade || '—') + ' × ' + String(r.impacto || '—').toLowerCase(),
       prazoTitulo: 'Probabilidade ' + String(r.probabilidade || '—').toLowerCase() + ', impacto ' + String(r.impacto || '—').toLowerCase(),
       ordPrioridade: _riscoPrioridadePeso(r) * 10 - (_ORDEM_NIVEL_RISCO[nivel] || 0), ordNivel: (_ORDEM_NIVEL_RISCO[nivel] || 0) * 1000 + pesoP * pesoI, ordPi: pesoP * 100 + pesoI,
       foraApetite: r.apetiteRisco ? r.apetiteRisco === 'Não' : (nivel === 'RA' || nivel === 'RE'),
-      textoBusca: ((r.risco || '') + ' ' + (r.causasConsequencias || []).map(function(p) { return (p.causa || '') + ' ' + (p.consequencia || ''); }).join(' ')).toLowerCase(),
+      textoBusca: ((r.risco || '') + ' ' + (r.causas || []).concat(r.consequencias || []).map(function(p) { return p.texto || ''; }).join(' ')).toLowerCase(),
       pendente: pend, alerta: alerta, avisos: avisos
     };
   });
@@ -812,14 +1174,14 @@ function rsaAtualizar() {
   estadoAbaRiscos.itens = _rsaMapear();
   if (_rsaIniciada) { rsaPublicarAcoes(); rsaRender(); } else initAbaRiscos();
   if (rsaPainelId) { if (_riscoPorId(rsaPainelId)) rsaDetalhes(rsaPainelId); else rsaDetalhesFechar(); }
-  _rsaCausasNaGaveta();
+  _rsaAreaNaGaveta();
 }
-// Celular: a área de causas aberta na gaveta do item acompanha cada mudança e releitura (a da lista já se redesenhou com ela)
-function _rsaCausasNaGaveta() {
-  Array.prototype.forEach.call(document.querySelectorAll('.ds-sheet .ds-causas[data-escopo="rsa"]'), function(a) {
-    var i = estadoAbaRiscos.itens.filter(function(x) { return x.id === a.dataset.chave; })[0];
-    if (i) a.outerHTML = _rsaCausasHTML(i);
-  });
+// Celular: a área aberta na gaveta do item acompanha cada mudança e releitura (a da lista já se redesenhou com ela)
+function _rsaAreaNaGaveta() {
+  var corpo = document.querySelector('.ds-sheet [data-rsa-area]');
+  if (!corpo) return;
+  var i = estadoAbaRiscos.itens.filter(function(x) { return x.id === corpo.dataset.rsaArea; })[0];
+  if (i) corpo.innerHTML = _rsaAreaHTML(i);
 }
 // Outro plano: a aba volta ao estado inicial (filtros, ordem, seleção, abertos e painel)
 function rsaReiniciar() {
@@ -840,7 +1202,6 @@ function _rsaAcoes(i, semDestaque) {
     { icone: 'build', rotulo: 'Definir tratamento', onclick: "riscosNovaAcaoTratamento('" + id + "')", principal: true, oculto: !podeEditar || !i.pendente },
     { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "rsaDetalhes('" + id + "')", principal: true },
     { icone: 'edit', rotulo: 'Editar risco', onclick: "rsmEditar('" + id + "')", principal: true, oculto: !podeEditar },
-    { icone: 'playlist_add', rotulo: 'Adicionar causa/consequência', onclick: "rsaNovaCausa('" + id + "')", oculto: !podeEditar },
     { icone: 'build', rotulo: 'Adicionar ação de tratamento', onclick: "riscosNovaAcaoTratamento('" + id + "')", oculto: !podeEditar || i.pendente },
     { icone: 'download', rotulo: 'Exportar', desabilitado: true },
     { icone: 'delete', rotulo: 'Excluir risco', onclick: "confirmarExclusaoRisco('" + id + "','" + escapeJsAttr(i.nome) + "')", perigo: true, oculto: !podeEditar }
@@ -1031,6 +1392,17 @@ function _rsaDepoisDeDesenhar() {
   rsaContornos();
   rsaExpandirUI();
 }
+// Selos neutros ao lado do nome, como na aba Elementos: um por tipo de vínculo, com o ícone pequeno e a quantidade (os nomes ficam no painel de detalhes)
+function _rsaSelos(elementos, superiores) {
+  var selo = function(classe, icone, n, singular, plural) {
+    var dica = n + ' ' + (n === 1 ? singular : plural);
+    return '<span class="ds-badge ' + classe + '" tabindex="0" role="img" data-title="' + dica + '" aria-label="' + dica + '"><span class="material-symbols-outlined" aria-hidden="true">' + icone + '</span><span aria-hidden="true">' + n + '</span></span>';
+  };
+  var html = '';
+  if (elementos) html += selo('ds-badge--ico-elemento', 'category', elementos, 'elemento', 'elementos');
+  if (superiores) html += selo('ds-badge--ico-relacao', 'hub', superiores, 'risco superior', 'riscos superiores');
+  return html ? '<span class="ds-selos">' + html + '</span>' : '';
+}
 // Monta as linhas de pag a partir de inicio e as acrescenta ao fim do tbody
 function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
   pag.slice(inicio).forEach(function(i, k) {
@@ -1048,7 +1420,8 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : '<span class="ds-texto-leve">—</span>';
     resp = rsaRiscar(rec, 'Responsaveis', resp);
     var stBadge = uiBadgeHTML(i.status, RSA_NIVEL_PONTO[i.nivel]);   // nível do risco: neutro com a bolinha do nível; cor cheia só no alerta
-    var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // no computador a informação já está numa coluna
+    var tipoHtml = '<span class="ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';
+    var elemSelos = rsaRiscar(rec, 'Elementos', _rsaSelos(i.elementos.length, i.superiores));   // elementos que o risco ameaça: na frente do nome, como o tipo nos outros itens   // no computador a informação já está numa coluna
     var piRecusado = rec.indexOf('Probabilidade') > -1 || rec.indexOf('Impacto') > -1;   // nível e última coluna vêm de probabilidade × impacto: recusar um dos dois os risca
     if (piRecusado) tipoHtml = tipoHtml.replace(/^<span/, '<span data-recusado');
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
@@ -1091,6 +1464,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
       + escapeHtml(i.nome) + '</div>'
       + rsaAvisoCelula(i, 'nome')
       + '</div>'
+      + '<span class="ds-tabela__so-desktop">' + elemSelos + '</span>'
       + '</div></td>'
       + tdVig
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4">' + stBadge + '</td>'
@@ -1104,6 +1478,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + RSA_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
     metaItens.push(resp);
+    if (elemSelos) metaItens.push(elemSelos);
     i.naturezas.forEach(function(n) { metaItens.push(rsaRiscar(rec, 'NaturezasRisco', '<span class="ds-badge ds-badge--neutral">' + escapeHtml(n) + '</span>')); });
     if (rsaRev) metaItens = rsaRevMeta(i.id, metaItens);
     uiMetaPreencher(tr, metaItens);
@@ -1128,68 +1503,72 @@ function _rsaAplicarAbertos() {
   });
   return novas;
 }
-// O que vai na área de detalhe do item: cada página decide (gráfico, informação, grade); na web abaixo da linha e, com a área na gaveta, no celular dentro dela
-function _rsaAreaHTML(i) {
-  return _rsaCausasHTML(i);
-  return '';
-}
-// A área do risco é a lista de causas e consequências (componente CausasConsequencias): subtabela de pares, "Adicionar causa" solto abaixo e edição do par na própria linha.
-// A coluna da direita conta as ações de tratamento de cada causa; cada par oferece "Adicionar ação de tratamento".
-function _rsaCausasHTML(i) {
-  var r = _riscoPorId(i.id), id = escapeJsAttr(String(i.id)), cob = _riscoCobertura(r || {});
-  return CausasConsequencias.html({
-    escopo: 'rsa', chave: String(i.id), pares: _rsaCausasDe(i), editavel: _rscPodeEditar(),
-    coluna: { cabecalho: 'Ação', total: function(p) { return cob.porCausa[String(p.id)] || 0; }, singular: 'ação', plural: 'ações', vazio: 'Sem ação' },
-    acoesPar: function(p) { return [{ icone: 'build', rotulo: 'Adicionar ação de tratamento', onclick: "riscosNovaAcaoTratamento('" + id + "','" + escapeJsAttr(String(p.id)) + "')" }]; }
+// O que vai na área de detalhe do item: na web abaixo da linha e, com a área na gaveta, no celular dentro dela
+// A área do risco: causas, consequências e ações de tratamento, cada bloco numa subtabela. A coluna da direita das causas e das consequências diz quantas
+// ações tratam o risco. Causas e consequências são duas listas independentes (não formam par), lado a lado numa só subtabela e editadas na própria linha
+// (CausasConsequencias.colunas); a coluna Ações só conta e abre o painel de detalhes, onde está quem trata o quê.
+// Ações do risco por alvo: { porItem: { idCausa|idConsequencia: n }, todo: n (as que tratam o risco todo) }
+var RSA_LISTAS = {
+  causas: { escopo: 'rsa-causas', titulo: 'Causas', adicionar: 'Adicionar causa', rotulo: 'causa', rota: 'Causa', alvo: 'C:' },
+  consequencias: { escopo: 'rsa-consequencias', titulo: 'Consequências', adicionar: 'Adicionar consequência', rotulo: 'consequência', rota: 'Consequencia', alvo: 'Q:' }
+};
+function _rsaColunasHTML(r) {
+  var id = escapeJsAttr(String(r.id));
+  return CausasConsequencias.colunas({
+    escopo: 'rsa', chave: String(r.id), causas: r.causas || [], consequencias: r.consequencias || [], editavel: _rscPodeEditar(),
+    acoes: { cabecalho: 'Ações', total: (r.tratamentos || []).length, singular: 'ação', plural: 'ações', vazio: 'Sem ação', rotuloNova: 'Nova ação',
+      aoAbrir: "rsaDetalhes('" + id + "')", aoNova: "riscosNovaAcaoTratamento('" + id + "')" }
   });
 }
-function _rsaCausasDe(i) {
-  return (_riscoPorId(i.id) || {}).causasConsequencias || [];
-}
-// grava o par (novo: sem idPar) e guarda a lista devolvida pelo servidor no risco
-function _rsaCausasGravar(id, idPar, causa, consequencia) {
-  var chamada = idPar ? _riscosSDK.chamar('apiAtualizarCausaConsequencia', String(id), String(idPar), causa, consequencia)
-    : _riscosSDK.chamar('apiAdicionarCausaConsequencia', String(id), causa, consequencia);
-  return chamada.then(function(res) { var r = _riscoPorId(id); if (r && res && res.causasConsequencias) r.causasConsequencias = res.causasConsequencias; });
-}
-// exclui o par: o servidor leva junto as ações de tratamento ligadas a ele
-function _rsaCausasExcluir(id, idPar) {
-  return _riscosSDK.chamar('apiExcluirCausaConsequencia', String(id), String(idPar)).then(function(res) {
-    var r = _riscoPorId(id);
-    r.causasConsequencias = res.causasConsequencias;
-    r.tratamentos = (r.tratamentos || []).filter(function(t) { return (res.idsTratamentosExcluidos || []).indexOf(String(t.id)) === -1; });
+// Repinta a subtabela do risco (na linha aberta e na gaveta) depois de gravar
+function _rsaListasRepintar(idRisco) {
+  var r = _riscoPorId(idRisco);
+  if (!r) return;
+  Array.prototype.forEach.call(document.querySelectorAll('.ds-causas-colunas'), function(c) {
+    var a = c.querySelector('.ds-causas[data-chave]');
+    if (a && a.dataset.chave === String(idRisco)) c.outerHTML = _rsaColunasHTML(r);
   });
 }
-function rsaNovaCausa(id) { CausasConsequencias.nova('rsa', String(id)); }
-function rsaEditarCausa(id, idPar) { CausasConsequencias.editar('rsa', String(id), String(idPar)); }
-function rsaExcluirCausa(id, idPar) { CausasConsequencias.excluir('rsa', String(id), String(idPar)); }
-// depois de mudar os pares: a linha (aviso de causa sem ação), a área aberta e o painel acompanham. A edição é na linha expandida, também quando vem do painel.
-function _rsaCausasMudou(id) {
-  rsaAbertos[String(id)] = true;
-  rsaAtualizar();
+// A rota devolve a lista gravada: o risco em memória a recebe, sem reler o plano (a releitura redesenharia a lista e tiraria o foco do campo de adicionar)
+function _rsaListaGravada(tipo, idRisco, res) {
+  var r = _riscoPorId(idRisco);
+  if (r && res && res[tipo]) r[tipo] = res[tipo];
+  if (rsaPainelId && String(rsaPainelId) === String(idRisco)) rsaDetalhes(rsaPainelId);
 }
-CausasConsequencias.registrar('rsa', {
-  adicionar: function(id, causa, consequencia) { return _rsaCausasGravar(id, '', causa, consequencia); },
-  atualizar: function(id, idPar, causa, consequencia) { return _rsaCausasGravar(id, idPar, causa, consequencia); },
-  excluir: function(id, idPar, par) {
-    var n = ((_riscoPorId(id) || {}).tratamentos || []).filter(function(t) { return String(t.idCausa) === String(idPar); }).length;
-    var aviso = n ? (n === 1 ? ' A <strong>1 ação</strong> de tratamento ligada a ela também será excluída.' : ' As <strong>' + n + ' ações</strong> de tratamento ligadas a ela também serão excluídas.') : '';
-    showConfirm('Excluir causa/consequência?', 'Deseja excluir a causa <strong>' + escapeHtml(par.causa) + '</strong>?' + aviso, function() {
-      _rsaCausasExcluir(id, idPar).then(function() {
-        CausasConsequencias.descartar('rsa', id, idPar);
-        _rsaCausasMudou(id);
-      }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
-    });
-  },
-  aoMudar: function(id) { _rsaCausasMudou(id); },
-  aoAbrir: function(id) { rsaDetalhes(id); }
+Object.keys(RSA_LISTAS).forEach(function(tipo) {
+  var L = RSA_LISTAS[tipo];
+  CausasConsequencias.registrar(L.escopo, {
+    adicionar: function(id, texto) { return _riscosSDK.chamar('apiAdicionar' + L.rota + 'Risco', id, texto).then(function(res) { _rsaListaGravada(tipo, id, res); }); },
+    atualizar: function(id, idItem, texto) { return _riscosSDK.chamar('apiAtualizar' + L.rota + 'Risco', id, idItem, texto).then(function(res) { _rsaListaGravada(tipo, id, res); }); },
+    excluir: function(id, idItem, item) {
+      showConfirm('Excluir ' + L.rotulo + '?', 'Deseja excluir <strong>' + escapeHtml(item.texto) + '</strong>? As ações ligadas só a ela passam a tratar o risco todo.', function() {
+        _riscosSDK.chamar('apiExcluir' + L.rota + 'Risco', id, idItem).then(function() {
+          CausasConsequencias.descartar(L.escopo, id, idItem);
+          carregarRiscos();
+        }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
+      });
+    },
+    aoMudar: function(id) { _rsaListasRepintar(id); }
+  });
 });
+// Para o que a ação se liga neste risco, em texto: o risco todo, uma causa ou uma consequência
+function _rsaAlvoTxt(t, idRisco) {
+  var l = (t.riscos || []).filter(function(x) { return String(x.idRisco) === String(idRisco); })[0] || {};
+  var alvo = l.idCausa ? 'Causa: ' + l.causaTexto : l.idConsequencia ? 'Consequência: ' + l.consequenciaTexto : 'O risco todo';
+  var outros = (t.riscos || []).filter(function(x) { return String(x.idRisco) !== String(idRisco); });
+  return alvo + (outros.length ? ' · também ' + (outros.length === 1 ? 'em "' + outros[0].risco + '"' : 'em ' + outros.length + ' riscos') : '');
+}
+function _rsaAreaHTML(i) {
+  var r = _riscoPorId(i.id);
+  if (!r) return '';
+  return _rsaColunasHTML(r);
+}
 // Celular: o toque no item abre a gaveta com a área de detalhe (na web ela abre abaixo da linha) e, antes dela, o texto inteiro das colunas de texto longo
 function rsaAbrirGavetaItem(id) {
   var i = estadoAbaRiscos.itens.filter(function(x) { return String(x.id) === String(id); })[0];
   if (!i) return;
   var gaveta = [];
-  uiSheetAbrir({ titulo: i.nome, corpo: gaveta.join('') + _rsaAreaHTML(i) });
+  uiSheetAbrir({ titulo: i.nome, corpo: gaveta.join('') + '<div data-rsa-area="' + escapeHtml(i.id) + '">' + _rsaAreaHTML(i) + '</div>' });
 }
 // A área abaixo do item aberto. Área: vazia, cada página decide o que mostrar; filho com subtabela: a grade de metas (só na web; no celular ela abre na gaveta)
 function _rsaLinhaDetalhe(tr, colunas) {
@@ -1363,60 +1742,47 @@ function rsaDetalhesFechar() {
   p.classList.remove('is-aberto');
   p.setAttribute('aria-hidden', 'true');
 }
-// uma ação de tratamento no cartão da causa: ação, detalhamento, periodicidade · prazo · responsável, e o ⋮ (Editar, Excluir)
+// uma ação de tratamento no painel: ação, detalhamento, periodicidade · prazo · responsável, a que ela se liga neste risco e o ⋮ (Editar, Excluir)
 function _rsaTratamentoHTML(t, idRisco, podeEditar) {
   var resp = (t.responsaveis || [])[0];
   var meta = [_riscoPeriodicidade(t), t.dataReferenciaFmt ? 'até ' + t.dataReferenciaFmt : '',
     resp ? nomeRespExibicao(resp.nome, resp.tipo) + ((t.responsaveis || []).length > 1 ? ' +' + (t.responsaveis.length - 1) : '') : ''].filter(Boolean).join(' · ');
-  var idr = escapeJsAttr(idRisco), idt = escapeJsAttr(String(t.id));
+  var idt = escapeJsAttr(String(t.id));
   var acoes = podeEditar ? acoesLinhaHTML('rsa-trat-' + t.id, [
-    { icone: 'edit', rotulo: 'Editar ação', onclick: "riscosEditarAcaoTratamento('" + idr + "','" + idt + "')", principal: true },
-    { icone: 'delete', rotulo: 'Excluir ação', onclick: "riscosExcluirAcaoTratamento('" + idr + "','" + idt + "')", principal: true, perigo: true }
+    { icone: 'edit', rotulo: 'Editar ação', onclick: "riscosEditarAcaoTratamento('" + idt + "')", principal: true },
+    { icone: 'delete', rotulo: 'Excluir ação', onclick: "riscosExcluirAcaoTratamento('" + idt + "')", principal: true, perigo: true }
   ]) : '';
   return '<div class="ds-painel-lateral__item"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><div class="ds-painel-lateral__item-corpo">'
     + '<span class="ds-painel-lateral__item-titulo">' + escapeHtml(t.acao || '') + '</span>'
     + (t.descricao ? '<span class="ds-painel-lateral__item-meta">' + escapeHtml(t.descricao) + '</span>' : '')
     + (meta ? '<span class="ds-painel-lateral__item-meta">' + escapeHtml(meta) + '</span>' : '')
+    + '<span class="ds-painel-lateral__item-meta">' + escapeHtml(_rsaAlvoTxt(t, idRisco)) + '</span>'
     + '</div>' + acoes + '</div>';
 }
-// seções do painel: rótulo/valor em linhas; cada causa num cartão com as suas ações de tratamento (o único lugar onde se edita ou exclui uma ação)
+// seções do painel: rótulo/valor em linhas; causas, consequências e as ações de tratamento (o painel é onde se edita ou exclui uma ação)
 function _rsaDetalhesHTML(r) {
   var linha = function(rotulo, valor, html) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
   var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
-  var texto = function(rotulo, valor) { return '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + rotulo + '</div><p class="ds-painel-lateral__texto">' + escapeHtml(valor || '—') + '</p></div>'; };
+  var lista = function(itens) { return itens.length ? itens.map(function(p) { return '<p class="ds-painel-lateral__texto">' + escapeHtml(p.texto) + '</p>'; }).join('') : ''; };
   var idRisco = String(r.id), idj = escapeJsAttr(idRisco), podeEditar = _rscPodeEditar(), nivel = r.nivelRisco || 'RM';
-  var trats = r.tratamentos || [], pares = r.causasConsequencias || [], ids = {};
-  pares.forEach(function(p) { ids[String(p.id)] = true; });
-  var resps = (r.responsaveis || []);
-  var cartoes = pares.map(function(p) {
-    var doPar = trats.filter(function(t) { return String(t.idCausa) === String(p.id); }), idp = escapeJsAttr(String(p.id));
-    var acoesPar = podeEditar ? acoesLinhaHTML('rsa-causa-' + idRisco + '-' + p.id, [   // as mesmas ações da linha da lista (a última causa não se exclui)
-      { icone: 'edit', rotulo: 'Editar causa/consequência', onclick: "rsaEditarCausa('" + idj + "','" + idp + "')", principal: true },
-      { icone: 'delete', rotulo: 'Excluir causa/consequência', onclick: "rsaExcluirCausa('" + idj + "','" + idp + "')", principal: true, perigo: true, oculto: pares.length < 2 }
-    ]) : '';
-    return '<div class="ds-painel-lateral__cartao">'
-      + '<div class="ds-painel-lateral__item"><div class="ds-painel-lateral__item-corpo">' + texto('Causa', p.causa) + texto('Consequência', p.consequencia) + '</div>' + acoesPar + '</div>'
-      + '<div class="ds-painel-lateral__cartao-itens">'
-      + (doPar.length ? doPar.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('')
-        : '<div class="ds-painel-lateral__item ds-painel-lateral__item--vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span>Sem ação de tratamento</div>')
-      + (podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="riscosNovaAcaoTratamento(\'' + idj + '\',\'' + idp + '\')"><span class="material-symbols-outlined">add</span>Ação de tratamento</button></div>' : '')
-      + '</div></div>';
-  }).join('');
-  var gerais = trats.filter(function(t) { return !t.idCausa || !ids[String(t.idCausa)]; });
-  if (gerais.length) cartoes += '<div class="ds-painel-lateral__cartao"><div class="ds-painel-lateral__subsecao-rotulo">Ações gerais</div><div class="ds-painel-lateral__cartao-itens">'
-    + gerais.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('') + '</div></div>';
-  var novaCausa = podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaNovaCausa(\'' + idj + '\')"><span class="material-symbols-outlined">add</span>Causa/consequência</button></div>' : '';
+  var trats = r.tratamentos || [], resps = (r.responsaveis || []);
+  var acoes = trats.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('')
+    || '<div class="ds-painel-lateral__item ds-painel-lateral__item--vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span>Sem ação de tratamento</div>';
+  var nova = podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="riscosNovaAcaoTratamento(\'' + idj + '\')"><span class="material-symbols-outlined">add</span>Ação de tratamento</button></div>' : '';
+  var superiores = (r.contribuiPara || []).map(function(c) { return c.risco + (c.nomePlano ? ' (' + c.nomePlano + ')' : '') + (c.semEfeito ? ' · sem efeito' : ''); }).join('; ');
   return secao('Sobre o risco',
       linha('Risco', r.risco)
-      + linha('Vínculo', _riscoVinculoTxt(r))
+      + linha('Elementos', _riscoElementosTxt(r))
       + linha('Nível', _RISCO_NIVEL_ROTULO[nivel], uiBadgeHTML(_RISCO_NIVEL_ROTULO[nivel], RSA_NIVEL_PONTO[nivel]))
       + linha('Apetite ao risco', r.apetiteRisco ? (r.apetiteRisco === 'Não' ? 'Fora do apetite' : 'Dentro do apetite') : '')
       + linha('Probabilidade', r.probabilidade)
       + linha('Impacto', r.impacto)
       + linha('Natureza', (r.naturezasRisco || []).join('; '))
+      + linha('Contribui para', superiores)
       + linha('Responsável', resps.length ? 'x' : '', resps.length ? uiRespHTML(resps[0].nome, resps[0].tipo, resps.slice(1).map(function(x) { return x.nome; })) : ''))
-    + secao('Causas e tratamento · ' + pares.length + (pares.length === 1 ? ' causa' : ' causas') + ', ' + trats.length + (trats.length === 1 ? ' ação' : ' ações'),
-      (cartoes || '<p class="ds-painel-lateral__texto">Nenhuma causa ou ação cadastrada.</p>') + novaCausa);
+    + secao('Causas', lista(r.causas || []))
+    + secao('Consequências', lista(r.consequencias || []))
+    + secao('Tratamento · ' + trats.length + (trats.length === 1 ? ' ação' : ' ações'), acoes + nova);
 }
 
 // ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
@@ -1698,8 +2064,11 @@ var _rscVis = { pagina: true, aba: true };
 var _rscCarregado = false;
 var _rscCarregando = false;
 var _riscosCache = [];
+var _rscTratamentos = []; // ações de tratamento do plano (apiGetAbaRiscos); cada uma traz os riscos que trata
 var _rscAoCarregar = []; // chamadas à espera do fim da carga de riscos
 var _rscLimites = {}; // limites RISCO_* do plano (null = sem limite; o servidor confere igual)
+var _rscParaAlinhar = []; // riscos do plano e de planos superiores para os quais um risco pode contribuir (apiGetAbaRiscos)
+var _rscAlinhamentoEditavel = true; // o plano está na janela das configurações estruturais
 var _rscRespObrigatorio = false; // chave RESP_ITENS_OBRIGATORIO do plano (o servidor confere igual)
 var _elementosResumoCache = [];
 
@@ -1722,11 +2091,9 @@ let _cacheNaturezasRisco = null;
 
 var cacheUnidadesRisco = [];
 var cacheUsuariosRisco = [];
-var _tratFormIdRisco = null;
 
 var cacheUnidadesTrat = [];
 var cacheUsuariosTrat = [];
-var seletorRespTrat = null;
 
 _riscosSDK.aoVisibilidade(function(v) {
   _rscVis = v;
@@ -1750,6 +2117,7 @@ _riscosSDK.aoContexto(function(ctx) {
   _rscCarregando = false;
   _rscAoCarregar = [];
   _riscosCache = [];
+  _rscTratamentos = [];
   _elementosResumoCache = [];
   rsaReiniciar();
   if (_rscVis.aba && _rscVis.pagina) {
@@ -1764,8 +2132,6 @@ _riscosSDK.aoPainelFechado(function() { if (rsaPainelId) rsaDetalhesFechar(); })
 window.carregarRiscos = carregarRiscos;
 window.atualizarRiscos = atualizarRiscos;
 window.rscAbrirModalDoElemento = rscAbrirModalDoElemento;
-window.abrirModalTratamentoForm = abrirModalTratamentoForm;
-window.fecharModalTratamentoForm = fecharModalTratamentoForm;
 window._riscosSDK = _riscosSDK;
 
 // app_riscos_api — chamadas ao servidor (SDK / google.script.run / apiX)
@@ -1806,47 +2172,6 @@ function carregarUsuariosRisco() {
 // MODAL: AÇÃO DE TRATAMENTO
 // ================================================================
 
-function handleSalvarTratamento(e) {
-  e.preventDefault();
-  var acao = document.getElementById('trat-acao').value.trim();
-  if (!acao) { if (typeof showMessage === 'function') showMessage('error', 'Atenção', 'Descreva a ação de tratamento.'); return; }
-  var periodicidade = document.getElementById('trat-periodicidade').value;
-  if (!periodicidade) { if (typeof showMessage === 'function') showMessage('error', 'Atenção', 'Selecione a periodicidade.'); return; }
-  var dataReferencia = document.getElementById('trat-data-referencia').value;
-  if (!dataReferencia) { if (typeof showMessage === 'function') showMessage('error', 'Atenção', 'Informe a data de referência.'); return; }
-  var respsTrat = seletorRespTrat ? seletorRespTrat.getLista() : [];
-  if (_rscRespObrigatorio && respsTrat.length === 0) { if (typeof showMessage === 'function') showMessage('error', 'Atenção', 'Adicione ao menos um responsável.'); return; }
-
-  var idEdicao = document.getElementById('trat-id-edicao').value;
-  var causaSel = document.getElementById('trat-causa-vinculo');
-  var dados = {
-    id:               idEdicao || undefined,
-    idRisco:          document.getElementById('trat-id-risco').value,
-    acao:             acao,
-    descricao:        document.getElementById('trat-descricao').value.trim(),
-    periodicidade:    periodicidade,
-    intervaloQtd:     document.getElementById('trat-intervalo-qtd').value,
-    intervaloUnidade: document.getElementById('trat-intervalo-unidade').value,
-    dataReferencia:   dataReferencia,
-    idCausa:          causaSel.value,
-    responsaveis:     respsTrat.map(function(r) { return { id: r.id, tipo: r.tipo, nome: r.nome }; })
-  };
-
-  if (typeof mostrarLoader === 'function') mostrarLoader();
-  _riscosSDK.chamar('apiSalvarTratamento', dados).then(function() {
-    if (typeof esconderLoader === 'function') esconderLoader();
-    fecharModalTratamentoForm();
-    if (typeof showMessage === 'function') {
-      showMessage('success', idEdicao ? 'Atualizado' : 'Adicionado',
-        idEdicao ? 'Ação de tratamento atualizada.' : 'Ação de tratamento adicionada.');
-    }
-    carregarRiscos();
-  }, function(err) {
-    if (typeof esconderLoader === 'function') esconderLoader();
-    if (typeof showMessage === 'function') showMessage('error', 'Erro', escapeHtml(err.message || String(err)));
-  });
-}
-
 function prepararDadosTratResp(onReady) {
   var finalizar = onReady || function() {};
   if (cacheUnidadesTrat.length === 0) {
@@ -1885,9 +2210,12 @@ function carregarRiscos(aoFim) {
     _rscCarregando = false;
     _rscCarregado = true;
     _riscosCache = (res && res.riscos) || [];
+    _rscTratamentos = (res && res.tratamentos) || [];
     _rscRespObrigatorio = !!(res && res.configRiscos && res.configRiscos.respObrigatorio);
     _rscLimites = (res && res.configRiscos) || {};
     _elementosResumoCache = (res && res.elementosResumo) || [];
+    _rscParaAlinhar = (res && res.riscosParaAlinhar) || [];
+    _rscAlinhamentoEditavel = !res || res.alinhamentoEditavel !== false;
     _rscAtualizarContador();
     rsaAtualizar();
     var fila = _rscAoCarregar; _rscAoCarregar = [];
@@ -1930,7 +2258,7 @@ function riscosExcluirSelecionados(ids) {
   });
 }
 
-function riscosExcluirAcaoTratamento(idRisco, idTratamento) {
+function riscosExcluirAcaoTratamento(idTratamento) {
   showConfirm('Excluir ação?', 'Deseja excluir esta ação de tratamento? Esta ação não pode ser desfeita.', function() {
     mostrarLoader();
     _riscosSDK.chamar('apiExcluirTratamento', idTratamento).then(function() {
@@ -2009,9 +2337,14 @@ function _unidadesContextoPermitidoRisco(cacheUnidadesLocal) {
   return listaPermitida;
 }
 
+// Responsáveis da ação: a união dos responsáveis dos riscos tratados; se algum deles não tem responsável (ou nenhum risco foi escolhido ainda), vale o escopo do plano (o servidor confere igual)
+function _responsaveisHerdadosTrat() {
+  var riscos = (typeof rtmRiscosEscolhidos === 'function') ? rtmRiscosEscolhidos() : [];
+  if (!riscos.length || riscos.some(function(r) { return !(r.responsaveis || []).length; })) return [];
+  return riscos.reduce(function(acc, r) { return acc.concat(r.responsaveis || []); }, []);
+}
 function _unidadesContextoPermitidoTrat(cacheUnidadesLocal) {
-  var risco = (typeof _riscoPorId === 'function') ? _riscoPorId(_tratFormIdRisco) : null;
-  var herdados = (risco && risco.responsaveis) || [];
+  var herdados = _responsaveisHerdadosTrat();
   var unidadesHerdadas = herdados.filter(function(r) { return r.tipo === 'UNIDADE'; }).map(function(r) { return r.id; });
   var usuariosHerdados = herdados.filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { return r.id; });
   if (unidadesHerdadas.length === 0 && usuariosHerdados.length === 0) {
@@ -2032,49 +2365,7 @@ function _unidadesContextoPermitidoTrat(cacheUnidadesLocal) {
 }
 
 function _usuariosExclusivosContextoTrat() {
-  var risco = (typeof _riscoPorId === 'function') ? _riscoPorId(_tratFormIdRisco) : null;
-  var herdados = (risco && risco.responsaveis) || [];
-  return herdados.filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { return String(r.id); });
-}
-
-function _popularCausasVinculoTrat(idCausaAtual) {
-  var sel = document.getElementById('trat-causa-vinculo');
-  sel.innerHTML = '<option value="">Geral (risco como um todo)</option>';
-  var risco = _riscoPorId(_tratFormIdRisco);
-  var pares = (risco && risco.causasConsequencias) || [];
-  var encontrada = false;
-  pares.forEach(function(p) {
-    if (!p.causa) return;
-    if (idCausaAtual && p.id === idCausaAtual) encontrada = true;
-    var opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = p.causa;
-    sel.appendChild(opt);
-  });
-  if (idCausaAtual && !encontrada) {
-    var optRemovida = document.createElement('option');
-    optRemovida.value = idCausaAtual;
-    optRemovida.textContent = '(causa removida do risco)';
-    sel.appendChild(optRemovida);
-  }
-}
-
-function onMudarPeriodicidadeTrat() {
-  var v = document.getElementById('trat-periodicidade').value;
-  document.getElementById('trat-intervalo-wrap').classList.toggle('hidden', v !== 'Personalizada');
-}
-
-function _initSeletorRespTrat() {
-  if (seletorRespTrat || typeof SeletorResponsaveis === 'undefined') return;
-  seletorRespTrat = SeletorResponsaveis.criar({
-    containerId: 'trat-selresp',
-    label: 'Responsáveis',
-    getObrigatorio: function() { return _rscRespObrigatorio; },
-    getUnidades: function() { return cacheUnidadesTrat; },
-    getUsuarios: function() { return cacheUsuariosTrat; },
-    filtroUnidades: function(lista) { return _unidadesContextoPermitidoTrat(lista); },
-    filtroUsuarios: function(lista) { return _filtroUsuariosPorContextoTrat(cacheUnidadesTrat, lista); }
-  });
+  return _responsaveisHerdadosTrat().filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { return String(r.id); });
 }
 
 function atualizarRiscos() { carregarRiscos(); }
@@ -2100,18 +2391,22 @@ function baixarModeloRiscos() {
   if (typeof showMessage === 'function') showMessage('info', 'Em Desenvolvimento', 'O modelo de planilha para importação de riscos será liberado em breve.');
 }
 
+// Cobertura: uma causa está coberta por uma ação ligada a ela ou por uma que trata o risco todo (ligação sem causa nem consequência)
 function _riscoCobertura(r) {
-  var cob = {};
-  (r.tratamentos || []).forEach(function(t) { if (t.idCausa) cob[String(t.idCausa)] = (cob[String(t.idCausa)] || 0) + 1; });
-  var descobertas = (r.causasConsequencias || []).filter(function(c) { return !cob[String(c.id)]; }).length;
+  var cob = {}, todo = false;
+  (r.tratamentos || []).forEach(function(t) {
+    (t.riscos || []).filter(function(l) { return String(l.idRisco) === String(r.id); }).forEach(function(l) {
+      if (l.idCausa) cob[String(l.idCausa)] = (cob[String(l.idCausa)] || 0) + 1; else if (!l.idConsequencia) todo = true;
+    });
+  });
+  var descobertas = todo ? 0 : (r.causas || []).filter(function(c) { return !cob[String(c.id)]; }).length;
   return { porCausa: cob, descobertas: descobertas };
 }
 
-// Elemento do risco como "cód. nome" (o código vem do resumo de elementos do plano); risco sem elemento = "Risco geral do plano".
-function _riscoVinculoTxt(r) {
-  if (r.tipoRisco === 'GERAL' || !r.objetoAnalisado) return 'Risco geral do plano';
-  var el = (_elementosResumoCache || []).filter(function(e) { return String(e.id) === String(r.idElemento); })[0];
-  return (el && el.codigo ? el.codigo + ' ' : '') + r.objetoAnalisado;
+// Elementos do risco como "cód. título", separados por ponto e vírgula; risco sem elemento = "Risco geral do plano".
+function _riscoElementosTxt(r) {
+  var els = r.elementos || [];
+  return els.length ? els.map(function(e) { return (e.codigo ? e.codigo + ' ' : '') + e.titulo; }).join('; ') : 'Risco geral do plano';
 }
 
 function _riscoPeriodicidade(t) {
@@ -2122,17 +2417,6 @@ function _riscoPeriodicidade(t) {
 
 // Repinta o painel lateral quando ele mostra o risco que acabou de mudar.
 
-function riscosNovaAcaoTratamento(idRisco, idCausaPreSelecionada) {
-  abrirModalTratamentoForm(idRisco, idCausaPreSelecionada);
-}
-
-function riscosEditarAcaoTratamento(idRisco, idTratamento) {
-  var risco = _riscoPorId(idRisco);
-  var trat = risco && (risco.tratamentos || []).find(function(t) { return String(t.id) === String(idTratamento); });
-  if (!trat) return;
-  abrirModalEdicaoTratamento(trat);
-}
-
 function _riscoPorId(id) {
   return _riscosCache.find(function(r) { return String(r.id) === String(id); }) || null;
 }
@@ -2142,65 +2426,7 @@ function _riscoTextoComparavel(t) {
   return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-// app_riscos_modais — modais e wizards (abrir, validar, salvar)
-
-function _prepararModalTratamento(idRisco, trat, idCausaPreSelecionada) {
-  _tratFormIdRisco = idRisco;
-  document.getElementById('trat-id-edicao').value = trat ? trat.id : '';
-  document.getElementById('trat-id-risco').value = idRisco;
-  document.getElementById('modal-trat-form-titulo').textContent = trat ? 'Editar Ação de Tratamento' : 'Nova Ação de Tratamento';
-  document.getElementById('trat-form-botao-texto').textContent = trat ? 'Salvar Alteração' : 'Salvar';
-
-  var risco = _riscoPorId(idRisco);
-  document.getElementById('modal-trat-form-risco-desc').innerText = risco ? risco.risco : '';
-
-  document.getElementById('trat-acao').value              = trat ? (trat.acao || '') : '';
-  document.getElementById('trat-descricao').value         = trat ? (trat.descricao || '') : '';
-  document.getElementById('trat-periodicidade').value     = trat ? (trat.periodicidade || '') : '';
-  document.getElementById('trat-intervalo-qtd').value     = trat ? (trat.intervaloQtd || '') : '';
-  document.getElementById('trat-intervalo-unidade').value = trat ? (trat.intervaloUnidade || 'Dias') : 'Dias';
-  onMudarPeriodicidadeTrat();
-  document.getElementById('trat-data-referencia').value   = trat ? (trat.dataReferencia || '') : '';
-
-  var idCausaInicial = trat ? (trat.idCausa || '') : (idCausaPreSelecionada || '');
-  _popularCausasVinculoTrat(idCausaInicial);
-  document.getElementById('trat-causa-vinculo').value = idCausaInicial;
-
-  _initSeletorRespTrat();
-  prepararDadosTratResp(function() {
-    if (!seletorRespTrat) return;
-    if (trat && trat.responsaveis && trat.responsaveis.length) {
-      seletorRespTrat.setLista(trat.responsaveis.map(function(r) { return { id: r.id, tipo: r.tipo, nome: r.nome }; }));
-    } else if (!trat && risco && risco.responsaveis && risco.responsaveis.length) {
-      seletorRespTrat.setLista(risco.responsaveis);
-    } else {
-      seletorRespTrat.limpar();
-    }
-  });
-
-  document.getElementById('modal-tratamento-form').classList.remove('hidden');
-  if (typeof bloquearFundo === 'function') bloquearFundo();
-  uiContadoresAtualizar(document.getElementById('modal-tratamento-form'));
-  document.getElementById('trat-acao').focus();
-}
-
-function abrirModalTratamentoForm(idRisco, idCausaPreSelecionada) {
-  _prepararModalTratamento(idRisco, null, idCausaPreSelecionada);
-}
-
-function abrirModalEdicaoTratamento(trat) {
-  _prepararModalTratamento(trat.idRisco, trat);
-}
-
-function fecharModalTratamentoForm() {
-  document.getElementById('modal-tratamento-form').classList.add('hidden');
-  if (typeof desbloquearFundo === 'function') desbloquearFundo();
-  _tratFormIdRisco = null;
-}
-
-// ================================================================
-// AUXILIARES DOS MODAIS (contexto dos responsáveis)
-// ================================================================
+// app_riscos_modais — auxiliares dos modais (contexto dos responsáveis)
 
 function _achatarArvoreRisco(noRaiz) {
   var resultado = [], stack = [noRaiz], visitados = {};
@@ -2229,14 +2455,5 @@ function _filtroUsuariosPorContextoTrat(cacheUnidadesLocal, listaUsuarios) {
   _usuariosExclusivosContextoTrat().forEach(function(id) { setExclusivos[id] = true; });
   return listaUsuarios.filter(function(u) { return uiUsuarioEmUnidades(u, setIds) || setExclusivos[String(u.id)]; });
 }
-
-// app_riscos_eventos — registro das ações delegadas (uiRegistrarAcoes)
-uiRegistrarAcoes('risco', {
-  '11': function (event) { if(event.target===this) fecharModalTratamentoForm(); },
-  '12': function (event) { fecharModalTratamentoForm(); },
-  '13': function (event) { handleSalvarTratamento(event); },
-  '14': function (event) { onMudarPeriodicidadeTrat(); }
-});
-
 
 </script>
