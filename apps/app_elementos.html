@@ -1721,7 +1721,7 @@ function elmTeclado(e) {
                 <th class="ds-tabela__nowrap">Responsável</th>
                 <th class="ds-col-sobreposta">
                   <div class="ds-th-ferramentas">
-                    <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="el.78">Prazo<span class="material-symbols-outlined ds-th-ord__icone" data-ord-prazo></span></span>
+                    <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="el.78">Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" data-ord-prazo></span></button>
                     <span class="ds-th-ferramentas__extras">
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-atualizar-el" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar"><span class="material-symbols-outlined">refresh</span></button>
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-reorganizar" data-on-click="el.39" data-title="Reorganizar" aria-label="Reorganizar"><span class="material-symbols-outlined">low_priority</span></button>
@@ -1868,7 +1868,7 @@ function elmTeclado(e) {
                 <th class="w5-col-custo" data-title="Quanto (Custo)">Custo</th>
                 <th class="ds-col-sobreposta" data-title="Quando (Prazo)">
                   <div class="ds-th-ferramentas">
-                    <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="el.78">Prazo<span class="material-symbols-outlined ds-th-ord__icone" data-ord-prazo></span></span>
+                    <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="el.78">Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" data-ord-prazo></span></button>
                     <span class="ds-th-ferramentas__extras">
                       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="el.38" data-title="Atualizar" aria-label="Atualizar"><span class="material-symbols-outlined">refresh</span></button>
                       <button type="button" class="ds-icon-action ds-icon-action--sm" id="btn-imprimir-w5" aria-disabled="true" data-title="Em breve" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>
@@ -5173,6 +5173,20 @@ function elRevReceber(rev) {
   }
   elRevFiltroAtualizar();
   if (document.getElementById('el-tbody')) _elReRenderizarModoAtivo();   // a casca pode entregar antes de a aba montar: aí a carga desenha com o estado guardado
+  elRevPainelRedesenhar();
+}
+// painel de detalhes do elemento (é da casca, #detp-panel): a seção "Revisão", o título e os campos recusados
+function elRevPainel(id) {
+  if (!elRev) return {};
+  var q = "'" + id + "'";
+  return { recusado: elRevRecusado(id), campos: elRevCamposRecusados(id),
+    html: uiRevisaoPainelHTML({ id: 'el-painel-rev-' + id, estado: elRevEstado(id), emAnalise: elRevEmAnalise(), campoRotulo: elRevCampoRotulo,
+      botoesPend: elRevBotoesPend(q), corrigir: elRevPodeCorrigir(id) ? elRevBotaoCorrigir(q) : '',
+      aprovar: 'elRevAprovar(' + q + ')', recusar: 'elRevRecusar(' + q + ')', atividade: 'elRevAtividade(' + q + ')', parecer: 'elRevParecer(' + q + ')' }) };
+}
+function elRevPainelRedesenhar() {
+  var view = document.getElementById('detp-view-detalhes'), painel = document.getElementById('detp-panel');
+  if (view && view.dataset.elemento && painel.classList.contains('is-aberto') && !painel.dataset.modoApp && _detpAbaAtiva === 'detalhes') abrirDetalhesElementoPainel(view.dataset.elemento);
 }
 if (typeof detRevisaoRegistrar === 'function') detRevisaoRegistrar('elementos', elRevReceber);
 
@@ -5240,7 +5254,7 @@ function elRevAprovarSelecionados() { elRevAprovar(elRevSelecionados()); }
 function elRevRecusarSelecionados() { elRevRecusar(elRevSelecionados()); }
 // janela da revisão: modal no computador, gaveta no celular
 function elRevJanela(titulo, corpo, rodape) {
-  if (_elMobile()) { uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape }); return document.querySelector('.ds-sheet .ds-sheet__corpo'); }
+  if (_elMobile()) { return uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape, empilhar: true }).querySelector('.ds-sheet__corpo'); }   // aberta de dentro da gaveta do item, fechar volta a ela
   document.getElementById('el-rev-titulo').textContent = titulo;
   document.getElementById('el-rev-corpo').innerHTML = corpo;
   document.getElementById('el-rev-rodape').innerHTML = rodape || '';

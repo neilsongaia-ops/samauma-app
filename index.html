@@ -260,11 +260,11 @@ tr:hover td { background-color: var(--ds-sidebar-item-hover); }
   --ds-risk-alto-bg: #fff3e0; --ds-risk-alto-fg: #bf360c;  /* nível de risco Alto (laranja) */
 
   /* -- Semânticos: ação e feedback -- */
-  --ds-color-action:        #2670e8;
+  --ds-color-action:        #1f64d4;   /* 4,5:1 também sobre as superfícies cinzentas */
   --ds-color-action-hover:  #1a5bb8;
   --ds-color-on-action:     #ffffff;
   --ds-color-success: #1e8e3e; --ds-color-success-bg: #e6f4ea; --ds-color-success-fg: #137333;
-  --ds-color-warning: #f9ab00; --ds-color-warning-bg: #fff8e1; --ds-color-warning-fg: #b06000;
+  --ds-color-warning: #f9ab00; --ds-color-warning-bg: #fff8e1; --ds-color-warning-fg: #9a5400;
   --ds-color-danger:  #d93025; --ds-color-danger-bg:  #fce8e6; --ds-color-danger-fg:  #c5221f;
   --ds-color-info:    #1967d2; --ds-color-info-bg:    #e8f0fe; --ds-color-info-fg:    #1967d2;
   /* Séries de gráfico (ordem fixa: 1 = meta/principal, 2 = realizado…), distinguíveis entre si e legíveis em cada tema */
@@ -688,6 +688,13 @@ body.high-contrast {
 .ds-decisao .ds-btn { border-color: transparent; }   /* botão terciário: o da ação necessária no item não leva borda (continua com a cor da fonte e a do hover), para não competir com o botão principal da página */
 .ds-decisao .ds-btn .material-symbols-outlined { font-size: 16px; }
 .ds-decisao .acoes-linha { opacity: 1; }
+/* Decisão só com ícones, antes do texto de um item pequeno (causa, consequência, ação na subtabela): ✓ e ✕ quadrados. __outra = a decisão contrária à tomada (aparece no hover do item); __vazio = guarda o lugar sem oferecer a decisão, para os textos ficarem alinhados */
+.ds-decisao--icones { gap: 0; flex-shrink: 0; }
+.ds-decisao--icones .ds-btn { width: 28px; height: 28px; min-height: 28px; padding: 0; justify-content: center; }
+.ds-decisao--icones .ds-btn.ds-decisao__vazio { visibility: hidden; }
+.ds-decisao--icones .ds-btn.ds-decisao__outra { opacity: 0; }   /* a outra decisão continua alcançável por Tab */
+:is(.ds-causas__item, .ds-painel-lateral__item):is(:hover, :focus-within) .ds-decisao--icones .ds-btn.ds-decisao__outra { opacity: 1; }
+@media (max-width: 768px) { .ds-decisao--icones .ds-btn.ds-decisao__outra { opacity: 1; } }
 /* Linha em alerta: preenchimento semântico da linha inteira (os mesmos cinco tons de estado do sistema: success, warning, danger, info, pending).
    A ação necessária fica na célula de decisão (.ds-decisao). Seleção (abaixo) prevalece sobre o preenchimento. */
 /* Preenchimento da linha em alerta: só no desktop. No celular o destaque é badge na 3ª linha + a ação na gaveta, sem pintar o item */
@@ -987,6 +994,8 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 }
 /* Item recusado (revisão item a item), em qualquer largura: nome taxado e em vermelho. No computador a linha também leva o preenchimento de alerta (ds-linha--danger, que só existe a partir de 769px); a classe vem junto com ds-linha--danger. */
 .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome, .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome *, .ds-tabela tbody tr.ds-linha--recusada [data-recusado], .ds-tabela tbody tr.ds-linha--recusada [data-recusado] * { text-decoration: line-through; color: var(--ds-color-danger-fg); }
+/* O mesmo fora da tabela: no painel lateral e na lista de causas, consequências e ações */
+.ds-painel-lateral [data-recusado], .ds-painel-lateral [data-recusado] *, .ds-causas__item--recusado .ds-causas__texto { text-decoration: line-through; color: var(--ds-color-danger-fg); }
 
 /* Carregar mais: botão tracejado no fim de uma lista que cresce aos lotes quando a ordem é a da estrutura (raízes de Elementos) ou dentro de um ramo
    da árvore com muitos filhos (os primeiros 10, depois de 10 em 10). Marcação por uiCarregarMaisHTML(); na tabela vai numa tr.ds-linha-mais (td colspan). */
@@ -1011,9 +1020,10 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   background: var(--ds-color-surface); border-left: 1px solid var(--ds-color-border);
   box-shadow: var(--ds-shadow-3); z-index: var(--ds-z-drawer, 500);
   display: flex; flex-direction: column;
-  transform: translateX(100%); transition: transform var(--ds-duration-base) var(--ds-ease-standard);
+  transform: translateX(100%); visibility: hidden;   /* fechado, sai também da ordem do Tab (depois de deslizar para fora) */
+  transition: transform var(--ds-duration-base) var(--ds-ease-standard), visibility 0s linear var(--ds-duration-base);
 }
-.ds-painel-lateral.is-aberto { transform: translateX(0); }
+.ds-painel-lateral.is-aberto { transform: translateX(0); visibility: visible; transition-delay: 0s; }
 .ds-pagina > .ds-painel-lateral { margin-bottom: 0; }   /* fixo: o espaço entre os blocos da página (.ds-pagina > *) não vale para ele */
 .ds-painel-lateral__corpo { flex: 1; overflow-y: auto; padding: 18px 20px; }
 .ds-painel-lateral__vista.hidden { display: none; }
@@ -1049,23 +1059,29 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 
 /* Bottom sheet (painel que sobe da base da tela, no mobile): .ds-sheet(.is-aberto) > .ds-sheet__fundo + .ds-sheet__painel > .ds-sheet__alca + .ds-sheet__cab (__titulo + ação opcional, ex. "Limpar" + fechar à direita) + .ds-sheet__corpo + .ds-sheet__rodape (opcional).
    Aberto por uiSheetAbrir(opcoes) (app_ui_utils.html): fecha no fundo, no ×, no Esc e arrastando a alça para baixo. Grupos de opções dentro do corpo: .ds-sheet__grupo > .ds-sheet__rotulo + itens .acoes-menu-item (abrirMenuSelecao no mobile). */
+/* Esqueleto (o que ainda carrega, no formato do que vai aparecer): .ds-esqueleto__linha é a peça única do brilho (--bloco: no lugar de um gráfico).
+   Lista: esqueletoListaHTML (spinner no desktop, esqueleto no celular). Área de resumo: uiResumoCarregando (esqueleto em toda largura). */
 .ds-esqueleto { display: none; }
+.ds-esqueleto__linha { display: block; width: 100%; height: 12px; border-radius: var(--ds-r-pill); background: linear-gradient(90deg, var(--ds-color-border) 25%, var(--ds-color-surface) 50%, var(--ds-color-border) 75%); background-size: 200% 100%; animation: ds-brilho 1.2s linear infinite; }
+.ds-esqueleto__linha--curta { width: 30%; }
+.ds-esqueleto__linha--media { width: 60%; }
+.ds-esqueleto__linha--bloco { height: 268px; border-radius: var(--ds-r-lg); }
 @media (max-width: 768px) {
   /* carregamento de lista no celular: esqueleto (blocos no formato do item) em vez do spinner, que fica no desktop */
   .ds-carregando .lista-spinner-wrap { display: none; }
   .ds-esqueleto { display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; }
   .ds-esqueleto__item { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: 14px var(--ds-space-3); border-radius: var(--ds-r-md); background: var(--ds-color-surface-2); }
-  .ds-esqueleto__linha { display: block; width: 100%; height: 12px; border-radius: var(--ds-r-pill); background: linear-gradient(90deg, var(--ds-color-border) 25%, var(--ds-color-surface) 50%, var(--ds-color-border) 75%); background-size: 200% 100%; animation: ds-brilho 1.2s linear infinite; }
-  .ds-esqueleto__linha--curta { width: 30%; }
-  .ds-esqueleto__linha--media { width: 60%; }
+  .ds-esqueleto__linha--bloco { height: 240px; }
 }
 @keyframes ds-brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ds-esqueleto__linha { animation: none; } }
 .ds-puxar { position: fixed; top: 60px; left: 50%; z-index: var(--ds-z-header); display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -20px; border-radius: var(--ds-r-pill); background: var(--ds-color-surface); border: var(--ds-borda) solid var(--ds-color-border); color: var(--ds-color-text-muted); opacity: 0; pointer-events: none; }   /* arrastar a lista para baixo atualiza (uiPuxarParaAtualizar) */
 .ds-puxar.is-pronto { color: var(--ds-color-action); }
 .ds-puxar.is-atualizando { opacity: 1; transform: translateY(24px); }
 .ds-puxar.is-atualizando .material-symbols-outlined { animation: lista-spin 0.8s linear infinite; }
 .ds-sheet { position: fixed; inset: 0; z-index: var(--ds-z-modal); display: flex; align-items: flex-end; justify-content: center; visibility: hidden; pointer-events: none; }
 .ds-sheet.is-aberto { visibility: visible; pointer-events: auto; }
+.ds-sheet__painel:focus, .modal-card:focus { outline: none; }   /* o foco posto na própria janela ao abrir não desenha contorno */
 .ds-sheet__fundo { position: absolute; inset: 0; background: var(--ds-color-scrim); opacity: 0; transition: opacity var(--ds-duration-base) var(--ds-ease-standard); }
 .ds-sheet.is-aberto .ds-sheet__fundo { opacity: 1; }
 .ds-sheet__painel {
@@ -1656,7 +1672,13 @@ button.ds-resumo__linha:hover { background: var(--ds-sidebar-item-hover); }
 button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
 .ds-resumo__linha.is-selecionada { border-color: var(--ds-color-action); background: var(--ds-sidebar-item-active); }
 .ds-resumo__n { min-width: 2ch; text-align: right; font-size: var(--ds-text-base); font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; }
+/* carregando (uiResumoCarregando): o cartão fica com o título e o esqueleto toma o lugar do conteúdo; nas linhas, rótulo | barra | número */
+.ds-resumo.is-carregando .ds-resumo__cartao > :not(.ds-resumo__cab, .ds-resumo__esqueleto) { display: none; }
+.ds-resumo__esqueleto .ds-resumo__linha { min-height: 36px; }
+.ds-resumo__esqueleto .ds-resumo__linha > :first-child { width: 64px; }
+.ds-resumo__esqueleto .ds-resumo__linha > :last-child { width: 2ch; }
 @media (max-width: 768px) {
+  .ds-resumo__esqueleto .ds-resumo__linha { min-height: 28px; }
   /* a barra de filtros vem antes dos cartões (o pai organiza só a ordem; a barra segue grudando no alto, porque o pai contém a lista) */
   :has(> .ds-resumo + .ds-pagina__filtros) { display: flex; flex-direction: column; }
   :has(> .ds-resumo + .ds-pagina__filtros) > .ds-resumo + .ds-pagina__filtros { order: 1; }
@@ -1690,6 +1712,7 @@ button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shad
     font-family: var(--ds-font-sans); font-size: var(--ds-text-sm); color: var(--ds-color-text); text-align: left; cursor: pointer;
   }
   .ds-resumo__faixa > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ds-resumo__faixa > :first-child:has(.ds-esqueleto__linha) { flex: 1; }   /* carregando: o esqueleto precisa da largura da faixa */
   .ds-resumo__faixa > .material-symbols-outlined { flex: 0 0 auto; font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); transition: transform var(--ds-duration-fast) var(--ds-ease-standard); }
   .ds-resumo__faixa[aria-expanded="true"] > .material-symbols-outlined { transform: rotate(180deg); }
   .ds-filtros:has(> .ds-resumo__faixa) > .ds-filtros__normal { display: none; }
@@ -1729,7 +1752,7 @@ button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shad
 .ds-icon-action[aria-pressed="true"] { color: var(--ds-color-action); background: var(--ds-sidebar-item-active); }
 /* Ícone (i) de explicação — promovido de .elwiz-info/.srv-info/.selresp-info/.selsup-info (2026-11).
    Uso: <span class="material-symbols-outlined ds-info" tabindex="0" data-title="texto">info</span>, logo após o rótulo. */
-.ds-info { font-size: 16px; color: var(--ds-color-text-muted); cursor: help; vertical-align: middle; margin-left: 4px; user-select: none; }
+.ds-info { font-size: 16px; color: var(--ds-color-text-muted); cursor: help; vertical-align: middle; padding: 4px; margin: -4px -4px -4px 0; user-select: none; }   /* alvo de 24px, desenho de 16px a 4px do rótulo */
 .ds-info:hover, .ds-info:focus-visible { color: var(--ds-color-text); outline: none; }
 .ds-info.hidden { display: none; }
 body.high-contrast .ds-info { color: var(--ds-color-text); }
@@ -1917,7 +1940,7 @@ td > .acoes-linha:only-child { display: flex; }
 .ds-celula-sobreposta > * { grid-area: 1 / 1; transition: opacity var(--ds-duration-fast) var(--ds-ease-standard), visibility var(--ds-duration-fast) var(--ds-ease-standard); }
 .ds-celula-sobreposta__acoes { opacity: 0; visibility: hidden; position: relative; z-index: 1; }
 tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__info, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__info, .ds-celula-sobreposta:has([aria-expanded="true"]) .ds-celula-sobreposta__info { opacity: 0; pointer-events: none; }
-tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, .ds-celula-sobreposta__acoes:has([aria-expanded="true"]) { opacity: 1; visibility: visible; }
+tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, .ds-celula-sobreposta__acoes:has([aria-expanded="true"]) { opacity: 1; visibility: visible; transition-property: opacity; }   /* visível já no instante em que a linha recebe o foco, para o botão poder recebê-lo */
 @media (hover: none), (max-width: 768px) {
   .ds-celula-sobreposta { display: flex; justify-content: flex-end; align-items: center; gap: var(--ds-space-2); }
   tr .ds-celula-sobreposta .ds-celula-sobreposta__info { opacity: 1; }
@@ -1936,7 +1959,7 @@ tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-w
   .ds-th-ferramentas__extras, .ds-th-ferramentas > .ds-icon-action, .ds-celula-sobreposta__acoes { display: none !important; }
   .ds-celula-sobreposta__info { opacity: 1 !important; }
 }
-.ds-th-ord { cursor: pointer; user-select: none; white-space: nowrap; }
+.ds-th-ord { cursor: pointer; user-select: none; white-space: nowrap; background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }   /* um botão com a cara do cabeçalho */
 .ds-th-ord:hover { color: var(--ds-color-action); }
 .ds-th-ord__icone { font-size: 14px; vertical-align: middle; margin-left: 3px; color: var(--ds-color-action); }
 .ds-th-ord__icone:empty { display: none; }
@@ -1963,28 +1986,34 @@ tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-w
 .ds-causas__novo label .material-symbols-outlined { font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); }
 .ds-causas__novo input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; outline: none; font: inherit; font-size: var(--ds-text-sm); color: var(--ds-color-text); }
 /* Causas e consequências em colunas (CausasConsequencias.colunas): .ds-subtabela com três colunas independentes (Causas, Consequências, Ações), cada uma uma lista de itens; no celular as colunas empilham */
-.ds-causas-colunas { display: grid; grid-template-columns: 1fr 1fr 176px; }
+.ds-causas-colunas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ds-causas-colunas__col { min-width: 0; border-right: var(--ds-borda) solid var(--ds-glass-border); }
 .ds-causas-colunas__col:last-child { border-right: 0; }
 .ds-causas-colunas__cab { display: flex; align-items: center; height: var(--ds-subtabela-cab-altura); padding: 0 12px; border-bottom: var(--ds-borda) solid var(--ds-glass-border); font-size: var(--ds-subtabela-cab-fonte); font-weight: var(--ds-weight-semibold); color: var(--ds-color-text-muted); }
-.ds-causas-colunas__col:last-child .ds-causas-colunas__cab { justify-content: flex-end; }
 .ds-causas-colunas__corpo { padding: var(--ds-space-2) 0 var(--ds-space-3); }
-.ds-causas-colunas__acoes { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-2); padding: 0 12px; }
+.ds-causas-colunas__nova { display: flex; margin: var(--ds-space-2) 12px 0; }
 .ds-causas-colunas .ds-causas__novo { margin: var(--ds-space-2) 12px 0; }
 .ds-causas__item { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); min-height: var(--ds-subtabela-linha-altura); padding: 0 12px; font-size: var(--ds-text-sm); color: var(--ds-color-text); cursor: pointer; }
 .ds-causas__item:hover, .ds-causas__item:focus-within { background: var(--ds-sidebar-item-hover); }
 .ds-causas__item--edita { cursor: default; }
 .ds-causas__item--edita input { flex: 1; min-width: 0; }
-.ds-causas__texto { min-width: 0; overflow-wrap: anywhere; padding: var(--ds-space-1) 0; }
-.ds-causas__item-acoes { display: inline-flex; flex-shrink: 0; opacity: 0; visibility: hidden; }
-.ds-causas__item:hover > .ds-causas__item-acoes, .ds-causas__item:focus-within > .ds-causas__item-acoes, .ds-causas__item--edita > .ds-causas__item-acoes { opacity: 1; visibility: visible; }
+.ds-causas__texto { flex: 1; min-width: 0; padding: var(--ds-space-1) 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-causas__item-acoes { display: inline-flex; flex-shrink: 0; opacity: 0; }   /* só transparente, nunca visibility: hidden, que tiraria os botões da ordem do Tab */
+.ds-causas__item:hover > .ds-causas__item-acoes, .ds-causas__item:focus-within > .ds-causas__item-acoes, .ds-causas__item--edita > .ds-causas__item-acoes { opacity: 1; }
+/* item recusado num plano devolvido: o parecer (.ds-motivo, cortado numa linha, com "ver tudo") fica escrito sob o texto; a edição abre com o motivo inteiro (.ds-destaque) acima do campo */
+.ds-causas__item--corrige { align-items: flex-start; padding-block: var(--ds-space-2); }
+.ds-causas__corrige { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.ds-causas__corrige > .ds-causas__texto { flex: none; }
+.ds-causas__corrige-linha { display: flex; align-items: center; gap: var(--ds-space-2); }
+.ds-causas__corrige-linha > .ds-causas__item-acoes { opacity: 1; }
+.ds-motivo { display: flex; align-items: baseline; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-text-xs); line-height: 1.45; color: var(--ds-color-warning-fg); }   /* âmbar, o tom da pendência (como o Corrigir); o vermelho é só do item recusado */
+.ds-motivo__texto { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-motivo > .ds-link { flex-shrink: 0; padding: 0; font-size: var(--ds-text-xs); min-height: 24px; margin-block: -5px; }   /* alvo de 24px sem mudar a altura da linha */
 @media (max-width: 768px) {
   .ds-causas-colunas { grid-template-columns: 1fr; }
   .ds-causas-colunas__col { border-right: 0; border-bottom: var(--ds-borda) solid var(--ds-glass-border); }
   .ds-causas-colunas__col:last-child { border-bottom: 0; }
-  .ds-causas-colunas__col:last-child .ds-causas-colunas__cab { justify-content: flex-start; }
-  .ds-causas-colunas__acoes { align-items: flex-start; }
-  .ds-causas__item-acoes { opacity: 1; visibility: visible; }
+  .ds-causas__item-acoes { opacity: 1; }
   .ds-causas__item-acoes .acoes-direto { display: none; }
   .ds-causas__item-acoes .acoes-so-mobile { display: inline-flex; }
 }
@@ -5127,12 +5156,15 @@ var ListaLinhas = (function () {
 //   CausasConsequencias.lista({ escopo, chave, titulo, adicionar, itens: [{ id, texto }], editavel,
 //     coluna: { cabecalho, total: function (item) → número, singular, plural, vazio, semDestaque },   // (opcional) a coluna da direita; semDestaque = o "vazio" não fica em laranja
 //     acoesItem: function (item) → [itens de acoesLinhaHTML] })                                    // (opcional) ações a mais por item, antes de editar e excluir
-//   Clicar no texto da linha abre a edição (Enter ou ✓ grava, Esc cancela); o último item da lista não se exclui.
+//   Clicar no texto da linha abre a edição (Enter ou ✓ grava, Esc cancela).
 //
 // Modo COLUNAS (causas e consequências independentes, lado a lado): UMA subtabela com três colunas — Causas, Consequências e Ações —, cada coluna uma lista
 // (as listas não se alinham por linha: não há par). Registre cada lista com registrar() como no modo lista (escopo = escopo + '-causas' e escopo + '-consequencias').
 //   CausasConsequencias.colunas({ escopo, chave, causas: [{ id, texto }], consequencias: [{ id, texto }], editavel,
-//     acoes: { cabecalho, total, singular, plural, vazio, aoAbrir: 'js', aoNova: 'js', rotuloNova } })   // a coluna Ações só conta; aoAbrir (ver as ações) e aoNova (nova ação) são chamadas ui.chamar
+//     acoes: { cabecalho, itens: [{ id, texto }], vazio, aoNova: 'js', rotuloNova },        // a coluna Ações lista os nomes; registre escopo + '-acoes' com { aoEditar, excluir }
+//     decisao: function ('causas' | 'consequencias' | 'acoes', item) → { html, recusado, correcao } })  // (opcional) revisão: botões antes do texto e o texto riscado
+//   correcao = { quem, motivo, html } (item recusado num plano devolvido): `html` (o parecer cortado, com "ver tudo") fica sob o texto e a edição na linha abre com o motivo inteiro acima do campo.
+//   aoEditar (no registrar) substitui a edição na linha: a tela abre o que quiser (ex.: o modal da ação). Texto longo é cortado com reticências.
 // `chave` identifica a área (ex.: o id do risco); o componente guarda um rascunho por chave e por par em edição.
 var CausasConsequencias = (function () {
   var registros = {}, rascunhos = {}, paresDa = {};
@@ -5175,7 +5207,7 @@ var CausasConsequencias = (function () {
 
   function html(cfg) {
     var escopo = String(cfg.escopo), chave = String(cfg.chave), pares = cfg.pares || [], col = cfg.coluna || {};
-    var temVarios = pares.length > 1, ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave);
+    var ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave);
     paresDa[chaveR(escopo, chave)] = pares;
     var linhas = pares.map(function (p) {
       var pid = String(p.id), edit = cfg.editavel && rascunhos[chaveR(escopo, chave, pid)];
@@ -5183,7 +5215,7 @@ var CausasConsequencias = (function () {
       var pj = escapeJsAttr(pid), n = col.total ? col.total(p) : 0;
       var itens = (cfg.acoesPar ? cfg.acoesPar(p) : []).concat([
         { icone: 'edit', rotulo: 'Editar causa/consequência', onclick: "CausasConsequencias.editar('" + ej + "','" + cj + "','" + pj + "')" },
-        { icone: 'delete', rotulo: 'Excluir causa/consequência', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + pj + "')", cor: 'var(--ds-color-danger-fg)', oculto: !temVarios }
+        { icone: 'delete', rotulo: 'Excluir causa/consequência', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + pj + "')", cor: 'var(--ds-color-danger-fg)' }
       ]);
       var acoes = cfg.editavel ? acoesLinhaHTML('causa-' + escopo + '-' + chave + '-' + pid, itens, { maxDireto: 3 }) : '';
       var total = col.total ? '<span class="ds-causas__total' + (n ? '' : ' ds-causas__total--sem') + '">' + (n ? n + ' ' + (n === 1 ? col.singular : col.plural) : col.vazio) + '</span>' : '';
@@ -5202,11 +5234,14 @@ var CausasConsequencias = (function () {
   }
 
   // Modo lista: "adicionar" (idItem vazio; solto abaixo da tabela) ou editar um item existente (no lugar da linha, com ✓ e ✕). Um só campo de texto.
-  function camposListaHtml(idItem, rasc, rotulo, emDiv) {
+  function camposListaHtml(idItem, rasc, rotulo, emDiv, correcao) {
     var edita = !!idItem, preenchido = (rasc.causa || '').trim();
     var campo = '<input type="text"' + (edita ? ' class="ds-input"' : '') + ' data-causa maxlength="500" placeholder="' + escapeHtml(rotulo) + '" value="' + escapeHtml(rasc.causa || '') + '" data-on-keydown="components_causas_consequencias.8" data-on-input="components_causas_consequencias.9" aria-label="' + escapeHtml(rotulo) + '">';
     var gravar = '<button type="button" class="ds-icon-action ds-icon-action--sm' + (edita || preenchido ? '' : ' hidden') + '" data-gravar data-on-click="components_causas_consequencias.5" data-title="Gravar" aria-label="Gravar"' + (preenchido ? '' : ' disabled') + '><span class="material-symbols-outlined">check</span></button>';
     var cancelar = '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="components_causas_consequencias.6" data-title="Cancelar" aria-label="Cancelar edição"><span class="material-symbols-outlined">close</span></button>';
+    if (edita && emDiv && correcao) return '<div class="ds-causas__item ds-causas__item--edita ds-causas__item--corrige" data-novo data-edita="' + escapeHtml(String(idItem)) + '"><div class="ds-causas__corrige">'
+      + '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(correcao.quem) + '</span><span class="ds-destaque__texto">' + escapeHtml(correcao.motivo) + '</span></div>'
+      + '<div class="ds-causas__corrige-linha">' + campo + '<span class="ds-causas__item-acoes">' + gravar + cancelar + '</span></div></div></div>';
     if (edita && emDiv) return '<div class="ds-causas__item ds-causas__item--edita" data-novo data-edita="' + escapeHtml(String(idItem)) + '">' + campo + '<span class="ds-causas__item-acoes">' + gravar + cancelar + '</span></div>';
     if (edita) return '<tr data-novo data-edita="' + escapeHtml(String(idItem)) + '"><td>' + campo + '</td><td class="ds-col-sobreposta">' + gravar + cancelar + '</td></tr>';
     return '<div class="ds-causas__novo" data-novo><label><span class="material-symbols-outlined" aria-hidden="true">add</span>' + campo + '</label><span>' + gravar + '</span></div>';
@@ -5214,7 +5249,7 @@ var CausasConsequencias = (function () {
 
   function lista(cfg) {
     var escopo = String(cfg.escopo), chave = String(cfg.chave), itens = cfg.itens || [], col = cfg.coluna || {};
-    var temVarios = itens.length > 1, ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave), titulo = cfg.titulo || '', rotuloNovo = cfg.adicionar || 'Adicionar';
+    var ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave), titulo = cfg.titulo || '', rotuloNovo = cfg.adicionar || 'Adicionar';
     paresDa[chaveR(escopo, chave)] = itens;
     var linhas = itens.map(function (it) {
       var iid = String(it.id), edit = cfg.editavel && rascunhos[chaveR(escopo, chave, iid)];
@@ -5222,7 +5257,7 @@ var CausasConsequencias = (function () {
       var ij = escapeJsAttr(iid), n = col.total ? col.total(it) : 0;
       var acoesItem = (cfg.acoesItem ? cfg.acoesItem(it) : []).concat([
         { icone: 'edit', rotulo: 'Editar', onclick: "CausasConsequencias.editar('" + ej + "','" + cj + "','" + ij + "')" },
-        { icone: 'delete', rotulo: 'Excluir', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + ij + "')", cor: 'var(--ds-color-danger-fg)', oculto: !temVarios }
+        { icone: 'delete', rotulo: 'Excluir', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + ij + "')", cor: 'var(--ds-color-danger-fg)' }
       ]);
       var acoes = cfg.editavel ? acoesLinhaHTML('lista-' + escopo + '-' + chave + '-' + iid, acoesItem, { maxDireto: 3 }) : '';
       var total = col.total ? '<span class="ds-causas__total' + (n || col.semDestaque ? '' : ' ds-causas__total--sem') + '">' + (n ? n + ' ' + (n === 1 ? col.singular : col.plural) : col.vazio) + '</span>' : '';
@@ -5241,39 +5276,51 @@ var CausasConsequencias = (function () {
   // Uma lista de itens (sem tabela): cada item é uma linha com o texto e, ao passar o mouse, editar e excluir; clicar no texto edita.
   function itensLista(cfg) {
     var escopo = String(cfg.escopo), chave = String(cfg.chave), itens = cfg.itens || [], rotuloNovo = cfg.adicionar || 'Adicionar';
-    var temVarios = itens.length > 1, ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave);
+    var ej = escapeJsAttr(escopo), cj = escapeJsAttr(chave);
     paresDa[chaveR(escopo, chave)] = itens;
     var linhas = itens.map(function (it) {
       var iid = String(it.id), edit = cfg.editavel && rascunhos[chaveR(escopo, chave, iid)];
-      if (edit) return camposListaHtml(iid, edit, rotuloNovo, true);
+      var d = cfg.decisao ? cfg.decisao(it) : null, corr = d && d.correcao;   // revisão: botões antes do texto; o recusado fica riscado
+      if (edit) return camposListaHtml(iid, edit, rotuloNovo, true, corr);
       var ij = escapeJsAttr(iid), texto = it.texto || '—';
       var acoes = cfg.editavel ? acoesLinhaHTML('item-' + escopo + '-' + chave + '-' + iid, [
         { icone: 'edit', rotulo: 'Editar', onclick: "CausasConsequencias.editar('" + ej + "','" + cj + "','" + ij + "')" },
-        { icone: 'delete', rotulo: 'Excluir', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + ij + "')", cor: 'var(--ds-color-danger-fg)', oculto: !temVarios }
+        { icone: 'delete', rotulo: 'Excluir', onclick: "CausasConsequencias.excluir('" + ej + "','" + cj + "','" + ij + "')", cor: 'var(--ds-color-danger-fg)' }
       ], { maxDireto: 2 }) : '';
-      return '<div class="ds-causas__item" data-id="' + escapeHtml(iid) + '"' + (cfg.editavel ? ' data-on-click="components_causas_consequencias.7"' : '') + '><span class="ds-causas__texto">' + escapeHtml(texto) + '</span>'
+      var nome = '<span class="ds-causas__texto"' + (texto.length > 28 ? ' data-title="' + escapeHtml(texto) + '"' : '') + '>' + escapeHtml(texto) + '</span>';
+      if (corr) nome = '<span class="ds-causas__corrige">' + nome + corr.html + '</span>';
+      return '<div class="ds-causas__item' + (d && d.recusado ? ' ds-causas__item--recusado' : '') + (corr ? ' ds-causas__item--corrige' : '') + '" data-id="' + escapeHtml(iid) + '"' + (cfg.editavel ? ' data-on-click="components_causas_consequencias.7"' : '') + '>'
+        + (d ? d.html : '') + nome
         + (acoes ? '<span class="ds-causas__item-acoes">' + acoes + '</span>' : '') + '</div>';
     }).join('');
-    var novo = cfg.editavel ? camposListaHtml('', rascunhos[chaveR(escopo, chave)] || {}, rotuloNovo) : (linhas ? '' : '<div class="ds-causas__vazio">Nenhum item cadastrado.</div>');
+    var novo = cfg.semCampo ? (linhas ? '' : '<div class="ds-causas__item"><span class="ds-causas__total ds-causas__total--sem">' + escapeHtml(cfg.vazio || '') + '</span></div>')
+      : cfg.editavel ? camposListaHtml('', rascunhos[chaveR(escopo, chave)] || {}, rotuloNovo) : (linhas ? '' : '<div class="ds-causas__vazio">Nenhum item cadastrado.</div>');
     return '<div class="ds-causas" data-lista data-escopo="' + escapeHtml(escopo) + '" data-chave="' + escapeHtml(chave) + '">' + linhas + novo + '</div>';
   }
 
   function colunas(cfg) {
-    var a = cfg.acoes || {}, n = a.total || 0, escopo = String(cfg.escopo);
+    var a = cfg.acoes || {}, escopo = String(cfg.escopo);
     var coluna = function (cab, corpo) { return '<div class="ds-causas-colunas__col"><div class="ds-causas-colunas__cab">' + escapeHtml(cab) + '</div><div class="ds-causas-colunas__corpo">' + corpo + '</div></div>'; };
-    var botaoAcao = function (cls, js, icone, texto) { return '<button type="button" class="' + cls + '" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(js) + '">' + (icone ? '<span class="material-symbols-outlined">' + icone + '</span>' : '') + escapeHtml(texto) + '</button>'; };
-    var total = n
-      ? (a.aoAbrir ? botaoAcao('ds-btn ds-btn--ghost ds-btn--sm', a.aoAbrir, '', n + ' ' + (n === 1 ? a.singular : a.plural)) : '<span class="ds-causas__total">' + n + ' ' + (n === 1 ? a.singular : a.plural) + '</span>')
-      : '<span class="ds-causas__total ds-causas__total--sem">' + escapeHtml(a.vazio || '') + '</span>';
-    var nova = cfg.editavel && a.aoNova ? botaoAcao('ds-btn ds-btn--ghost ds-btn--sm', a.aoNova, 'add', a.rotuloNova || 'Nova ação') : '';
+    var lista = function (nome, extra) {
+      var base = { escopo: escopo + '-' + nome, chave: cfg.chave, editavel: cfg.editavel, decisao: cfg.decisao ? function (it) { return cfg.decisao(nome, it); } : null };
+      Object.keys(extra).forEach(function (k) { base[k] = extra[k]; });
+      return itensLista(base);
+    };
+    var nova = cfg.editavel && a.aoNova ? '<div class="ds-causas-colunas__nova"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(a.aoNova) + '"><span class="material-symbols-outlined">add</span>' + escapeHtml(a.rotuloNova || 'Nova ação') + '</button></div>' : '';
     return '<div class="ds-subtabela ds-causas-colunas">'
-      + coluna('Causas', itensLista({ escopo: escopo + '-causas', chave: cfg.chave, itens: cfg.causas, editavel: cfg.editavel, adicionar: 'Adicionar causa' }))
-      + coluna('Consequências', itensLista({ escopo: escopo + '-consequencias', chave: cfg.chave, itens: cfg.consequencias, editavel: cfg.editavel, adicionar: 'Adicionar consequência' }))
-      + coluna(a.cabecalho || 'Ações', '<div class="ds-causas-colunas__acoes">' + total + nova + '</div>') + '</div>';
+      + coluna('Causas', lista('causas', { itens: cfg.causas, adicionar: 'Adicionar causa' }))
+      + coluna('Consequências', lista('consequencias', { itens: cfg.consequencias, adicionar: 'Adicionar consequência' }))
+      + coluna(a.cabecalho || 'Ações', lista('acoes', { itens: a.itens || [], semCampo: true, vazio: a.vazio }) + nova) + '</div>';
   }
 
   function descartar(escopo, chave, idPar) { delete rascunhos[chaveR(escopo, chave, idPar)]; }
-  function cancelar(escopo, chave, idPar) { descartar(escopo, chave, idPar); cb(escopo).aoMudar(chave); }
+  // Pelo teclado, fechar a edição devolve o foco ao item (ao seu primeiro botão) ou ao campo de adicionar; com o mouse nada muda.
+  function focarItem(escopo, chave, idPar) {
+    var a = area(escopo, chave), id = idPar ? '[data-id="' + idPar + '"] ' : '';
+    var alvo = a && a.querySelector(idPar ? id + '.ds-causas__item-acoes button, ' + id + '.ds-celula-sobreposta__acoes button' : '[data-novo]:not([data-edita]) [data-causa]');
+    if (alvo) alvo.focus({ preventScroll: true });
+  }
+  function cancelar(escopo, chave, idPar, teclado) { descartar(escopo, chave, idPar); cb(escopo).aoMudar(chave); if (teclado) focarItem(escopo, chave, idPar); }
 
   // Foca o campo "Adicionar causa" (a tela repinta antes se a área ainda não está à vista).
   function nova(escopo, chave) {
@@ -5284,6 +5331,7 @@ var CausasConsequencias = (function () {
 
   // Abre a edição do par na própria linha, com os textos atuais.
   function editar(escopo, chave, idPar) {
+    if (cb(escopo).aoEditar) { cb(escopo).aoEditar(chave, String(idPar)); return; }
     var p = (paresDa[chaveR(escopo, chave)] || []).filter(function (x) { return String(x.id) === String(idPar); })[0];
     if (!p) return;
     rascunhos[chaveR(escopo, chave, idPar)] = { causa: p.texto !== undefined ? p.texto || '' : p.causa || '', consequencia: p.consequencia || '', etapa: 2 };   // item de lista tem 'texto'; par, 'causa' e 'consequencia'
@@ -5298,7 +5346,7 @@ var CausasConsequencias = (function () {
   }
 
   // Grava o par digitado (novo, ou edição quando há idPar). Só com os dois campos preenchidos; o servidor confere de novo.
-  function gravar(escopo, chave, idPar) {
+  function gravar(escopo, chave, idPar, teclado) {
     var d = rascunhos[chaveR(escopo, chave, idPar)] || {};
     var causa = (d.causa || '').trim(), consequencia = (d.consequencia || '').trim();
     var a = area(escopo, chave), lista = !!(a && a.hasAttribute('data-lista'));   // lista: só o texto; par: causa e consequência
@@ -5312,6 +5360,7 @@ var CausasConsequencias = (function () {
       descartar(escopo, chave, idPar);
       r.aoMudar(chave);
       if (!idPar) nova(escopo, chave);
+      else if (teclado) focarItem(escopo, chave, idPar);
     }, function (err) {
       if (btn) btn.disabled = false;
       if (typeof showMessage === 'function') showMessage('error', 'Erro', escapeHtml(err.message || String(err)));
@@ -5328,7 +5377,7 @@ var CausasConsequencias = (function () {
   // Causa: Enter ou Tab (com a causa preenchida) abre a consequência; Esc limpa/cancela e recomeça.
   function teclaCausa(ev, campo) {
     var c = doCampo(campo);
-    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar); return; }
+    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar, true); return; }
     if (ev.isComposing || !campo.value.trim()) return;
     if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey && c.b.querySelector('[data-etapa2]').classList.contains('hidden'))) {
       ev.preventDefault();
@@ -5339,19 +5388,19 @@ var CausasConsequencias = (function () {
   // Consequência: Enter com os dois campos preenchidos grava; Esc limpa/cancela e recomeça.
   function teclaConsequencia(ev, campo) {
     var c = doCampo(campo);
-    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar); return; }
+    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar, true); return; }
     if (ev.isComposing || ev.key !== 'Enter') return;
     ev.preventDefault();
-    if (c.b.querySelector('[data-causa]').value.trim() && campo.value.trim()) gravar(c.escopo, c.chave, c.idPar);
+    if (c.b.querySelector('[data-causa]').value.trim() && campo.value.trim()) gravar(c.escopo, c.chave, c.idPar, true);
   }
 
   // Modo lista: Enter com texto grava; Esc limpa/cancela.
   function teclaLista(ev, campo) {
     var c = doCampo(campo);
-    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar); return; }
+    if (ev.key === 'Escape') { cancelar(c.escopo, c.chave, c.idPar, true); return; }
     if (ev.isComposing || ev.key !== 'Enter') return;
     ev.preventDefault();
-    if (campo.value.trim()) gravar(c.escopo, c.chave, c.idPar);
+    if (campo.value.trim()) gravar(c.escopo, c.chave, c.idPar, true);
   }
   function digitadoLista(campo) {
     var c = doCampo(campo), d = rascunho(c.escopo, c.chave, c.idPar);
@@ -5373,10 +5422,10 @@ var CausasConsequencias = (function () {
     '2': function (event) { teclaCausa(event, this); },
     '3': function (event) { teclaConsequencia(event, this); },
     '4': function () { digitado(this); },
-    '5': function (event) { event.stopPropagation(); var c = doCampo(this); gravar(c.escopo, c.chave, c.idPar); },
-    '6': function (event) { event.stopPropagation(); var c = doCampo(this); cancelar(c.escopo, c.chave, c.idPar); },
+    '5': function (event) { event.stopPropagation(); var c = doCampo(this); gravar(c.escopo, c.chave, c.idPar, !event.detail); },
+    '6': function (event) { event.stopPropagation(); var c = doCampo(this); cancelar(c.escopo, c.chave, c.idPar, !event.detail); },
     '7': function (event) {   // modo lista: clicar no texto da linha abre a edição (as ações da linha têm o seu próprio clique)
-      if (event.target.closest('.ds-celula-sobreposta__acoes, .ds-causas__item-acoes')) return;
+      if (event.target.closest('.ds-celula-sobreposta__acoes, .ds-causas__item-acoes, .ds-decisao, .ds-link')) return;
       var a = this.closest('.ds-causas'); editar(a.dataset.escopo, a.dataset.chave, this.dataset.id);
     },
     '8': function (event) { teclaLista(event, this); },
@@ -7385,16 +7434,16 @@ uiRegistrarAcoes('components_tarefas_elemento', {
     <!-- Corpo do painel lateral de detalhes de UM elemento (cabeçalho + seções), compartilhado pelo detalhe do plano (#detp-panel) e pelo registro de execução (#extp-panel).
      Quem chama monta o modelo com os dados que tem e coloca o HTML devolvido no painel; a marcação mora só aqui (uma fonte, mesma aparência nas duas telas). -->
 <script>
-function _detpLinha(label, valor) {
+function _detpLinha(label, valor, recusado) {
   return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + label + '</span>'
-    + '<span class="ds-painel-lateral__valor">' + valor + '</span></div>' : '';
+    + '<span class="ds-painel-lateral__valor"' + (recusado ? ' data-recusado' : '') + '>' + valor + '</span></div>' : '';
 }
 
-function _detpBlocoTexto(label, texto) {
+function _detpBlocoTexto(label, texto, recusado) {
   if (!texto || !String(texto).trim()) return '';
   return '<div class="ds-painel-lateral__subsecao">' +
     '<div class="ds-painel-lateral__subsecao-rotulo">' + escapeHtml(label) + '</div>' +
-    '<div class="ds-painel-lateral__texto">' + escapeHtml(String(texto).trim()) + '</div>' +
+    '<div class="ds-painel-lateral__texto"' + (recusado ? ' data-recusado' : '') + '>' + escapeHtml(String(texto).trim()) + '</div>' +
     '</div>';
 }
 
@@ -7409,44 +7458,46 @@ var DETEL_BADGE_STATUS = {
  *   pai (texto), superiores: [{ texto, plano, planoCompleto }], relacionados: [texto],
  *   descricao, justificativa, comoFazer,
  *   responsaveis: [{ nome, tipo, papel }], indicadores: [{ nome, unidade }],
- *   registro: { criadoPor, criadoEm, alteradoPor, alteradoEm }, acoesHtml }
+ *   registro: { criadoPor, criadoEm, alteradoPor, alteradoEm }, acoesHtml,
+ *   revisaoHtml (seção "Revisão", no topo), recusado (o título), camposRecusados: [chave de EL_REV_CAMPOS] }
  * Só entra a linha/seção que tem valor.
  */
 function detelHTML(m) {
   var cor = m.corTipo;
   var tipoBadge = '<span class="ds-badge ds-badge--neutral"' + (cor ? ' style="background:' + cor + '22;color:' + cor + ';border:1px solid ' + cor + '55"' : '') + '>' + escapeHtml(m.tipo || 'Elemento') + '</span>';
+  var rec = m.camposRecusados || [], r_ = function(campo) { return rec.indexOf(campo) > -1; };
   var cabecalho = '<div class="ds-stack ds-stack--2"><div class="ds-cluster">' + tipoBadge + '</div>' +
-    '<h3 class="ds-section-title"><span>' + (m.codigo ? '<span class="ds-help">' + escapeHtml(m.codigo) + ' — </span>' : '') + escapeHtml(m.titulo || '') + '</span></h3></div>';
+    '<h3 class="ds-section-title"><span' + (m.recusado ? ' data-recusado' : '') + '>' + (m.codigo ? '<span class="ds-help">' + escapeHtml(m.codigo) + ' — </span>' : '') + escapeHtml(m.titulo || '') + '</span></h3></div>';
 
   var statusBadge = m.status ? '<span class="ds-badge ' + (DETEL_BADGE_STATUS[m.status] || 'ds-badge--finalizado') + '">' + escapeHtml(m.status) + '</span>' : '';
   var temProgresso = m.progresso !== null && m.progresso !== undefined && m.progresso !== '';
   var sobre =
-    _detpLinha('Tipo', escapeHtml(m.tipo || '—')) +
+    _detpLinha('Tipo', escapeHtml(m.tipo || '—'), r_('TipoElemento')) +
     _detpLinha('Código', m.codigo ? escapeHtml(m.codigo) : '') +
     _detpLinha('Status', statusBadge) +
     _detpLinha('Progresso', temProgresso ? escapeHtml(String(Math.round(Number(m.progresso) * 10) / 10)) + '%' : '') +
-    _detpLinha('Peso', (m.peso !== undefined && m.peso !== null && m.peso !== '') ? escapeHtml(String(m.peso)) : '') +
-    _detpLinha('Vigência', m.prazos ? escapeHtml(m.prazos) : '') +
-    _detpLinha('Custo estimado', m.custo ? escapeHtml(m.custo) : '') +
-    _detpLinha('Localização', m.localizacao ? escapeHtml(m.localizacao) : '') +
+    _detpLinha('Peso', (m.peso !== undefined && m.peso !== null && m.peso !== '') ? escapeHtml(String(m.peso)) : '', r_('Peso')) +
+    _detpLinha('Vigência', m.prazos ? escapeHtml(m.prazos) : '', r_('Prazo')) +
+    _detpLinha('Custo estimado', m.custo ? escapeHtml(m.custo) : '', r_('CustoEstimado')) +
+    _detpLinha('Localização', m.localizacao ? escapeHtml(m.localizacao) : '', r_('Localizacao')) +
     _detpLinha('Colaboração externa', m.abertoColaboracao ? 'Aberta' : '');
 
-  var vinculos = _detpLinha('Elemento pai', m.pai ? escapeHtml(m.pai) : '');
+  var vinculos = _detpLinha('Elemento pai', m.pai ? escapeHtml(m.pai) : '', r_('IdElementoPai'));
   // "Contribui para" (o mesmo nome do modal): elementos deste plano e dos planos superiores, numa linha só
   var contrib = (m.relacionados || []).map(function(t) { return '<div class="detp-vinc-item">' + escapeHtml(t) + '</div>'; })
     .concat((m.superiores || []).map(function(s) {
       return '<div class="detp-vinc-item">' + escapeHtml(s.texto) +
         (s.plano ? ' <span class="detp-vinc-plano" data-title="' + escapeHtml(s.planoCompleto || s.plano) + '">· ' + escapeHtml(s.plano) + '</span>' : '') + '</div>';
     }));
-  if (contrib.length) vinculos += _detpLinha('Contribui para', contrib.join(''));
+  if (contrib.length) vinculos += _detpLinha('Contribui para', contrib.join(''), r_('ContribuiPara'));
 
   var detalhamento =
-    _detpBlocoTexto('Descrição complementar', m.descricao) +
-    _detpBlocoTexto('Justificativa', m.justificativa) +
-    _detpBlocoTexto('Metodologia', m.comoFazer);
+    _detpBlocoTexto('Descrição complementar', m.descricao, r_('Descricao')) +
+    _detpBlocoTexto('Justificativa', m.justificativa, r_('Justificativa')) +
+    _detpBlocoTexto('Metodologia', m.comoFazer, r_('ComoFazer'));
 
   var responsaveis = (m.responsaveis || []).map(function(q) {
-    return '<div class="detp-resp-item"><span class="material-symbols-outlined">' + (q.tipo === 'USER' ? 'person' : 'apartment') + '</span>' +
+    return '<div class="detp-resp-item"' + (r_('Responsaveis') ? ' data-recusado' : '') + '><span class="material-symbols-outlined">' + (q.tipo === 'USER' ? 'person' : 'apartment') + '</span>' +
       '<span>' + escapeHtml(nomeRespExibicao(q.nome, q.tipo)) + '</span><span class="detp-resp-papel">' + escapeHtml(q.papel || '') + '</span></div>';
   }).join('');
 
@@ -7467,7 +7518,7 @@ function detelHTML(m) {
     { titulo: 'Responsáveis', html: responsaveis }, { titulo: 'Indicadores associados', html: indicadores }, { titulo: 'Registro', html: registro },
     { titulo: 'Ações', html: m.acoesHtml || '' }
   ];
-  return '<div class="ds-stack">' + cabecalho + secoes.filter(function(s) { return s.html; }).map(function(s) {
+  return '<div class="ds-stack">' + cabecalho + (m.revisaoHtml || '') + secoes.filter(function(s) { return s.html; }).map(function(s) {
     return '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + s.titulo + '</div>' + s.html + '</div>';
   }).join('') + '</div>';
 }
@@ -10453,7 +10504,10 @@ var MRV_TIPOS = [
   { tipo: 'ELEMENTO',  rotulo: 'Elementos' },
   { tipo: 'INDICADOR', rotulo: 'Indicadores' },
   { tipo: 'META',      rotulo: 'Metas' },
-  { tipo: 'RISCO',     rotulo: 'Riscos' }
+  { tipo: 'RISCO',     rotulo: 'Riscos' },
+  { tipo: 'CAUSA',     rotulo: 'Causas' },
+  { tipo: 'CONSEQUENCIA', rotulo: 'Consequências' },
+  { tipo: 'TRATAMENTO', rotulo: 'Ações de tratamento' }
 ];
 
 // Coluna → rótulo amigável. Coluna desconhecida: separa o CamelCase ("DataFimPrevisto" → "Data fim previsto").
@@ -10468,6 +10522,7 @@ var MRV_CAMPOS = {
   Periodicidade: 'Periodicidade', Fonte: 'Fonte', LinhaBase: 'Linha de base', Acumulado: 'Acumulado',
   Valor: 'Valor', ValorMeta: 'Valor da meta', Meta: 'Meta', Periodo: 'Período', Ano: 'Ano',
   Probabilidade: 'Probabilidade', Impacto: 'Impacto', Nivel: 'Nível', NivelRisco: 'Nível do risco',
+  Texto: 'Texto', Acao: 'Ação', Riscos: 'Riscos e alvos', IntervaloQtd: 'Intervalo', IntervaloUnidade: 'Unidade do intervalo', DataReferencia: 'Data de referência',
   Natureza: 'Natureza', Categoria: 'Categoria', Causa: 'Causa', Consequencia: 'Consequência', Resposta: 'Resposta',
   Observacao: 'Observação', Observacoes: 'Observações', Justificativa: 'Justificativa', Como: 'Como', PorQue: 'Por quê', Onde: 'Onde'
 };
@@ -11318,6 +11373,46 @@ function esqueletoListaHTML(texto, itens) {
   return '<div class="ds-carregando">' + spinnerListaHTML(texto) + '<div class="ds-esqueleto" aria-hidden="true">' + l + '</div></div>';
 }
 
+/** Carregamento da área de resumo (.ds-resumo): os cartões aparecem já com o título e o esqueleto no lugar do conteúdo.
+ *  O cartão de gráfico leva data-esqueleto="bloco"; os demais mostram linhas de distribuição. faixa (opcional) = a do celular.
+ *  Ligar ao começar a primeira carga e desligar antes de pintar os dados (a faixa recebe então o texto da tela). */
+function uiResumoCarregando(secao, carregando, faixa) {
+  secao.classList.toggle('is-carregando', carregando);
+  secao.setAttribute('aria-busy', carregando ? 'true' : 'false');
+  var brilho = '<span class="ds-esqueleto__linha"></span>';
+  var linhas = new Array(5).join('<div class="ds-resumo__linha">' + brilho + brilho + brilho + '</div>');
+  Array.prototype.forEach.call(secao.querySelectorAll('.ds-resumo__cartao'), function(cartao) {
+    var esqueleto = cartao.querySelector(':scope > .ds-resumo__esqueleto');
+    if (!carregando) { if (esqueleto) esqueleto.remove(); return; }
+    if (esqueleto) return;
+    cartao.insertAdjacentHTML('beforeend', cartao.dataset.esqueleto === 'bloco'
+      ? '<div class="ds-resumo__esqueleto" aria-hidden="true"><span class="ds-esqueleto__linha ds-esqueleto__linha--bloco"></span></div>'
+      : '<div class="ds-resumo__esqueleto ds-resumo__linhas" aria-hidden="true">' + linhas + '</div>');
+  });
+  if (carregando && faixa) faixa.querySelector(':scope > span').innerHTML = '<span class="ds-esqueleto__linha ds-esqueleto__linha--media"></span>';
+}
+
+/** Revisão item a item no painel de detalhes (docs/especificacoes/revisao_item_a_item.md): a seção "Revisão", no topo do painel, com a decisão
+ *  (ou Aprovar/Recusar), quem e quando, o motivo e, no plano devolvido, Corrigir. Devolve '' quando não há o que mostrar.
+ *  o = { id (do menu ⋮), estado: { st, p: { motivo, campos, quem, q } }, emAnalise, campoRotulo(k), botoesPend, corrigir (HTML ou ''),
+ *        aprovar, recusar, atividade, parecer (chamadas em texto) } */
+function uiRevisaoPainelHTML(o) {
+  var st = o.estado.st, p = o.estado.p || {}, ap = st === 'APROVADO', decidido = ap || st === 'RECUSADO';
+  if (!decidido && !o.emAnalise) return '';
+  var menu = (decidido && o.emAnalise ? [ap ? { icone: 'cancel', rotulo: 'Recusar', onclick: o.recusar } : { icone: 'check', rotulo: 'Aprovar', onclick: o.aprovar }] : [])
+    .concat({ icone: 'history', rotulo: 'Atividade', onclick: o.atividade });
+  var botoes = decidido ? o.corrigir : o.botoesPend;
+  var selo = ap ? '<span class="ds-badge ds-badge--success"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Aprovado</span>'
+    : '<span class="ds-badge ds-badge--danger"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Recusado</span>';
+  var motivo = decidido ? [(p.campos || []).map(o.campoRotulo).join(', '), p.motivo].filter(Boolean).join(': ') : '';
+  return '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">Revisão</div><div class="ds-stack ds-stack--2">'
+    + '<div class="ds-cluster">' + (decidido ? selo : '<div class="ds-decisao">' + botoes + '</div>') + acoesLinhaHTML(o.id, menu, { maxDireto: 0 }) + '</div>'
+    + (decidido ? '<span class="ds-help">' + escapeHtml(p.quem) + ' · ' + escapeHtml(p.q) + '</span>' : '')
+    + (motivo ? '<span class="ds-motivo"><span class="ds-motivo__texto">' + escapeHtml(motivo) + '</span><button type="button" class="ds-link" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(o.parecer) + '">ver tudo</button></span>' : '')
+    + (decidido && botoes ? '<div class="ds-cluster"><div class="ds-decisao">' + botoes + '</div></div>' : '')
+    + '</div></div>';
+}
+
 // Contador de caracteres (.ds-contador): `<small class="ds-contador"></small>` logo após um controle com maxlength (mesmo pai), ou dentro do
 // .ds-campo-rodape que vem logo depois dele (modal wizard: erro à esquerda, contador à direita), mostra "N/limite".
 // Atualiza sozinho ao digitar; depois de preencher campos por script (abrir modal de edição), chame uiContadoresAtualizar(raiz).
@@ -11517,27 +11612,112 @@ function uiVoltarGarantir(pagina) {
   }
 }
 
+// ---- Foco de teclado: camadas (gaveta, modal, painel lateral) levam o foco para dentro ao abrir e o devolvem a quem abriu; telas que se repintam não o perdem ----
+// uiFocoGuardar() lembra o elemento focado e devolve uma função que volta a focá-lo, ou ao equivalente quando a tela foi repintada (mesmo tipo, rótulo e ação, no mesmo item).
+function uiFocoGuardar() {
+  var el = document.activeElement;
+  if (!el || el === document.body) return function () {};
+  var marca = function (n) { return ['id', 'data-id', 'data-aclick0', 'data-chamada-click', 'data-acoes-id', 'aria-label'].map(function (a) { return n.getAttribute(a); }).join('|'); };
+  var caminho = function (n) {
+    var p = [];
+    for (; n && n !== document.body; n = n.parentElement) p.push(n.getAttribute('data-id') || n.getAttribute('data-chave') || n.id || '');
+    return p.filter(Boolean).join('/');
+  };
+  var m = marca(el), c = caminho(el);
+  return function () {
+    var alvo = el;
+    if (!el.isConnected) {
+      // sem um igual (o botão mudou de papel, ex. "Aprovar" virou "ver o parecer"), vale o primeiro do mesmo tipo no mesmo item
+      var doItem = Array.prototype.filter.call(document.getElementsByTagName(el.tagName), function (n) { return caminho(n) === c; });
+      alvo = doItem.filter(function (n) { return marca(n) === m; })[0] || doItem[0];
+    }
+    if (!alvo) return;
+    alvo.focus({ preventScroll: true });
+    // ações de linha só aparecem com o foco na linha: foca a linha primeiro
+    var linha = document.activeElement !== alvo && alvo.closest('tr[tabindex]');
+    if (linha) { linha.focus({ preventScroll: true }); alvo.focus({ preventScroll: true }); }
+  };
+}
+function uiFocoPerdido(camada) { var a = document.activeElement; return !a || a === document.body || !!(camada && camada.contains(a)); }
+// uiRepintar(fn): fn redesenha parte da tela; o foco que estava num elemento redesenhado vai para o equivalente.
+function uiRepintar(fn) {
+  var volta = uiFocoGuardar();
+  fn();
+  if (uiFocoPerdido()) volta();
+}
+
+// Painel lateral (.ds-painel-lateral): abrir e fechar é da tela (aria-hidden); o foco e o Esc valem para todos.
+var _uiPainelVolta = new WeakMap();
+new MutationObserver(function (mudancas) {
+  mudancas.forEach(function (m) {
+    var p = m.target;
+    if (!p.classList.contains('ds-painel-lateral')) return;
+    var aberto = p.getAttribute('aria-hidden') === 'false';
+    if (aberto && m.oldValue !== 'false') {
+      _uiPainelVolta.set(p, uiFocoGuardar());
+      window.setTimeout(function () { var b = p.querySelector('[aria-label^="Fechar"]'); if (b && !p.contains(document.activeElement)) b.focus({ preventScroll: true }); }, 60);
+    } else if (!aberto && m.oldValue === 'false' && _uiPainelVolta.has(p) && uiFocoPerdido(p)) _uiPainelVolta.get(p)();
+  });
+}).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['aria-hidden'], attributeOldValue: true });
+document.addEventListener('keydown', function (e) {   // captura: decide antes que outro Esc mude o que está por cima
+  if (e.key !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (document.querySelector('.ds-sheet.is-aberto, .modal-overlay:not(.hidden), .sys-overlay:not(.hidden), [data-acoes-id][aria-expanded="true"]')) return;
+  var p = document.querySelector('.ds-painel-lateral[aria-hidden="false"]'), b = p && p.querySelector('[aria-label^="Fechar"]');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  b.click();
+}, true);
+
+// A célula inteira da caixa de seleção é o alvo (a caixa tem 16px; a célula, 48px)
+document.addEventListener('click', function (e) {
+  var cel = e.target;
+  if (!cel.classList || !cel.classList.contains('ds-tabela__check')) return;
+  var caixa = cel.querySelector('input[type="checkbox"]');
+  if (!caixa) return;
+  e.stopPropagation();
+  caixa.click();
+}, true);
+
+// Cabeçalho ordenável: o botão está dentro do <th>, e é o <th> que diz ao leitor de tela a ordem em vigor
+new MutationObserver(function (mudancas) {
+  mudancas.forEach(function (m) {
+    var alvo = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+    if (!alvo || !alvo.classList || !alvo.classList.contains('ds-th-ord__icone')) return;
+    var th = alvo.closest('th');
+    if (!th) return;
+    var seta = alvo.textContent.trim();
+    if (seta === 'arrow_upward') th.setAttribute('aria-sort', 'ascending');
+    else if (seta === 'arrow_downward') th.setAttribute('aria-sort', 'descending');
+    else th.removeAttribute('aria-sort');
+  });
+}).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+
 // Bottom sheet (.ds-sheet): uiSheetAbrir({ titulo, corpo, rodape, acaoCab, aoFechar }) — corpo, rodape e acaoCab (canto direito do cabeçalho, ex. "Limpar") são HTML. uiSheetAtualizar(corpo, rodape) redesenha o conteúdo sem fechar
 // (opção escolhida que muda o que está à mostra); uiSheetFechar() fecha. Um sheet à vista por vez. Fecha também no Esc e arrastando a alça/cabeçalho para baixo.
 // op.empilhar = true (opções abertas de dentro de um sheet, ex. o ⋮ de uma linha na gaveta do item): o sheet de baixo fica guardado e volta quando este fecha.
 var _uiSheet = null, _uiSheetPilha = [];
 function uiSheetAbrir(op) {
-  if (op.empilhar && _uiSheet) { _uiSheet.el.classList.add('hidden'); _uiSheetPilha.push(_uiSheet); _uiSheet = null; }
-  else while (_uiSheet) uiSheetFechar(true);
+  var volta;
+  if (op.empilhar && _uiSheet) { volta = uiFocoGuardar(); _uiSheet.el.classList.add('hidden'); _uiSheetPilha.push(_uiSheet); _uiSheet = null; }
+  else { while (_uiSheet) uiSheetFechar(true); volta = uiFocoGuardar(); }
   var el = document.createElement('div');
   el.className = 'ds-sheet';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', op.titulo || 'Opções');
   el.innerHTML = '<div class="ds-sheet__fundo"' + uiAtributosAcao('uiSheetFechar()', 'click') + '></div>'
-    + '<div class="ds-sheet__painel"><div class="ds-sheet__alca" aria-hidden="true"></div>'
+    + '<div class="ds-sheet__painel" tabindex="-1"><div class="ds-sheet__alca" aria-hidden="true"></div>'
     + '<div class="ds-sheet__cab"><h2 class="ds-sheet__titulo">' + escapeHtml(op.titulo || '') + '</h2>' + (op.acaoCab || '')
     + '<button type="button" class="btn-icon-close" aria-label="Fechar"' + uiAtributosAcao('uiSheetFechar()', 'click') + '><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>'
     + '<div class="ds-sheet__corpo">' + (op.corpo || '') + '</div>'
     + (op.rodape ? '<div class="ds-sheet__rodape">' + op.rodape + '</div>' : '') + '</div>';
   document.body.appendChild(el);
-  _uiSheet = { el: el, aoFechar: op.aoFechar };
-  window.requestAnimationFrame(function () { window.requestAnimationFrame(function () { el.classList.add('is-aberto'); }); });
+  _uiSheet = { el: el, aoFechar: op.aoFechar, volta: volta };
+  window.requestAnimationFrame(function () { window.requestAnimationFrame(function () {
+    el.classList.add('is-aberto');
+    if (!el.contains(document.activeElement)) el.querySelector('.ds-sheet__painel').focus({ preventScroll: true });
+  }); });
   // arrastar para baixo (alça e cabeçalho)
   var painel = el.querySelector('.ds-sheet__painel'), y0 = null;
   Array.prototype.forEach.call(el.querySelectorAll('.ds-sheet__alca, .ds-sheet__cab'), function (a) {
@@ -11560,10 +11740,12 @@ function uiSheetAtualizar(corpo, rodape) {
 function uiSheetFechar(imediato) {
   if (!_uiSheet) return;
   var s = _uiSheet; _uiSheet = null;
+  var devolver = uiFocoPerdido(s.el);
   s.el.classList.remove('is-aberto');
   if (imediato === true) s.el.remove(); else window.setTimeout(function () { s.el.remove(); }, 340);
   if (_uiSheetPilha.length) { _uiSheet = _uiSheetPilha.pop(); _uiSheet.el.classList.remove('hidden'); }   // volta o sheet de baixo
   if (typeof s.aoFechar === 'function') s.aoFechar();
+  if (devolver && uiFocoPerdido(s.el)) s.volta();
 }
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && _uiSheet && !_uiSheetSobModal) uiSheetFechar(); });   // com modal aberto, o Esc é do modal
 
@@ -12555,8 +12737,8 @@ function uiRespHTML(nome, tipo, adicionais) {
 /** Barra de progresso com o valor ao lado (0–100); null/indefinido = "—". `dica` opcional. */
 // Cabeçalho ordenável de lista (.ds-th-ord): rotulo, se é a coluna ativa, direção ('asc'|'desc'), JS do clique (uiAtributosAcao) e classes extras da coluna.
 function uiThOrdHTML(rotulo, ativo, dir, onclick, cls) {
-  return '<th class="ds-th-ord' + (cls ? ' ' + cls : '') + '" ' + uiAtributosAcao(onclick, 'click') + '>' + escapeHtml(rotulo)
-    + '<span class="material-symbols-outlined ds-th-ord__icone">' + (ativo ? (dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '') + '</span></th>';
+  return '<th' + (cls ? ' class="' + cls + '"' : '') + (ativo ? ' aria-sort="' + (dir === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="ds-th-ord" ' + uiAtributosAcao(onclick, 'click') + '>' + escapeHtml(rotulo)
+    + '<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true">' + (ativo ? (dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '') + '</span></button></th>';
 }
 
 // Chave comparável de uma data (dd/mm/aaaa ou ISO) = 'aaaammdd'; sem data = ''. Serve para ordenar colunas de prazo (sem data vai por último).
@@ -12751,8 +12933,15 @@ function uiProgressoHTML(pct, dica) {
 }
 
 // Modal aberto: o fundo fica inerte e a gaveta aberta (mesma camada do modal) fica guardada até ele fechar, para não cobri-lo
-var _uiSheetSobModal = null;
+var _uiSheetSobModal = null, _uiModalVolta = null;
 function bloquearFundo() {
+  if (!_uiModalVolta) _uiModalVolta = uiFocoGuardar();   // antes do inert, que tira o foco de quem abriu
+  window.setTimeout(function () {
+    var abertos = document.querySelectorAll('.modal-overlay:not(.hidden)'), topo = abertos[abertos.length - 1], cartao = topo && topo.querySelector('.modal-card');
+    if (!cartao || topo.contains(document.activeElement)) return;
+    cartao.setAttribute('tabindex', '-1');
+    cartao.focus({ preventScroll: true });
+  }, 80);
   var header = document.getElementById('main-header');
   var conteudo = document.getElementById('main-content');
   if (header) header.inert = true;
@@ -12765,6 +12954,12 @@ function desbloquearFundo() {
   if (header) header.inert = false;
   if (conteudo) conteudo.inert = false;
   if (_uiSheetSobModal) { if (_uiSheetSobModal === _uiSheet) _uiSheet.el.classList.remove('hidden'); _uiSheetSobModal = null; }
+  var volta = _uiModalVolta;
+  _uiModalVolta = null;
+  if (volta) window.setTimeout(function () {
+    var a = document.activeElement;
+    if (a === document.body || !a.getClientRects().length || a.closest('.modal-overlay.hidden')) volta();
+  }, 0);
 }
 
 // Formata número no padrão pt-BR com até 2 decimais
@@ -12999,7 +13194,9 @@ function criarSamaumaSDK() {
     iniciar: function (ctx) {
       _contexto = {
         idPlano: ctx.idPlano, permissoes: ctx.permissoes || {},
-        usuario: ctx.usuario || {}, plano: ctx.plano || {}
+        usuario: ctx.usuario || {}, plano: ctx.plano || {},
+        // total de itens deste app que a casca já conhece antes de o app carregar (o contador da aba); undefined = ainda não sabe
+        total: ctx.total || function () {}
       };
       _callbacksContexto.forEach(function (cb) { cb(_contexto); });
     },
@@ -14151,13 +14348,13 @@ uiRegistrarAcoes('pages_home', {
                 aria-label="Selecionar todos">
               <label for="chk-select-all-planos" class="ds-tabela__card" id="pll-selall-rotulo">Selecionar tudo</label>
             </th>
-            <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_planos_lista.18">Nome<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-nome"></span></th>
-            <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_planos_lista.20">Responsável<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-responsavel"></span></th>
-            <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_planos_lista.21">Status<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-status"></span></th>
-            <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_planos_lista.22">Progresso<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-progresso"></span></th>
+            <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_planos_lista.18">Nome<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="sort-icon-nome"></span></button></th>
+            <th data-ocultar="3"><button type="button" class="ds-th-ord" data-on-click="pages_planos_lista.20">Responsável<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="sort-icon-responsavel"></span></button></th>
+            <th data-ocultar="4"><button type="button" class="ds-th-ord" data-on-click="pages_planos_lista.21">Status<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="sort-icon-status"></span></button></th>
+            <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_planos_lista.22">Progresso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="sort-icon-progresso"></span></button></th>
             <th class="ds-col-sobreposta">
               <div class="ds-th-ferramentas" id="pll-ferramentas">
-                <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_planos_lista.19">Vigência<span class="material-symbols-outlined ds-th-ord__icone" id="sort-icon-vigencia"></span></span>
+                <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_planos_lista.19">Vigência<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="sort-icon-vigencia"></span></button>
                 <span class="ds-th-ferramentas__extras">
                   <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_planos_lista.23" data-title="Atualizar" aria-label="Atualizar lista">
                     <span class="material-symbols-outlined">refresh</span>
@@ -16423,15 +16620,15 @@ uiRegistrarAcoes('pages_calendario', {
           </th>
           <!-- [/bloco] -->
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th> <!-- [bloco:expansao-area|expansao-arvore] -->
-          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_modelo.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_modelo.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:coluna-extra] -->
-          <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_modelo.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:responsavel] -->
-          <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_modelo.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:situacao-item] -->
-          <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_modelo.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:progresso] -->
+          <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="2"><button type="button" class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:coluna-extra] -->
+          <th data-ocultar="3"><button type="button" class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:responsavel] -->
+          <th data-ocultar="4"><button type="button" class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:situacao-item] -->
+          <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_modelo.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:progresso] -->
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone"></span></span> <!-- [bloco:prazo] -->
+              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button> <!-- [bloco:prazo] -->
               <span class="ds-th-ferramentas__extras">
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button> <!-- [bloco:ferramenta-atualizar] -->
@@ -16465,7 +16662,7 @@ uiRegistrarAcoes('pages_calendario', {
 
   <!-- [bloco:painel-item] -->
   <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
-  <aside class="ds-painel-lateral" id="mdl-painel" aria-hidden="true" aria-label="Detalhes do item">
+  <aside class="ds-painel-lateral" id="mdl-painel" role="dialog" aria-hidden="true" aria-label="Detalhes do item">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
@@ -17163,25 +17360,30 @@ Object.keys(MDL_LISTAS).forEach(function(tipo) {
 // [/bloco]
 // [bloco:area-causas-colunas]
 // A área do item é UMA subtabela com três colunas independentes — Causas, Consequências e Ações (componente CausasConsequencias.colunas). As listas não se alinham por linha (causa e consequência não formam par);
-// a coluna Ações só conta, e quem trata o quê fica nos detalhes do item. Cada lista se edita na própria linha e tem o seu campo de adicionar.
-// Troque: de onde vêm as listas (_mdlColunasDe), a contagem de ações e as rotas que gravam e excluem (_mdlColunasGravar, _mdlColunasExcluir).
+// a coluna Ações lista o nome de cada ação. Cada lista se edita na própria linha e tem o seu campo de adicionar.
+// Troque: de onde vêm as listas (_mdlColunasDe), as ações e as rotas que gravam e excluem (_mdlColunasGravar, _mdlColunasExcluir).
 var MDL_COLUNAS = { causas: { escopo: 'mdl-causas', rotulo: 'causa' }, consequencias: { escopo: 'mdl-consequencias', rotulo: 'consequência' } };
 function _mdlColunasHTML(i) {
   return CausasConsequencias.colunas({
     escopo: 'mdl', chave: String(i.id), causas: _mdlColunasDe(i, 'causas'), consequencias: _mdlColunasDe(i, 'consequencias'), editavel: true,
-    acoes: { cabecalho: 'Ações', total: _mdlColunasAcoes(i), singular: 'ação', plural: 'ações', vazio: 'Sem ação', rotuloNova: 'Nova ação',
-      aoAbrir: "showMessage('info', 'Modelo', 'Aqui abre o painel de detalhes do item, com as ações e o que cada uma trata.')",   // [bloco:demo]
+    acoes: { cabecalho: 'Ações', itens: _mdlColunasAcoes(i), vazio: 'Sem ação', rotuloNova: 'Nova ação',
       aoNova: "mdlColunasNovaAcao('" + escapeJsAttr(String(i.id)) + "')"   // [bloco:demo]
     }
   });
 }
+// A coluna Ações lista o nome de cada ação: clicar abre a ação (aoEditar) e a lixeira a exclui
+CausasConsequencias.registrar('mdl-acoes', {
+  aoEditar: function() { showMessage('info', 'Modelo', 'Aqui abre a ação.'); },
+  excluir: function() { showMessage('info', 'Modelo', 'Aqui se exclui a ação.'); },
+  aoMudar: function(id) { _mdlColunasRepintar(id); }
+});
 function _mdlColunasDe(i, tipo) {
   return _mdlColunasDemo(i)[tipo];   // [bloco:demo]
   return i[tipo] || [];
 }
 function _mdlColunasAcoes(i) {
   return _mdlColunasDemo(i).acoes;   // [bloco:demo]
-  return (i.acoes || []).length;
+  return i.acoes || [];
 }
 function _mdlColunasGravar(id, tipo, idItem, texto) {
   return _mdlColunasGravarDemo(id, tipo, idItem, texto);   // [bloco:demo]
@@ -17775,7 +17977,7 @@ function mdlRevAcoesPrincipais() {
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
 function mdlTipoAtual() { return mdlAreaColunas ? 'area-causas-colunas' : mdlAreaListas ? 'area-causas-listas' : mdlAreaCausas ? 'area-causas' : mdlRev ? 'revisar' : mdlCadeia ? 'cadeia' : mdlAreaGaveta ? 'area-gaveta' : (mdlSubtabela ? (mdlResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdlExpansao); }
-var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['area-causas-listas', 'rule', 'Com causas e consequências em listas', 'A área são duas subtabelas independentes, com adicionar, editar, excluir e ação de tratamento na linha'], ['area-causas-colunas', 'view_column', 'Com causas e consequências em colunas', 'Uma subtabela com Causas, Consequências e Ações lado a lado, sem par; a coluna Ações só conta'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+var MDL_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['area-causas-listas', 'rule', 'Com causas e consequências em listas', 'A área são duas subtabelas independentes, com adicionar, editar, excluir e ação de tratamento na linha'], ['area-causas-colunas', 'view_column', 'Com causas e consequências em colunas', 'Uma subtabela com Causas, Consequências e Ações lado a lado, sem par; a coluna Ações traz o nome de cada ação'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdlCenariosGaveta() {
   var atual = mdlTipoAtual();
   var itens = MDL_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdlTipo('" + t[0] + "')" }); });
@@ -17817,7 +18019,7 @@ function _mdlColunasDemo(i) {
   return mdlColunasDados[i.id] || (mdlColunasDados[i.id] = {
     causas: [{ id: 'c1', texto: 'Equipe reduzida no período' }, { id: 'c2', texto: 'Verba contingenciada' }],
     consequencias: [{ id: 'q1', texto: 'Atraso na entrega' }, { id: 'q2', texto: 'Meta do ano não cumprida' }, { id: 'q3', texto: 'Perda de credibilidade' }],
-    acoes: 2
+    acoes: [{ id: 'a1', texto: 'Contratar apoio temporário' }, { id: 'a2', texto: 'Revisar o cronograma' }]
   });
 }
 function _mdlColunasGravarDemo(id, tipo, idItem, texto) {
@@ -17830,7 +18032,7 @@ function _mdlColunasExcluirDemo(id, tipo, idItem) {
   var d = _mdlColunasDemo(_mdlColunasItem(id)); d[tipo] = d[tipo].filter(function(x) { return x.id !== idItem; });
   return Promise.resolve();
 }
-function mdlColunasNovaAcao(id) { _mdlColunasDemo(_mdlColunasItem(id)).acoes++; _mdlColunasRepintar(id); }
+function mdlColunasNovaAcao(id) { var a = _mdlColunasDemo(_mdlColunasItem(id)).acoes; a.push({ id: 'a' + (a.length + 1), texto: 'Nova ação ' + (a.length + 1) }); _mdlColunasRepintar(id); }
 var mdlListasDados = {};
 function _mdlListasDemo(i) {
   return mdlListasDados[i.id] || (mdlListasDados[i.id] = {
@@ -18160,16 +18362,16 @@ uiRegistrarAcoes('pages_modelo', {
           </th>
           <!-- [/bloco] -->
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th> <!-- [bloco:expansao-area|expansao-arvore] -->
-          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_modelo_aba.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_modelo_aba.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:coluna-extra] -->
-          <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_modelo_aba.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:responsavel] -->
-          <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_modelo_aba.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:situacao-item] -->
-          <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_modelo_aba.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone"></span></th> <!-- [bloco:progresso] -->
+          <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="2"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="coluna">Coluna da tela<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:coluna-extra] -->
+          <th data-ocultar="3"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:responsavel] -->
+          <th data-ocultar="4"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:situacao-item] -->
+          <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="progresso">Progresso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th> <!-- [bloco:progresso] -->
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone"></span></span> <!-- [bloco:prazo] -->
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-title="Anos com o que se espera, na vigência" data-on-click="pages_modelo_aba.17" data-achave="coberturaQtd">Cobertura<span class="material-symbols-outlined ds-th-ord__icone"></span></span> <!-- [bloco:cobertura-ano] -->
+              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo_aba.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button> <!-- [bloco:prazo] -->
+              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-title="Anos com o que se espera, na vigência" data-on-click="pages_modelo_aba.17" data-achave="coberturaQtd">Cobertura<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button> <!-- [bloco:cobertura-ano] -->
               <span class="ds-th-ferramentas__extras">
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button> <!-- [bloco:ferramenta-atualizar] -->
@@ -18210,7 +18412,7 @@ uiRegistrarAcoes('pages_modelo', {
 
   <!-- [bloco:painel-item] -->
   <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
-  <aside class="ds-painel-lateral" id="mda-painel" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
+  <aside class="ds-painel-lateral" id="mda-painel" role="dialog" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
@@ -18241,6 +18443,7 @@ function mdaAvisoMobile(i) {
 var MDA_BADGE = { success: 'ds-badge--success', warning: 'ds-badge--warning', danger: 'ds-badge--danger', info: 'ds-badge--info', pending: 'ds-badge--pending' };   // [bloco:alerta-linha|revisao]
 var estadoModeloAba = {
   itens: [],
+  carregando: false,   // a 1ª carga está em andamento (na tela real: ligado ao chamar o apiX, desligado na resposta ou na falha)
   busca: '',   // [bloco:busca]
   tipo: '', status: '',   // [bloco:filtros]
   decisao: '',   // [bloco:revisao]
@@ -18431,6 +18634,7 @@ function initModeloAba() {
   });
   mdaExercicioUI();   // [bloco:exercicio]
   mdaUltimaUI();   // [bloco:demo]
+  estadoModeloAba.carregando = true; setTimeout(function() { estadoModeloAba.carregando = false; mdaRender(); }, 1500);   // [bloco:demo]   (mostra a 1ª carga)
   mdaRender();
 }
 // Puxar para atualizar (celular): o gesto é da página hospedeira, que chama a atualização da aba aberta
@@ -18572,7 +18776,7 @@ function mdaRender(anexar) {
   // Reorganizar só com a lista inteira à vista: com busca ou filtro ativo o botão fica desabilitado
   document.getElementById('mda-btn-reorg').disabled = nada || _mdaFiltrando();   // [bloco:reorganizar&busca|reorganizar&filtros]
   document.getElementById('mda-btn-reorg').disabled = nada;   // [bloco:reorganizar&!busca&!filtros]
-  if (nada || !pag.length) {
+  if (e.carregando || nada || !pag.length) {
     // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
     // nada cadastrado / aba sem itens / busca ou filtro sem resultado
     var vz = { icone: 'inbox', titulo: 'Nenhum item cadastrado', texto: 'Uma frase do que é o item e para que serve.' };
@@ -18581,6 +18785,8 @@ function mdaRender(anexar) {
     Array.prototype.forEach.call(document.getElementById('mda-tabela-card').querySelectorAll('.ds-item-contorno'), function(n) { n.remove(); });   // sem itens, sem contorno de grupo sobrando
     tbody._mdaContornos = {};
     // [/bloco]
+    // 1ª carga: a lista no esqueleto (spinner no computador). Falha: troque por um vz "Não foi possível carregar" / 'Use "Atualizar" para tentar de novo.'
+    if (e.carregando) { tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '">' + esqueletoListaHTML() + '</td></tr>'; e._renderQtd = 0; return; }
     tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
     e._renderQtd = 0;
     mdaSel.atualizar();   // [bloco:selecao]
@@ -18894,25 +19100,30 @@ Object.keys(MDA_LISTAS).forEach(function(tipo) {
 // [/bloco]
 // [bloco:area-causas-colunas]
 // A área do item é UMA subtabela com três colunas independentes — Causas, Consequências e Ações (componente CausasConsequencias.colunas). As listas não se alinham por linha (causa e consequência não formam par);
-// a coluna Ações só conta, e quem trata o quê fica nos detalhes do item. Cada lista se edita na própria linha e tem o seu campo de adicionar.
-// Troque: de onde vêm as listas (_mdaColunasDe), a contagem de ações e as rotas que gravam e excluem (_mdaColunasGravar, _mdaColunasExcluir).
+// a coluna Ações lista o nome de cada ação. Cada lista se edita na própria linha e tem o seu campo de adicionar.
+// Troque: de onde vêm as listas (_mdaColunasDe), as ações e as rotas que gravam e excluem (_mdaColunasGravar, _mdaColunasExcluir).
 var MDA_COLUNAS = { causas: { escopo: 'mda-causas', rotulo: 'causa' }, consequencias: { escopo: 'mda-consequencias', rotulo: 'consequência' } };
 function _mdaColunasHTML(i) {
   return CausasConsequencias.colunas({
     escopo: 'mda', chave: String(i.id), causas: _mdaColunasDe(i, 'causas'), consequencias: _mdaColunasDe(i, 'consequencias'), editavel: true,
-    acoes: { cabecalho: 'Ações', total: _mdaColunasAcoes(i), singular: 'ação', plural: 'ações', vazio: 'Sem ação', rotuloNova: 'Nova ação',
-      aoAbrir: "showMessage('info', 'Modelo', 'Aqui abre o painel de detalhes do item, com as ações e o que cada uma trata.')",   // [bloco:demo]
+    acoes: { cabecalho: 'Ações', itens: _mdaColunasAcoes(i), vazio: 'Sem ação', rotuloNova: 'Nova ação',
       aoNova: "mdaColunasNovaAcao('" + escapeJsAttr(String(i.id)) + "')"   // [bloco:demo]
     }
   });
 }
+// A coluna Ações lista o nome de cada ação: clicar abre a ação (aoEditar) e a lixeira a exclui
+CausasConsequencias.registrar('mda-acoes', {
+  aoEditar: function() { showMessage('info', 'Modelo', 'Aqui abre a ação.'); },
+  excluir: function() { showMessage('info', 'Modelo', 'Aqui se exclui a ação.'); },
+  aoMudar: function(id) { _mdaColunasRepintar(id); }
+});
 function _mdaColunasDe(i, tipo) {
   return _mdaColunasDemo(i)[tipo];   // [bloco:demo]
   return i[tipo] || [];
 }
 function _mdaColunasAcoes(i) {
   return _mdaColunasDemo(i).acoes;   // [bloco:demo]
-  return (i.acoes || []).length;
+  return i.acoes || [];
 }
 function _mdaColunasGravar(id, tipo, idItem, texto) {
   return _mdaColunasGravarDemo(id, tipo, idItem, texto);   // [bloco:demo]
@@ -19153,8 +19364,11 @@ function _mdaResumoLinhas(campo, opcoes, tom) {
   }).join('');
 }
 function mdaResumoRender() {
-  var e = estadoModeloAba;
-  document.getElementById('mda-resumo').classList.toggle('hidden', !e.itens.length);   // nada cadastrado: sem resumo
+  var e = estadoModeloAba, secao = document.getElementById('mda-resumo');
+  // 1ª carga: esqueleto no lugar do resumo (na tela real, também não se mostra quando a casca já sabe que não há itens: contexto.total() === 0)
+  secao.classList.toggle('hidden', !e.carregando && !e.itens.length);   // nada cadastrado: sem resumo
+  uiResumoCarregando(secao, e.carregando, document.getElementById('mda-resumo-faixa'));
+  if (e.carregando) return;
   document.getElementById('mda-resumo-status').innerHTML = _mdaResumoLinhas('status', MDA_STATUS, 'ds-tone-info');
   document.getElementById('mda-resumo-tipo').innerHTML = _mdaResumoLinhas('tipo', MDA_TIPOS, 'ds-tone-success');
   // faixa do celular: o resumo em uma linha (o essencial; o resto está nos cartões)
@@ -19222,9 +19436,18 @@ function mdaDetalhesFechar() {
 }
 // seções do painel: rótulo/valor em linhas; texto longo em subseção; linha sem valor não aparece
 function _mdaDetalhesHTML(i) {
-  var linha = function(rotulo, valor) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + escapeHtml(String(valor)) + '</span></div>' : ''; };
+  var revisao = '', risco = '';
+  risco = mdaRev && mdaRevEstado(String(i.id)).st === 'RECUSADO' ? ' data-recusado' : '';   // [bloco:revisao-recusa-campo]   (item recusado: o nome riscado; na tela real, os campos recusados também)
+  // [bloco:revisao]
+  var id = String(i.id), q = "'" + id + "'", rotuloCampo = String;   // a seção "Revisão", no topo
+  rotuloCampo = mdaCampoRotulo;   // [bloco:revisao-recusa-campo]
+  if (mdaRev) revisao = uiRevisaoPainelHTML({ id: 'mda-painel-rev-' + id, estado: mdaRevEstado(id), emAnalise: mdaRevEmAnalise(), campoRotulo: rotuloCampo,
+    botoesPend: mdaRevBotoesPend(q), corrigir: mdaRevPodeCorrigir(id) ? mdaRevBotaoCorrigir(q) : '',
+    aprovar: 'mdaRevAprovar(' + q + ')', recusar: 'mdaRevRecusar(' + q + ')', atividade: 'mdaRevAtividade(' + q + ')', parecer: 'mdaRevParecer(' + q + ')' });
+  // [/bloco]
+  var linha = function(rotulo, valor, atributo) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor"' + (atributo || '') + '>' + escapeHtml(String(valor)) + '</span></div>' : ''; };
   var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
-  return secao('Sobre o item', linha('Nome', i.nome) + linha('Tipo', i.tipo) + linha('Situação', i.status) + linha('Responsável', i.resp) + linha('Prazo', i.prazo))
+  return revisao + secao('Sobre o item', linha('Nome', i.nome, risco) + linha('Tipo', i.tipo) + linha('Situação', i.status) + linha('Responsável', i.resp) + linha('Prazo', i.prazo))
     + secao('Descrição', '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">Como se mede</div><p class="ds-painel-lateral__texto">Texto longo do item, que não cabe numa linha da lista: aparece inteiro aqui.</p></div>')
     + secao('Registro', linha('Criado por', 'Ana Beatriz Costa') + linha('Atualizado em', '03/12/2026'));
 }
@@ -19247,6 +19470,7 @@ function mdaRevReceber(rev) {
     mdaRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, obrigatorio: !!rev.motivoObrigatorio, itens: itens, motivo: null };
   }
   if (estadoModeloAba._rolagem) mdaRender();   // a casca pode entregar antes de a aba iniciar: aí o init desenha com o estado guardado
+  if (mdaPainelId) mdaDetalhes(mdaPainelId);   // [bloco:painel-item]   (o painel aberto mostra a decisão)
 }
 function mdaRevEmAnalise() { return !!mdaRev && mdaRev.aplicavel && mdaRev.podeRevisar; }
 function mdaRevNomeItem(id) { return (estadoModeloAba.itens.filter(function(x) { return x.id === String(id); })[0] || {}).nome || 'Item'; }
@@ -19293,7 +19517,7 @@ function mdaRevAprovar(ids) {
 function mdaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) mdaRevPedirMotivo(ids, 'RECUSOU'); }
 // janela da revisão: modal no computador, gaveta no celular; devolve onde o corpo foi posto
 function mdaRevJanela(titulo, corpo, rodape) {
-  if (window.innerWidth <= 768) { uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape }); return document.querySelector('.ds-sheet__corpo'); }
+  if (window.innerWidth <= 768) { return uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape, empilhar: true }).querySelector('.ds-sheet__corpo'); }   // aberta de dentro da gaveta do item, fechar volta a ela
   document.getElementById('mda-rev-titulo').textContent = titulo;
   document.getElementById('mda-rev-corpo').innerHTML = corpo;
   document.getElementById('mda-rev-rodape').innerHTML = rodape || '';
@@ -19530,7 +19754,7 @@ function mdaDemoSituacao(st) {
 // [bloco:demo]
 // Cenários (só do modelo): a gaveta "Simular: cenário da lista" (menu da seta do botão principal) escolhe a família de lista; os estados de dados (vazio, 1 e 2 itens) ficam no mesmo menu
 function mdaTipoAtual() { return mdaAreaColunas ? 'area-causas-colunas' : mdaAreaListas ? 'area-causas-listas' : mdaAreaCausas ? 'area-causas' : mdaCasca ? 'revisar' : mdaCadeia ? 'cadeia' : mdaAreaGaveta ? 'area-gaveta' : (mdaSubtabela ? (mdaResultados ? 'arvore-subtabela-resultados' : 'arvore-subtabela') : mdaExpansao); }
-var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['area-causas-listas', 'rule', 'Com causas e consequências em listas', 'A área são duas subtabelas independentes, com adicionar, editar, excluir e ação de tratamento na linha'], ['area-causas-colunas', 'view_column', 'Com causas e consequências em colunas', 'Uma subtabela com Causas, Consequências e Ações lado a lado, sem par; a coluna Ações só conta'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
+var MDA_TIPOS_LISTA = [['nenhuma', 'view_list', 'Plana', 'Nenhum item expande'], ['area', 'unfold_more', 'Com área', 'O item expande a área de detalhe'], ['area-gaveta', 'table_chart', 'Com área na gaveta', 'Na web a área abre abaixo da linha; no celular, na gaveta'], ['area-causas', 'rule', 'Com área de causas', 'A área é a lista de causas e consequências, com adicionar, editar e excluir na própria linha'], ['area-causas-listas', 'rule', 'Com causas e consequências em listas', 'A área são duas subtabelas independentes, com adicionar, editar, excluir e ação de tratamento na linha'], ['area-causas-colunas', 'view_column', 'Com causas e consequências em colunas', 'Uma subtabela com Causas, Consequências e Ações lado a lado, sem par; a coluna Ações traz o nome de cada ação'], ['arvore', 'account_tree', 'Pai e filhos', 'Hierarquia: o item expande os filhos'], ['arvore-subtabela', 'table_rows', 'Filho com subtabela', 'Pai e filhos: o filho expande as metas por ano'], ['arvore-subtabela-resultados', 'table_rows', 'Filho com metas e resultados', 'A subtabela traz Ano, Meta e Resultado'], ['cadeia', 'account_tree', 'Cadeia de usos', 'Dois níveis: definição e usos empilhados com código hierárquico'], ['revisar', 'rule', 'A revisar', 'Análise item a item']];
 function mdaCenariosGaveta() {
   var atual = mdaTipoAtual();
   var itens = MDA_TIPOS_LISTA.map(function(t) { return _acoesLinhaNormalizar({ icone: t[1], rotulo: t[2], descricao: t[0] === atual ? 'Em exibição' : t[3], onclick: "mdaTipo('" + t[0] + "')" }); });
@@ -19572,7 +19796,7 @@ function _mdaColunasDemo(i) {
   return mdaColunasDados[i.id] || (mdaColunasDados[i.id] = {
     causas: [{ id: 'c1', texto: 'Equipe reduzida no período' }, { id: 'c2', texto: 'Verba contingenciada' }],
     consequencias: [{ id: 'q1', texto: 'Atraso na entrega' }, { id: 'q2', texto: 'Meta do ano não cumprida' }, { id: 'q3', texto: 'Perda de credibilidade' }],
-    acoes: 2
+    acoes: [{ id: 'a1', texto: 'Contratar apoio temporário' }, { id: 'a2', texto: 'Revisar o cronograma' }]
   });
 }
 function _mdaColunasGravarDemo(id, tipo, idItem, texto) {
@@ -19585,7 +19809,7 @@ function _mdaColunasExcluirDemo(id, tipo, idItem) {
   var d = _mdaColunasDemo(_mdaColunasItem(id)); d[tipo] = d[tipo].filter(function(x) { return x.id !== idItem; });
   return Promise.resolve();
 }
-function mdaColunasNovaAcao(id) { _mdaColunasDemo(_mdaColunasItem(id)).acoes++; _mdaColunasRepintar(id); }
+function mdaColunasNovaAcao(id) { var a = _mdaColunasDemo(_mdaColunasItem(id)).acoes; a.push({ id: 'a' + (a.length + 1), texto: 'Nova ação ' + (a.length + 1) }); _mdaColunasRepintar(id); }
 var mdaListasDados = {};
 function _mdaListasDemo(i) {
   return mdaListasDados[i.id] || (mdaListasDados[i.id] = {
@@ -20884,14 +21108,14 @@ function mmdTeclado(e) {
             <label for="mrs-chk-todos" class="ds-tabela__card" id="mrs-rotulo-todos">Selecionar tudo</label>
           </th>
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th>
-          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_modelo_scratch.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-nome"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-resp"></span></th>
-          <th class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-status"></span></th>
-          <th class="ds-th-ord" data-ocultar="1" data-on-click="pages_modelo_scratch.17" data-achave="prog">Progresso<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-prog"></span></th>
+          <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="mrs-sort-nome"></span></button></th>
+          <th><button type="button" class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="mrs-sort-resp"></span></button></th>
+          <th><button type="button" class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="mrs-sort-status"></span></button></th>
+          <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="prog">Progresso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="mrs-sort-prog"></span></button></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone" id="mrs-sort-prazo"></span></span>
+              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_modelo_scratch.17" data-achave="prazo">Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" id="mrs-sort-prazo"></span></button>
               <span class="ds-th-ferramentas__extras">
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_scratch.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_modelo_scratch.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button>
@@ -21874,15 +22098,15 @@ uiRegistrarAcoes('pages_modelo_scratch', {
             <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="indgListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined">more_vert</span></button>
           </th>
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th>
-          <th class="ds-th-ord ds-tabela__principal" data-on-click="pages_indicadores.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_indicadores.17" data-achave="qtdUso">Qtd Uso<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="2" data-on-click="pages_indicadores.17" data-achave="criador">Criado por<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="3" data-on-click="pages_indicadores.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="4" data-on-click="pages_indicadores.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_indicadores.17" data-achave="nome">Nome<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="2"><button type="button" class="ds-th-ord" data-on-click="pages_indicadores.17" data-achave="qtdUso">Qtd Uso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="2"><button type="button" class="ds-th-ord" data-on-click="pages_indicadores.17" data-achave="criador">Criado por<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="3"><button type="button" class="ds-th-ord" data-on-click="pages_indicadores.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="4"><button type="button" class="ds-th-ord" data-on-click="pages_indicadores.17" data-achave="status">Situação<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_indicadores.17" data-achave="prazo">Versão<span class="material-symbols-outlined ds-th-ord__icone"></span></span>
+              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_indicadores.17" data-achave="prazo">Versão<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button>
               <span class="ds-th-ferramentas__extras">
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_indicadores.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_indicadores.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button>
@@ -21900,7 +22124,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
   </div>
 
   <!-- PAINEL LATERAL DE DETALHES DO INDICADOR (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
-  <aside class="ds-painel-lateral" id="indg-painel" aria-hidden="true" aria-label="Detalhes do indicador">
+  <aside class="ds-painel-lateral" id="indg-painel" role="dialog" aria-hidden="true" aria-label="Detalhes do indicador">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_indicadores.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
@@ -22866,7 +23090,7 @@ uiRegistrarAcoes('pages_indicadores', {
        Detalhes (metadados: tipo, vigência, responsáveis, visibilidade…) e Atividade
        (histórico de alterações — substitui a antiga aba Auditoria). Aberto pelo ícone
        "Detalhes do plano" ao lado do botão dividido do cabeçalho. -->
-  <aside class="ds-painel-lateral" id="detp-panel" aria-hidden="true">
+  <aside class="ds-painel-lateral" id="detp-panel" role="dialog" aria-label="Detalhes do plano" aria-hidden="true">
     <div class="ds-tabs-painel" id="detp-abas">
       <button type="button" class="ds-tabs-painel__item active" id="detp-tab-detalhes" data-on-click="plano.10">Detalhes</button>
       <button type="button" class="ds-tabs-painel__item" id="detp-tab-atividade" data-on-click="plano.11">Atividade</button>
@@ -23746,19 +23970,8 @@ document.addEventListener('keydown', function(evt) {
     var modalAberto = document.querySelector('.modal-overlay:not(.hidden), .sys-overlay:not(.hidden), .ext-mini-overlay:not(.hidden), .modal-container:not(.hidden), .ds-modal:not(.hidden)');
     if (modalAberto) return;
 
-    // Camada 2: Barra lateral / painel de detalhes (#detp-panel)
-    // Se estiver aberta em qualquer aba da página de detalhes, o 1º Esc recolhe a barra
-    // e mantém a seleção de itens de listas 100% intacta.
-    var painelLateral = document.getElementById('detp-panel');
-    if (painelLateral && painelLateral.classList.contains('is-aberto')) {
-      fecharPainelDetalhes();
-      evt.preventDefault();
-      evt.stopPropagation();
-      return;
-    }
-
-    // Camada 3: repasse ao app da aba visível via SDK (aoTecla) — só alcançada se
-    // nenhum modal e nenhuma barra lateral estiverem abertos
+    // Camada 2: repasse ao app da aba visível via SDK (aoTecla) — só alcançada se
+    // nenhum modal e nenhum painel lateral estiverem abertos (o Esc do painel é de app_ui_utils)
     if (typeof _appNotificarTecla === 'function' && _appNotificarTecla(evt)) {
       evt.preventDefault();
       evt.stopPropagation();
@@ -24546,7 +24759,10 @@ function abrirDetalhesElementoPainel(id) {
       '</div>';
   }
 
+  view.dataset.elemento = String(id);   // o painel mostra este elemento (a revisão o redesenha)
+  var revisao = typeof elRevPainel === 'function' ? elRevPainel(String(id)) : {};
   view.innerHTML = detelHTML({
+    revisaoHtml: revisao.html, recusado: revisao.recusado, camposRecusados: revisao.campos,
     tipo: el.tipo, corTipo: _corDoTipo(el.tipo), codigo: el.codigo, titulo: el.titulo, status: el.status, progresso: _detpPercentualElemento(el), peso: el.peso,
     prazos: (el.inicio || el.fim) ? (el.inicio || '?') + ' – ' + (el.fim || '?') : '', custo: custoFmt, localizacao: el.localizacao, abertoColaboracao: el.abertoColaboracao,
     pai: el.idPai ? (elPai ? rotulo(elPai) : 'Elemento #' + el.idPai) : '', superiores: superiores, relacionados: relacionados,
@@ -24627,7 +24843,7 @@ function _appMontarGenerico(pageParam, plano, permissoes) {
           if (typeof _detpRenderDetalhes === 'function') _detpRenderDetalhes();
         });
       }
-      sdk.iniciar({ idPlano: plano.id, permissoes: permissoes || {}, plano: _appResumoPlano(plano), usuario: _appResumoUsuario() });
+      sdk.iniciar({ idPlano: plano.id, permissoes: permissoes || {}, plano: _appResumoPlano(plano), usuario: _appResumoUsuario(), total: function() { return _appTotalConhecido(pageParam, plano.id); } });
     }
   }, pageParam + '-conteudo');
 }
@@ -24782,6 +24998,12 @@ function _appAplicarContagensIniciais() {
   });
 }
 
+// Total de itens do app nos contadores de abertura do plano (undefined enquanto não chegaram ou se o app não tem contador)
+function _appTotalConhecido(pageParam, idPlano) {
+  const c = _contagensAbas;
+  return c && String(c.idPlano) === String(idPlano) && c.porApp[pageParam] ? c.porApp[pageParam].total : undefined;
+}
+
 // App descontinuado: só o aviso (instalar o substituto é uma ação da página, em _detAcoesPlano)
 function _appRenderizarDescontinuado(pageParam, app) {
   document.getElementById(pageParam + '-conteudo').innerHTML = '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">info</span>'
@@ -24808,6 +25030,7 @@ function _appRenderizarDescontinuado(pageParam, app) {
 function _detpRenderDetalhes() {
   const container = document.getElementById('detp-view-detalhes');
   if (!container || !dadosDetalhados || !dadosDetalhados.plano) return;
+  delete container.dataset.elemento;   // passa a mostrar o plano
   const p = dadosDetalhados.plano;
 
   const categoriaLabel = DETP_CATEGORIA_LABEL[p.categoria] || p.categoria || '';
@@ -26140,7 +26363,7 @@ uiRegistrarAcoes('pages_execucao_planos', {
   </div>
 
   <!-- PAINEL LATERAL DE DETALHES (#extp-panel) -->
-  <aside class="ds-painel-lateral" id="extp-panel" aria-hidden="true">
+  <aside class="ds-painel-lateral" id="extp-panel" role="dialog" aria-label="Detalhes" aria-hidden="true">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active" id="extp-tab-detalhes" data-on-click="pages_execucao_tarefas.25">Detalhes</button>
       <button type="button" class="ds-tabs-painel__item" id="extp-tab-atividade" data-on-click="pages_execucao_tarefas.26">Atividade</button>
@@ -26784,7 +27007,7 @@ function execTarefasRenderizar() {
   container.innerHTML = '<div class="el-table-wrap"><table class="el-tabela" id="ext-tabela">' +
     '<colgroup><col class="el-col-elem"><col class="el-col-resp"><col id="ext-col-prog"><col><col class="ds-col-sobreposta"></colgroup>' +
     '<thead><tr>' + _execThOrd('Elemento', 'elemento', 'el-col-elem') + _execThOrd('Responsável', 'responsavel', 'el-col-resp') + _execThOrd('Progresso', 'progresso', '') + '<th>A registrar</th>' +
-    '<th class="ds-col-sobreposta"><div class="ds-th-ferramentas' + (estadoExecTarefas.ferramentasAbertas ? ' is-aberto' : '') + '"><span class="ds-th-ferramentas__rotulo ds-th-ord"' + uiAtributosAcao("extOrdenarPor('prazo')", 'click') + '>Prazo<span class="material-symbols-outlined ds-th-ord__icone">' + (estadoExecTarefas.ordenacao.col === 'prazo' ? (estadoExecTarefas.ordenacao.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '') + '</span></span><span class="ds-th-ferramentas__extras">' +
+    '<th class="ds-col-sobreposta"><div class="ds-th-ferramentas' + (estadoExecTarefas.ferramentasAbertas ? ' is-aberto' : '') + '"><button type="button" class="ds-th-ferramentas__rotulo ds-th-ord"' + uiAtributosAcao("extOrdenarPor('prazo')", 'click') + '>Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true">' + (estadoExecTarefas.ordenacao.col === 'prazo' ? (estadoExecTarefas.ordenacao.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '') + '</span></button><span class="ds-th-ferramentas__extras">' +
     '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_execucao_tarefas.11" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button>' +
     '<button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Baixar"><span class="material-symbols-outlined">download</span></button>' +
     '<button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>' +
@@ -28239,7 +28462,7 @@ uiRegistrarAcoes('pages_avaliacao_planos', {
 
   <!-- Painel lateral "Detalhes do plano" — mesmas classes/estrutura de #detp-panel
        (pages_plano_detalhe.html), id próprio para não colidir. -->
-  <aside class="ds-painel-lateral" id="axp-panel" aria-hidden="true" aria-label="Detalhes do plano">
+  <aside class="ds-painel-lateral" id="axp-panel" role="dialog" aria-hidden="true" aria-label="Detalhes do plano">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active" id="axp-tab-detalhes" data-on-click="pages_avaliacao_executar.7">Detalhes</button>
       <button type="button" class="ds-tabs-painel__item" id="axp-tab-atividade" data-on-click="pages_avaliacao_executar.8">Atividade</button>

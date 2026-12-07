@@ -1090,13 +1090,13 @@ function imdTeclado(e) {
             <label for="ina-chk-todos" class="ds-tabela__card" id="ina-rotulo-todos">Selecionar tudo</label>
           </th>
           <th class="ds-tabela__expandir ds-tabela__so-desktop"></th>
-          <th class="ds-th-ord ds-tabela__principal" data-on-click="app_indicadores_aba.17" data-achave="nome">Indicador<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="2" data-on-click="app_indicadores_aba.17" data-achave="formula">Fórmula<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
-          <th class="ds-th-ord" data-ocultar="3" data-on-click="app_indicadores_aba.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone"></span></th>
+          <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="app_indicadores_aba.17" data-achave="nome">Indicador<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="2"><button type="button" class="ds-th-ord" data-on-click="app_indicadores_aba.17" data-achave="formula">Fórmula<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="3"><button type="button" class="ds-th-ord" data-on-click="app_indicadores_aba.17" data-achave="resp">Responsável<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
             <div class="ds-th-ferramentas">
-              <span class="ds-th-ferramentas__rotulo ds-th-ord" data-title="Cobertura de metas por ano de vigência" data-on-click="app_indicadores_aba.17" data-achave="coberturaQtd">Metas<span class="material-symbols-outlined ds-th-ord__icone"></span></span>
+              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-title="Cobertura de metas por ano de vigência" data-on-click="app_indicadores_aba.17" data-achave="coberturaQtd">Metas<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button>
               <span class="ds-th-ferramentas__extras">
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_indicadores_aba.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
                 <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_indicadores_aba.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button>
@@ -1130,7 +1130,7 @@ function imdTeclado(e) {
   </div>
 
   <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
-  <aside class="ds-painel-lateral" id="ina-painel" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
+  <aside class="ds-painel-lateral" id="ina-painel" role="dialog" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_indicadores_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
@@ -1670,29 +1670,36 @@ function inaDetalhesFechar() {
 }
 // seções do painel: rótulo/valor em linhas; texto longo em subseção; linha sem valor não aparece
 function _inaDetalhesHTML(p) {
-  var linha = function(rotulo, valor, html) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
+  // recusado: o nome sempre; cada campo recusado também (campo = a chave de INA_CAMPOS; true = o nome)
+  var id = String(p.id), rec = inaRevCamposRecusados(id), recusado = !!inaRev && inaRevEstado(id).st === 'RECUSADO';
+  var risca = function(campo) { return (campo === true ? recusado : rec.indexOf(campo) > -1) ? ' data-recusado' : ''; };
+  var linha = function(rotulo, valor, html, campo) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor"' + risca(campo) + '>' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
   var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
-  var texto = function(rotulo, valor) { return valor ? '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + rotulo + '</div><p class="ds-painel-lateral__texto">' + escapeHtml(valor) + '</p></div>' : ''; };
+  var texto = function(rotulo, valor, campo) { return valor ? '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + rotulo + '</div><p class="ds-painel-lateral__texto"' + risca(campo) + '>' + escapeHtml(valor) + '</p></div>' : ''; };
   var fonteUrl = _urlFonteDados(p.fonteDados);
   var elemento = p.elemento ? (p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo : '';
   var anos = _indAnosVigencia(_indMetas), metas = anos.map(function(ano) {
     var ms = p.metas.filter(function(m) { return Number(m.ano) === ano; }).sort(_indCmpMeta);
     return linha(String(ano), ms.length ? 'x' : 'Sem meta', ms.length ? ms.map(function(m) {
       return (_indEhAnual(m.periodo) ? '' : escapeHtml(_IND_PER_CURTO[m.periodo] || m.periodo) + ' ') + escapeHtml(_indValorUnidadeTxt(m.valor, p.unidade));
-    }).join(' · ') : '');
+    }).join(' · ') : '', 'Metas');
   }).join('');
   var definirMetas = _indPermiteMetas(p) ? '<button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ind.27" data-aclick0="' + escapeHtml(String(p.id)) + '"><span class="material-symbols-outlined">add</span>Definir metas</button>' : '';
-  return secao('Sobre o indicador',
-      linha('Nome', p.nome)
-      + linha('Elemento', elemento || 'Sem elemento')
-      + linha('Também aferido em', (p.elementosAdicionaisNomes || []).join('; '))
-      + linha('Responsável', p.responsavel, p.responsavel ? uiRespHTML(p.responsavel, p.tipoResponsavel) : '')
-      + linha('Indicador superior', (p.indicadoresSuperioresNomes || []).join('; ')))
+  var q = "'" + id + "'";
+  var revisao = !inaRev ? '' : uiRevisaoPainelHTML({ id: 'ina-painel-rev-' + id, estado: inaRevEstado(id), emAnalise: inaRevEmAnalise(), campoRotulo: inaCampoRotulo,
+    botoesPend: inaRevBotoesPend(q), corrigir: inaRevPodeCorrigir(id) ? inaRevBotaoCorrigir(q) : '',
+    aprovar: 'inaRevAprovar(' + q + ')', recusar: 'inaRevRecusar(' + q + ')', atividade: 'inaRevAtividade(' + q + ')', parecer: 'inaRevParecer(' + q + ')' });
+  return revisao + secao('Sobre o indicador',
+      linha('Nome', p.nome, '', true)
+      + linha('Elemento', elemento || 'Sem elemento', '', 'IdElementoVinculado')
+      + linha('Também aferido em', (p.elementosAdicionaisNomes || []).join('; '), '', 'ElementosAdicionais')
+      + linha('Responsável', p.responsavel, p.responsavel ? uiRespHTML(p.responsavel, p.tipoResponsavel) : '', 'Responsaveis')
+      + linha('Indicador superior', (p.indicadoresSuperioresNomes || []).join('; '), '', 'IndicadoresSuperiores'))
     + secao('Medida',
-      texto('Fórmula', p.formula)
-      + linha('Unidade de medida', p.unidade)
-      + linha('Interpretação', p.interpretacao)
-      + linha('Frequência', _indFreqTxt(p))
+      texto('Fórmula', p.formula, 'Formula')
+      + linha('Unidade de medida', p.unidade, '', 'UnidadeMedida')
+      + linha('Interpretação', p.interpretacao, '', 'Interpretacao')
+      + linha('Frequência', _indFreqTxt(p), '', 'Frequencia')
       + linha('Data de referência', p.dataReferenciaFmt)
       + linha('Índice base', p.indiceBase ? _indValorUnidadeTxt(p.indiceBase, p.unidade) : '')
       + linha('Fonte de dados', p.fonteDados, fonteUrl ? '<a class="ds-link" href="' + escapeHtml(fonteUrl) + '" target="_blank" rel="noopener" data-title="Abrir fonte de dados em nova aba">' + escapeHtml(p.fonteDados) + '</a>' : ''))
@@ -1714,6 +1721,7 @@ function inaRevReceber(rev) {
     inaRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, obrigatorio: !!rev.motivoObrigatorio, itens: itens, motivo: null };
   }
   if (estadoAbaIndicadores._rolagem) inaRender();   // a casca pode entregar antes de a aba iniciar: aí o init desenha com o estado guardado
+  if (inaPainelId && _indPorId(inaPainelId)) inaDetalhes(inaPainelId);   // o painel aberto mostra a decisão
 }
 function inaRevEmAnalise() { return !!inaRev && inaRev.aplicavel && inaRev.podeRevisar; }
 function inaRevNomeItem(id) { return (estadoAbaIndicadores.itens.filter(function(x) { return x.id === String(id); })[0] || {}).nome || 'Item'; }
@@ -1757,7 +1765,7 @@ function inaRevAprovar(ids) {
 function inaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) inaRevPedirMotivo(ids, 'RECUSOU'); }
 // janela da revisão: modal no computador, gaveta no celular
 function inaRevJanela(titulo, corpo, rodape) {
-  if (window.innerWidth <= 768) { uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape }); return document.querySelector('.ds-sheet .ds-sheet__corpo'); }
+  if (window.innerWidth <= 768) { return uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape, empilhar: true }).querySelector('.ds-sheet__corpo'); }   // aberta de dentro da gaveta do item, fechar volta a ela
   document.getElementById('ina-rev-titulo').textContent = titulo;
   document.getElementById('ina-rev-corpo').innerHTML = corpo;
   document.getElementById('ina-rev-rodape').innerHTML = rodape || '';

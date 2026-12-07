@@ -249,11 +249,11 @@ tr:hover td { background-color: var(--ds-sidebar-item-hover); }
   --ds-risk-alto-bg: #fff3e0; --ds-risk-alto-fg: #bf360c;  /* nível de risco Alto (laranja) */
 
   /* -- Semânticos: ação e feedback -- */
-  --ds-color-action:        #2670e8;
+  --ds-color-action:        #1f64d4;   /* 4,5:1 também sobre as superfícies cinzentas */
   --ds-color-action-hover:  #1a5bb8;
   --ds-color-on-action:     #ffffff;
   --ds-color-success: #1e8e3e; --ds-color-success-bg: #e6f4ea; --ds-color-success-fg: #137333;
-  --ds-color-warning: #f9ab00; --ds-color-warning-bg: #fff8e1; --ds-color-warning-fg: #b06000;
+  --ds-color-warning: #f9ab00; --ds-color-warning-bg: #fff8e1; --ds-color-warning-fg: #9a5400;
   --ds-color-danger:  #d93025; --ds-color-danger-bg:  #fce8e6; --ds-color-danger-fg:  #c5221f;
   --ds-color-info:    #1967d2; --ds-color-info-bg:    #e8f0fe; --ds-color-info-fg:    #1967d2;
   /* Séries de gráfico (ordem fixa: 1 = meta/principal, 2 = realizado…), distinguíveis entre si e legíveis em cada tema */
@@ -677,6 +677,13 @@ body.high-contrast {
 .ds-decisao .ds-btn { border-color: transparent; }   /* botão terciário: o da ação necessária no item não leva borda (continua com a cor da fonte e a do hover), para não competir com o botão principal da página */
 .ds-decisao .ds-btn .material-symbols-outlined { font-size: 16px; }
 .ds-decisao .acoes-linha { opacity: 1; }
+/* Decisão só com ícones, antes do texto de um item pequeno (causa, consequência, ação na subtabela): ✓ e ✕ quadrados. __outra = a decisão contrária à tomada (aparece no hover do item); __vazio = guarda o lugar sem oferecer a decisão, para os textos ficarem alinhados */
+.ds-decisao--icones { gap: 0; flex-shrink: 0; }
+.ds-decisao--icones .ds-btn { width: 28px; height: 28px; min-height: 28px; padding: 0; justify-content: center; }
+.ds-decisao--icones .ds-btn.ds-decisao__vazio { visibility: hidden; }
+.ds-decisao--icones .ds-btn.ds-decisao__outra { opacity: 0; }   /* a outra decisão continua alcançável por Tab */
+:is(.ds-causas__item, .ds-painel-lateral__item):is(:hover, :focus-within) .ds-decisao--icones .ds-btn.ds-decisao__outra { opacity: 1; }
+@media (max-width: 768px) { .ds-decisao--icones .ds-btn.ds-decisao__outra { opacity: 1; } }
 /* Linha em alerta: preenchimento semântico da linha inteira (os mesmos cinco tons de estado do sistema: success, warning, danger, info, pending).
    A ação necessária fica na célula de decisão (.ds-decisao). Seleção (abaixo) prevalece sobre o preenchimento. */
 /* Preenchimento da linha em alerta: só no desktop. No celular o destaque é badge na 3ª linha + a ação na gaveta, sem pintar o item */
@@ -976,6 +983,8 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 }
 /* Item recusado (revisão item a item), em qualquer largura: nome taxado e em vermelho. No computador a linha também leva o preenchimento de alerta (ds-linha--danger, que só existe a partir de 769px); a classe vem junto com ds-linha--danger. */
 .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome, .ds-tabela tbody tr.ds-linha--recusada .ds-tabela__nome *, .ds-tabela tbody tr.ds-linha--recusada [data-recusado], .ds-tabela tbody tr.ds-linha--recusada [data-recusado] * { text-decoration: line-through; color: var(--ds-color-danger-fg); }
+/* O mesmo fora da tabela: no painel lateral e na lista de causas, consequências e ações */
+.ds-painel-lateral [data-recusado], .ds-painel-lateral [data-recusado] *, .ds-causas__item--recusado .ds-causas__texto { text-decoration: line-through; color: var(--ds-color-danger-fg); }
 
 /* Carregar mais: botão tracejado no fim de uma lista que cresce aos lotes quando a ordem é a da estrutura (raízes de Elementos) ou dentro de um ramo
    da árvore com muitos filhos (os primeiros 10, depois de 10 em 10). Marcação por uiCarregarMaisHTML(); na tabela vai numa tr.ds-linha-mais (td colspan). */
@@ -1000,9 +1009,10 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   background: var(--ds-color-surface); border-left: 1px solid var(--ds-color-border);
   box-shadow: var(--ds-shadow-3); z-index: var(--ds-z-drawer, 500);
   display: flex; flex-direction: column;
-  transform: translateX(100%); transition: transform var(--ds-duration-base) var(--ds-ease-standard);
+  transform: translateX(100%); visibility: hidden;   /* fechado, sai também da ordem do Tab (depois de deslizar para fora) */
+  transition: transform var(--ds-duration-base) var(--ds-ease-standard), visibility 0s linear var(--ds-duration-base);
 }
-.ds-painel-lateral.is-aberto { transform: translateX(0); }
+.ds-painel-lateral.is-aberto { transform: translateX(0); visibility: visible; transition-delay: 0s; }
 .ds-pagina > .ds-painel-lateral { margin-bottom: 0; }   /* fixo: o espaço entre os blocos da página (.ds-pagina > *) não vale para ele */
 .ds-painel-lateral__corpo { flex: 1; overflow-y: auto; padding: 18px 20px; }
 .ds-painel-lateral__vista.hidden { display: none; }
@@ -1038,23 +1048,29 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 
 /* Bottom sheet (painel que sobe da base da tela, no mobile): .ds-sheet(.is-aberto) > .ds-sheet__fundo + .ds-sheet__painel > .ds-sheet__alca + .ds-sheet__cab (__titulo + ação opcional, ex. "Limpar" + fechar à direita) + .ds-sheet__corpo + .ds-sheet__rodape (opcional).
    Aberto por uiSheetAbrir(opcoes) (app_ui_utils.html): fecha no fundo, no ×, no Esc e arrastando a alça para baixo. Grupos de opções dentro do corpo: .ds-sheet__grupo > .ds-sheet__rotulo + itens .acoes-menu-item (abrirMenuSelecao no mobile). */
+/* Esqueleto (o que ainda carrega, no formato do que vai aparecer): .ds-esqueleto__linha é a peça única do brilho (--bloco: no lugar de um gráfico).
+   Lista: esqueletoListaHTML (spinner no desktop, esqueleto no celular). Área de resumo: uiResumoCarregando (esqueleto em toda largura). */
 .ds-esqueleto { display: none; }
+.ds-esqueleto__linha { display: block; width: 100%; height: 12px; border-radius: var(--ds-r-pill); background: linear-gradient(90deg, var(--ds-color-border) 25%, var(--ds-color-surface) 50%, var(--ds-color-border) 75%); background-size: 200% 100%; animation: ds-brilho 1.2s linear infinite; }
+.ds-esqueleto__linha--curta { width: 30%; }
+.ds-esqueleto__linha--media { width: 60%; }
+.ds-esqueleto__linha--bloco { height: 268px; border-radius: var(--ds-r-lg); }
 @media (max-width: 768px) {
   /* carregamento de lista no celular: esqueleto (blocos no formato do item) em vez do spinner, que fica no desktop */
   .ds-carregando .lista-spinner-wrap { display: none; }
   .ds-esqueleto { display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; }
   .ds-esqueleto__item { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: 14px var(--ds-space-3); border-radius: var(--ds-r-md); background: var(--ds-color-surface-2); }
-  .ds-esqueleto__linha { display: block; width: 100%; height: 12px; border-radius: var(--ds-r-pill); background: linear-gradient(90deg, var(--ds-color-border) 25%, var(--ds-color-surface) 50%, var(--ds-color-border) 75%); background-size: 200% 100%; animation: ds-brilho 1.2s linear infinite; }
-  .ds-esqueleto__linha--curta { width: 30%; }
-  .ds-esqueleto__linha--media { width: 60%; }
+  .ds-esqueleto__linha--bloco { height: 240px; }
 }
 @keyframes ds-brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ds-esqueleto__linha { animation: none; } }
 .ds-puxar { position: fixed; top: 60px; left: 50%; z-index: var(--ds-z-header); display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: -20px; border-radius: var(--ds-r-pill); background: var(--ds-color-surface); border: var(--ds-borda) solid var(--ds-color-border); color: var(--ds-color-text-muted); opacity: 0; pointer-events: none; }   /* arrastar a lista para baixo atualiza (uiPuxarParaAtualizar) */
 .ds-puxar.is-pronto { color: var(--ds-color-action); }
 .ds-puxar.is-atualizando { opacity: 1; transform: translateY(24px); }
 .ds-puxar.is-atualizando .material-symbols-outlined { animation: lista-spin 0.8s linear infinite; }
 .ds-sheet { position: fixed; inset: 0; z-index: var(--ds-z-modal); display: flex; align-items: flex-end; justify-content: center; visibility: hidden; pointer-events: none; }
 .ds-sheet.is-aberto { visibility: visible; pointer-events: auto; }
+.ds-sheet__painel:focus, .modal-card:focus { outline: none; }   /* o foco posto na própria janela ao abrir não desenha contorno */
 .ds-sheet__fundo { position: absolute; inset: 0; background: var(--ds-color-scrim); opacity: 0; transition: opacity var(--ds-duration-base) var(--ds-ease-standard); }
 .ds-sheet.is-aberto .ds-sheet__fundo { opacity: 1; }
 .ds-sheet__painel {
@@ -1645,7 +1661,13 @@ button.ds-resumo__linha:hover { background: var(--ds-sidebar-item-hover); }
 button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
 .ds-resumo__linha.is-selecionada { border-color: var(--ds-color-action); background: var(--ds-sidebar-item-active); }
 .ds-resumo__n { min-width: 2ch; text-align: right; font-size: var(--ds-text-base); font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; }
+/* carregando (uiResumoCarregando): o cartão fica com o título e o esqueleto toma o lugar do conteúdo; nas linhas, rótulo | barra | número */
+.ds-resumo.is-carregando .ds-resumo__cartao > :not(.ds-resumo__cab, .ds-resumo__esqueleto) { display: none; }
+.ds-resumo__esqueleto .ds-resumo__linha { min-height: 36px; }
+.ds-resumo__esqueleto .ds-resumo__linha > :first-child { width: 64px; }
+.ds-resumo__esqueleto .ds-resumo__linha > :last-child { width: 2ch; }
 @media (max-width: 768px) {
+  .ds-resumo__esqueleto .ds-resumo__linha { min-height: 28px; }
   /* a barra de filtros vem antes dos cartões (o pai organiza só a ordem; a barra segue grudando no alto, porque o pai contém a lista) */
   :has(> .ds-resumo + .ds-pagina__filtros) { display: flex; flex-direction: column; }
   :has(> .ds-resumo + .ds-pagina__filtros) > .ds-resumo + .ds-pagina__filtros { order: 1; }
@@ -1679,6 +1701,7 @@ button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shad
     font-family: var(--ds-font-sans); font-size: var(--ds-text-sm); color: var(--ds-color-text); text-align: left; cursor: pointer;
   }
   .ds-resumo__faixa > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ds-resumo__faixa > :first-child:has(.ds-esqueleto__linha) { flex: 1; }   /* carregando: o esqueleto precisa da largura da faixa */
   .ds-resumo__faixa > .material-symbols-outlined { flex: 0 0 auto; font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); transition: transform var(--ds-duration-fast) var(--ds-ease-standard); }
   .ds-resumo__faixa[aria-expanded="true"] > .material-symbols-outlined { transform: rotate(180deg); }
   .ds-filtros:has(> .ds-resumo__faixa) > .ds-filtros__normal { display: none; }
@@ -1718,7 +1741,7 @@ button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shad
 .ds-icon-action[aria-pressed="true"] { color: var(--ds-color-action); background: var(--ds-sidebar-item-active); }
 /* Ícone (i) de explicação — promovido de .elwiz-info/.srv-info/.selresp-info/.selsup-info (2026-11).
    Uso: <span class="material-symbols-outlined ds-info" tabindex="0" data-title="texto">info</span>, logo após o rótulo. */
-.ds-info { font-size: 16px; color: var(--ds-color-text-muted); cursor: help; vertical-align: middle; margin-left: 4px; user-select: none; }
+.ds-info { font-size: 16px; color: var(--ds-color-text-muted); cursor: help; vertical-align: middle; padding: 4px; margin: -4px -4px -4px 0; user-select: none; }   /* alvo de 24px, desenho de 16px a 4px do rótulo */
 .ds-info:hover, .ds-info:focus-visible { color: var(--ds-color-text); outline: none; }
 .ds-info.hidden { display: none; }
 body.high-contrast .ds-info { color: var(--ds-color-text); }
@@ -1906,7 +1929,7 @@ td > .acoes-linha:only-child { display: flex; }
 .ds-celula-sobreposta > * { grid-area: 1 / 1; transition: opacity var(--ds-duration-fast) var(--ds-ease-standard), visibility var(--ds-duration-fast) var(--ds-ease-standard); }
 .ds-celula-sobreposta__acoes { opacity: 0; visibility: hidden; position: relative; z-index: 1; }
 tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__info, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__info, .ds-celula-sobreposta:has([aria-expanded="true"]) .ds-celula-sobreposta__info { opacity: 0; pointer-events: none; }
-tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, .ds-celula-sobreposta__acoes:has([aria-expanded="true"]) { opacity: 1; visibility: visible; }
+tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, .ds-celula-sobreposta__acoes:has([aria-expanded="true"]) { opacity: 1; visibility: visible; transition-property: opacity; }   /* visível já no instante em que a linha recebe o foco, para o botão poder recebê-lo */
 @media (hover: none), (max-width: 768px) {
   .ds-celula-sobreposta { display: flex; justify-content: flex-end; align-items: center; gap: var(--ds-space-2); }
   tr .ds-celula-sobreposta .ds-celula-sobreposta__info { opacity: 1; }
@@ -1925,7 +1948,7 @@ tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-w
   .ds-th-ferramentas__extras, .ds-th-ferramentas > .ds-icon-action, .ds-celula-sobreposta__acoes { display: none !important; }
   .ds-celula-sobreposta__info { opacity: 1 !important; }
 }
-.ds-th-ord { cursor: pointer; user-select: none; white-space: nowrap; }
+.ds-th-ord { cursor: pointer; user-select: none; white-space: nowrap; background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }   /* um botão com a cara do cabeçalho */
 .ds-th-ord:hover { color: var(--ds-color-action); }
 .ds-th-ord__icone { font-size: 14px; vertical-align: middle; margin-left: 3px; color: var(--ds-color-action); }
 .ds-th-ord__icone:empty { display: none; }
@@ -1952,28 +1975,34 @@ tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-w
 .ds-causas__novo label .material-symbols-outlined { font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); }
 .ds-causas__novo input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; outline: none; font: inherit; font-size: var(--ds-text-sm); color: var(--ds-color-text); }
 /* Causas e consequências em colunas (CausasConsequencias.colunas): .ds-subtabela com três colunas independentes (Causas, Consequências, Ações), cada uma uma lista de itens; no celular as colunas empilham */
-.ds-causas-colunas { display: grid; grid-template-columns: 1fr 1fr 176px; }
+.ds-causas-colunas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ds-causas-colunas__col { min-width: 0; border-right: var(--ds-borda) solid var(--ds-glass-border); }
 .ds-causas-colunas__col:last-child { border-right: 0; }
 .ds-causas-colunas__cab { display: flex; align-items: center; height: var(--ds-subtabela-cab-altura); padding: 0 12px; border-bottom: var(--ds-borda) solid var(--ds-glass-border); font-size: var(--ds-subtabela-cab-fonte); font-weight: var(--ds-weight-semibold); color: var(--ds-color-text-muted); }
-.ds-causas-colunas__col:last-child .ds-causas-colunas__cab { justify-content: flex-end; }
 .ds-causas-colunas__corpo { padding: var(--ds-space-2) 0 var(--ds-space-3); }
-.ds-causas-colunas__acoes { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-2); padding: 0 12px; }
+.ds-causas-colunas__nova { display: flex; margin: var(--ds-space-2) 12px 0; }
 .ds-causas-colunas .ds-causas__novo { margin: var(--ds-space-2) 12px 0; }
 .ds-causas__item { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); min-height: var(--ds-subtabela-linha-altura); padding: 0 12px; font-size: var(--ds-text-sm); color: var(--ds-color-text); cursor: pointer; }
 .ds-causas__item:hover, .ds-causas__item:focus-within { background: var(--ds-sidebar-item-hover); }
 .ds-causas__item--edita { cursor: default; }
 .ds-causas__item--edita input { flex: 1; min-width: 0; }
-.ds-causas__texto { min-width: 0; overflow-wrap: anywhere; padding: var(--ds-space-1) 0; }
-.ds-causas__item-acoes { display: inline-flex; flex-shrink: 0; opacity: 0; visibility: hidden; }
-.ds-causas__item:hover > .ds-causas__item-acoes, .ds-causas__item:focus-within > .ds-causas__item-acoes, .ds-causas__item--edita > .ds-causas__item-acoes { opacity: 1; visibility: visible; }
+.ds-causas__texto { flex: 1; min-width: 0; padding: var(--ds-space-1) 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-causas__item-acoes { display: inline-flex; flex-shrink: 0; opacity: 0; }   /* só transparente, nunca visibility: hidden, que tiraria os botões da ordem do Tab */
+.ds-causas__item:hover > .ds-causas__item-acoes, .ds-causas__item:focus-within > .ds-causas__item-acoes, .ds-causas__item--edita > .ds-causas__item-acoes { opacity: 1; }
+/* item recusado num plano devolvido: o parecer (.ds-motivo, cortado numa linha, com "ver tudo") fica escrito sob o texto; a edição abre com o motivo inteiro (.ds-destaque) acima do campo */
+.ds-causas__item--corrige { align-items: flex-start; padding-block: var(--ds-space-2); }
+.ds-causas__corrige { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.ds-causas__corrige > .ds-causas__texto { flex: none; }
+.ds-causas__corrige-linha { display: flex; align-items: center; gap: var(--ds-space-2); }
+.ds-causas__corrige-linha > .ds-causas__item-acoes { opacity: 1; }
+.ds-motivo { display: flex; align-items: baseline; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-text-xs); line-height: 1.45; color: var(--ds-color-warning-fg); }   /* âmbar, o tom da pendência (como o Corrigir); o vermelho é só do item recusado */
+.ds-motivo__texto { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-motivo > .ds-link { flex-shrink: 0; padding: 0; font-size: var(--ds-text-xs); min-height: 24px; margin-block: -5px; }   /* alvo de 24px sem mudar a altura da linha */
 @media (max-width: 768px) {
   .ds-causas-colunas { grid-template-columns: 1fr; }
   .ds-causas-colunas__col { border-right: 0; border-bottom: var(--ds-borda) solid var(--ds-glass-border); }
   .ds-causas-colunas__col:last-child { border-bottom: 0; }
-  .ds-causas-colunas__col:last-child .ds-causas-colunas__cab { justify-content: flex-start; }
-  .ds-causas-colunas__acoes { align-items: flex-start; }
-  .ds-causas__item-acoes { opacity: 1; visibility: visible; }
+  .ds-causas__item-acoes { opacity: 1; }
   .ds-causas__item-acoes .acoes-direto { display: none; }
   .ds-causas__item-acoes .acoes-so-mobile { display: inline-flex; }
 }
