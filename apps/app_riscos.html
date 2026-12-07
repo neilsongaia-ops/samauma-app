@@ -66,16 +66,16 @@
             <section class="wizard-step ds-wizard__grade hidden" id="rsm-etapa-2">
               <div class="ds-field">
                 <label class="ds-label" for="rsm-probabilidade">Probabilidade <span class="ds-obrig">obrigatório</span></label>
-                <select id="rsm-probabilidade" class="ds-select" required><option value="">Selecione</option><option value="Muito Baixa">Muito Baixa (peso 1)</option><option value="Baixa">Baixa (peso 2)</option><option value="Média">Média (peso 5)</option><option value="Alta">Alta (peso 8)</option><option value="Muito Alta">Muito Alta (peso 10)</option></select>
+                <select id="rsm-probabilidade" class="ds-select" required><option value="">Selecione</option></select>
                 <div class="ds-campo-rodape"></div>
               </div>
               <div class="ds-field">
                 <label class="ds-label" for="rsm-impacto">Impacto <span class="ds-obrig">obrigatório</span></label>
-                <select id="rsm-impacto" class="ds-select" required><option value="">Selecione</option><option value="Muito Baixo">Muito Baixo (peso 1)</option><option value="Baixo">Baixo (peso 2)</option><option value="Médio">Médio (peso 5)</option><option value="Alto">Alto (peso 8)</option><option value="Muito Alto">Muito Alto (peso 10)</option></select>
+                <select id="rsm-impacto" class="ds-select" required><option value="">Selecione</option></select>
                 <div class="ds-campo-rodape"></div>
               </div>
               <div class="ds-destaque ds-wizard__largo">
-                <span class="ds-destaque__rotulo">Nível do risco <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Probabilidade × impacto, com pesos de 1 a 10. Baixo: 0 a 9. Médio: 10 a 39. Alto: 40 a 79. Extremo: 80 a 100.">info</span></span>
+                <span class="ds-destaque__rotulo">Nível do risco <span class="material-symbols-outlined ds-info" tabindex="0" id="rsm-nivel-info" data-title="">info</span></span>
                 <span class="ds-destaque__texto" id="rsm-nivel">—</span>
               </div>
               <!-- Aviso de contexto (.ds-aviso: até 2 linhas; --alerta = amarelo): aqui, o apetite ao risco do nível calculado -->
@@ -166,7 +166,7 @@ function rsmIniciarSeletores() {
 function rsmOpcoesSuperiores() {
   var proprio = rsmEdicao ? String(rsmEdicao.id) : '';
   return (_rscParaAlinhar || []).filter(function(r) { return String(r.id) !== proprio; }).map(function(r) {
-    return { id: r.id, titulo: r.risco, meta: _RISCO_NIVEL_ROTULO[r.nivelRisco] || '', idPlanoOrigem: r.idPlano, nomePlanoOrigem: r.nomePlano, nomeCurtoPlanoOrigem: r.nomePlano, planoPrincipal: !!r.mesmoPlano };
+    return { id: r.id, titulo: r.risco, meta: r.nivelRotulo || '', idPlanoOrigem: r.idPlano, nomePlanoOrigem: r.nomePlano, nomeCurtoPlanoOrigem: r.nomePlano, planoPrincipal: !!r.mesmoPlano };
   });
 }
 // O campo só aparece quando há risco para alinhar (ou o risco já tem alinhamento); editar o alinhamento só vale na janela estrutural do plano
@@ -174,16 +174,27 @@ function rsmAtualizarSuperiores() {
   rsmEl('rsm-sup-campo').classList.toggle('hidden', rsmOpcoesSuperiores().length === 0 && !rsmSel.sup.getQuantidade());
   rsmSel.sup.atualizar();
 }
-// Nível e apetite ao risco, calculados de probabilidade × impacto (o servidor calcula igual)
+// Degraus da escala da organização nos dois campos e, na dica do nível, as faixas do produto (a escala vem de apiGetAbaRiscos)
+function rsmEscalaPreencher() {
+  [['rsm-probabilidade', _rscEscala.probabilidade], ['rsm-impacto', _rscEscala.impacto]].forEach(function(par) {
+    rsmEl(par[0]).innerHTML = '<option value="">Selecione</option>' + par[1].map(function(d) { return '<option value="' + escapeHtml(d.id) + '">' + escapeHtml(d.rotulo) + ' (peso ' + d.peso + ')</option>'; }).join('');
+  });
+  var ns = _rscEscala.niveis;
+  rsmEl('rsm-nivel-info').setAttribute('data-title', 'Probabilidade × impacto. ' + ns.map(function(n, i) {
+    return n.rotulo + ': ' + (i + 1 < ns.length ? 'de ' + n.faixaMinima + ' a menos de ' + ns[i + 1].faixaMinima : 'a partir de ' + n.faixaMinima);
+  }).join('. ') + '.');
+}
+// Nível e apetite ao risco, derivados de probabilidade × impacto pela escala (o servidor deriva igual)
 function rsmNivelAtualizar() {
-  var prob = rsmEl('rsm-probabilidade').value, imp = rsmEl('rsm-impacto').value, aviso = rsmEl('rsm-apetite');
-  if (!prob || !imp) { rsmEl('rsm-nivel').textContent = '—'; aviso.classList.add('hidden'); return; }
-  var n = (_PESOS_PROB_CLI[prob] || 0) * (_PESOS_IMP_CLI[imp] || 0), nivel = _riscoNivelCelula(_PESOS_PROB_CLI[prob] || 0, _PESOS_IMP_CLI[imp] || 0), dentro = nivel === 'RB' || nivel === 'RM';
-  rsmEl('rsm-nivel').textContent = _RISCO_NIVEL_ROTULO[nivel] + ' · ' + n + ' de 100';
+  var p = _rscEscala.probabilidade.filter(function(d) { return d.id === rsmEl('rsm-probabilidade').value; })[0];
+  var im = _rscEscala.impacto.filter(function(d) { return d.id === rsmEl('rsm-impacto').value; })[0], aviso = rsmEl('rsm-apetite');
+  if (!p || !im) { rsmEl('rsm-nivel').textContent = '—'; aviso.classList.add('hidden'); return; }
+  var n = p.peso * im.peso, nivel = _rscNivelDoProduto(n), dentro = nivel.dentroApetite;
+  rsmEl('rsm-nivel').textContent = nivel.rotulo + ' · ' + n + ' de ' + _rscProdutoMaximo();
   aviso.classList.toggle('ds-aviso--alerta', !dentro);
   aviso.classList.remove('hidden');
   rsmEl('rsm-apetite-icone').textContent = dentro ? 'check_circle' : 'warning';
-  rsmEl('rsm-apetite-texto').textContent = _MENSAGENS_APETITE_CLI[nivel];
+  rsmEl('rsm-apetite-texto').textContent = nivel.mensagem;
 }
 
 // corrigir um item recusado na análise: a edição começa pela etapa Recusas (recusa = { quem, em, motivo, campos: [{ rotulo, valor }] })
@@ -208,8 +219,9 @@ function rsmAbrir(op) {
   modal.classList.remove('hidden');
   rsmIniciarSeletores();
   rsmEl('rsm-descricao').value = risco ? risco.risco : '';
-  rsmEl('rsm-probabilidade').value = risco ? risco.probabilidade : '';
-  rsmEl('rsm-impacto').value = risco ? risco.impacto : '';
+  rsmEscalaPreencher();
+  rsmEl('rsm-probabilidade').value = risco ? String(risco.idProbabilidade) : '';
+  rsmEl('rsm-impacto').value = risco ? String(risco.idImpacto) : '';
   rsmNivelAtualizar();
   var idsElementos = risco ? risco.idsElementos || [] : (op.idElemento ? [op.idElemento] : []).map(String);
   rsmSel.elem.limpar();
@@ -387,7 +399,7 @@ function rsmPayload() {
     idPlano: _rscObterIdPlano(), idsElementos: rsmSel.elem.getIds(),
     risco: rsmEl('rsm-descricao').value.trim(),
     naturezasRisco: rsmSel.nat.getIds(),
-    probabilidade: rsmEl('rsm-probabilidade').value, impacto: rsmEl('rsm-impacto').value,
+    idProbabilidade: rsmEl('rsm-probabilidade').value, idImpacto: rsmEl('rsm-impacto').value,
     responsaveis: rsmSel.resp.getLista().map(function(r) { return { id: r.id, tipo: r.tipo }; })
   };
   // omitido = o servidor não mexe no alinhamento (campo escondido, ou travado fora da janela estrutural)
@@ -561,7 +573,7 @@ function rtmPassos() {
 
 // ---------- seletores: riscos tratados, "Trata em" (causas ou consequências dos riscos escolhidos) e responsáveis ----------
 function rtmOpcoesRiscos() {
-  return _riscosCache.map(function(r) { return { id: r.id, titulo: r.risco, tipo: _RISCO_NIVEL_ROTULO[r.nivelRisco] || '', meta: _RISCO_NIVEL_ROTULO[r.nivelRisco] || '' }; });
+  return _riscosCache.map(function(r) { return { id: r.id, titulo: r.risco, tipo: r.nivel ? r.nivel.rotulo : '', meta: r.nivel ? r.nivel.rotulo : '' }; });
 }
 // Os riscos escolhidos, como objetos do plano (o escopo dos responsáveis e os alvos vêm deles)
 function rtmRiscosEscolhidos() {
@@ -894,7 +906,7 @@ function rtmTeclado(e) {
 /* Matriz 5×5 */
 .rsc-matriz-wrap { display: flex; gap: 8px; align-items: stretch; }
 .rsc-eixo-y { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; font-weight: var(--ds-weight-bold); letter-spacing: .6px; color: var(--ds-color-text-muted); }
-.rsc-matriz { flex: 1; min-width: 0; display: grid; grid-template-columns: 84px repeat(5, minmax(0, 1fr)); gap: 4px; }
+.rsc-matriz { flex: 1; min-width: 0; display: grid; grid-template-columns: 84px repeat(var(--rsc-colunas, 5), minmax(0, 1fr)); gap: 4px; }
 .rsc-eixo-l { display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
 .rsc-eixo-c { text-align: center; font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); padding-top: 4px; }
 .rsc-eixo-x { text-align: center; font-size: 11px; font-weight: var(--ds-weight-bold); letter-spacing: .6px; color: var(--ds-color-text-muted); margin-top: 6px; }
@@ -911,7 +923,7 @@ function rtmTeclado(e) {
 .rsc-cel:hover { border-color: color-mix(in srgb, var(--rsc-cor) 55%, transparent); }
 .rsc-cel.is-sel { border-color: var(--ds-color-action); box-shadow: var(--ds-shadow-focus); }
 @media (max-width: 768px) {
-  .rsc-matriz { grid-template-columns: 58px repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .rsc-matriz { grid-template-columns: 58px repeat(var(--rsc-colunas, 5), minmax(0, 1fr)); gap: 3px; }
   .rsc-eixo-l, .rsc-eixo-c { font-size: 10px; }
   .rsc-cel { min-height: 36px; }
 }
@@ -1125,20 +1137,17 @@ var estadoAbaRiscos = {
 var rsaAbertos = {};
 var rsaSel = null;   // seleção de itens: comportamento único do design system (uiSelecaoLista)
 var _rsaIniciada = false;   // initAbaRiscos roda uma vez por montagem da aba (ouvintes de rolagem e de teclado)
-// Nível do risco: rótulo (o que a coluna e o filtro mostram), tom do selo/linha/barra e ordem (Extremo primeiro)
-var RSA_NIVEIS = ['RE', 'RA', 'RM', 'RB'];
-// os rótulos dos níveis, na ordem do filtro (lidos na hora: as constantes dos riscos vêm do script do app, que roda depois deste)
-function rsaNiveisRotulos() { return RSA_NIVEIS.map(function(n) { return _RISCO_NIVEL_ROTULO[n]; }); }
-var RSA_NIVEL_PONTO = { RB: 'nivel-baixo', RM: 'nivel-medio', RA: 'nivel-alto', RE: 'nivel-extremo' };   // selo do nível: neutro, só a bolinha na cor do nível (como a situação do plano)
-var RSA_NIVEL_BARRA = { RB: 'ds-tone-success', RM: 'ds-tone-warning', RA: 'ds-tone-risco-alto', RE: 'ds-tone-danger' };   // preenchimento da barra no Por nível
-var RSA_NIVEL_CELULA = { RB: '', RM: ' rsc-cel--RM', RA: ' rsc-cel--RA', RE: ' rsc-cel--RE' };   // cor da célula da matriz (Baixo é a cor padrão da célula)
+// Níveis da escala da organização, do mais alto ao mais baixo (a ordem do filtro e do Por nível). Lidos na hora: a escala chega com a carga da aba.
+// O selo do nível é neutro, só com a bolinha na cor do nível (como a situação do plano); as cores vêm de RSC_COR_* (app_riscos_estado.html).
+function rsaNiveisDecrescente() { return _rscEscala.niveis.slice().reverse(); }
+function rsaNiveisRotulos() { return rsaNiveisDecrescente().map(function(n) { return n.rotulo; }); }
 
 // Campos que o revisor pode recusar num risco: os de PARECER_CAMPOS_RECUSAVEIS.RISCO (servidor, que confere cada um). O nome não entra: item recusado sempre tem o título riscado.
 var RSA_CAMPOS = [{ k: 'Elementos', r: 'Elementos' }, { k: 'NaturezasRisco', r: 'Natureza' }, { k: 'ApetiteRisco', r: 'Apetite ao risco' }, { k: 'Probabilidade', r: 'Probabilidade' },
   { k: 'Impacto', r: 'Impacto' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'Causas', r: 'Causas' }, { k: 'Consequencias', r: 'Consequências' }, { k: 'ContribuiPara', r: 'Contribui para' }];
 function rsaCampoValor(i, k) {
   var r = _riscoPorId(i.id) || {}, causas = r.causas || [], conseq = r.consequencias || [], sup = r.contribuiPara || [];
-  return { Elementos: _riscoElementosTxt(r), NaturezasRisco: (r.naturezasRisco || []).join('; '), ApetiteRisco: r.apetiteRisco === 'Não' ? 'Fora do apetite' : (r.apetiteRisco === 'Sim' ? 'Dentro do apetite' : ''),
+  return { Elementos: _riscoElementosTxt(r), NaturezasRisco: (r.naturezasRisco || []).join('; '), ApetiteRisco: r.foraApetite ? 'Fora do apetite' : 'Dentro do apetite',
     Probabilidade: r.probabilidade, Impacto: r.impacto, Responsaveis: (r.responsaveis || []).map(function(x) { return nomeRespExibicao(x.nome, x.tipo); }).join('; '),
     Causas: causas.map(function(c) { return c.texto; }).join('; '), Consequencias: conseq.map(function(c) { return c.texto; }).join('; '),
     ContribuiPara: sup.map(function(c) { return c.risco; }).join('; ') }[k] || '';
@@ -1151,19 +1160,19 @@ function _rsaMapear() {
   var podeEditar = _rscPodeEditar();
   return _riscosCache.map(function(r) {
     var pend = _riscoPendente(r), cob = _riscoCobertura(r), resps = r.responsaveis || [], avisos = {}, alerta = null;
-    var nivel = r.nivelRisco || 'RM';
+    var nivel = r.nivel || { id: '', rotulo: '—', cor: 'warning' };
     if (pend && podeEditar) alerta = { tom: 'danger', texto: 'Sem ação', acao: 'Definir tratamento', icone: 'add' };
     else if (pend) avisos.nome = { tom: 'danger', texto: 'Sem ação de tratamento' };   // quem não edita vê o caso, sem a ação
     else if (cob.descobertas) avisos.nome = { tom: 'warning', texto: cob.descobertas + (cob.descobertas === 1 ? ' causa sem ação' : ' causas sem ação') };
-    var pesoP = Number(r.pesoProbabilidade) || 0, pesoI = Number(r.pesoImpacto) || 0;
+    var pesoP = Number(r.pesoProbabilidade) || 0, pesoI = Number(r.pesoImpacto) || 0, posNivel = _rscEscala.niveis.findIndex(function(n) { return n.id === nivel.id; }) + 1;
     return {
-      id: String(r.id), nome: r.risco || '', nivel: nivel, status: _RISCO_NIVEL_ROTULO[nivel] || '—', tipo: _RISCO_NIVEL_ROTULO[nivel] || '—',   // tipo = o nível, à esquerda da 1ª linha do celular
+      id: String(r.id), nome: r.risco || '', nivel: nivel.id, corNivel: nivel.cor, status: nivel.rotulo, tipo: nivel.rotulo,   // tipo = o nível, à esquerda da 1ª linha do celular
       resp: resps[0] ? resps[0].nome : '', respTipo: resps[0] ? resps[0].tipo : '', respAdic: resps.slice(1).map(function(x) { return x.nome; }),
       respNomes: resps.map(function(x) { return x.nome; }), naturezas: r.naturezasRisco || [], elementos: r.elementos || [], superiores: (r.contribuiPara || []).length,
       pi: (r.probabilidade || '') + '|' + (r.impacto || ''), prazo: (r.probabilidade || '—') + ' × ' + String(r.impacto || '—').toLowerCase(),
       prazoTitulo: 'Probabilidade ' + String(r.probabilidade || '—').toLowerCase() + ', impacto ' + String(r.impacto || '—').toLowerCase(),
-      ordPrioridade: _riscoPrioridadePeso(r) * 10 - (_ORDEM_NIVEL_RISCO[nivel] || 0), ordNivel: (_ORDEM_NIVEL_RISCO[nivel] || 0) * 1000 + pesoP * pesoI, ordPi: pesoP * 100 + pesoI,
-      foraApetite: r.apetiteRisco ? r.apetiteRisco === 'Não' : (nivel === 'RA' || nivel === 'RE'),
+      ordPrioridade: _riscoPrioridadePeso(r) * 10 - posNivel, ordNivel: posNivel * 1000 + pesoP * pesoI, ordPi: pesoP * 100 + pesoI,
+      foraApetite: r.foraApetite === true,
       textoBusca: ((r.risco || '') + ' ' + (r.causas || []).concat(r.consequencias || []).map(function(p) { return p.texto || ''; }).join(' ')).toLowerCase(),
       pendente: pend, alerta: alerta, avisos: avisos
     };
@@ -1419,7 +1428,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     var rec = rsaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o título já é riscado em todo item recusado
     var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : '<span class="ds-texto-leve">—</span>';
     resp = rsaRiscar(rec, 'Responsaveis', resp);
-    var stBadge = uiBadgeHTML(i.status, RSA_NIVEL_PONTO[i.nivel]);   // nível do risco: neutro com a bolinha do nível; cor cheia só no alerta
+    var stBadge = uiBadgeHTML(i.status, RSC_COR_PONTO[i.corNivel]);   // nível do risco: neutro com a bolinha do nível; cor cheia só no alerta
     var tipoHtml = '<span class="ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';
     var elemSelos = rsaRiscar(rec, 'Elementos', _rsaSelos(i.elementos.length, i.superiores));   // elementos que o risco ameaça: na frente do nome, como o tipo nos outros itens   // no computador a informação já está numa coluna
     var piRecusado = rec.indexOf('Probabilidade') > -1 || rec.indexOf('Impacto') > -1;   // nível e última coluna vêm de probabilidade × impacto: recusar um dos dois os risca
@@ -1645,25 +1654,27 @@ function _rsaPiRotulo(pi) { var p = pi.split('|'); return p[0] + ' × ' + String
 function _rsaMatrizHTML() {
   var cont = {}, e = estadoAbaRiscos, html = '';
   _rsaResumoBase('pi').forEach(function(i) { cont[i.pi] = (cont[i.pi] || 0) + 1; });
-  for (var pi = 4; pi >= 0; pi--) {
-    html += '<div class="rsc-eixo-l">' + _RISCO_PROBS[pi] + '</div>';
-    for (var ii = 0; ii < 5; ii++) {
-      var chave = _RISCO_PROBS[pi] + '|' + _RISCO_IMPS[ii], n = cont[chave] || 0, sel = e.pi === chave;
-      var desc = 'Probabilidade ' + _RISCO_PROBS[pi] + ', impacto ' + _RISCO_IMPS[ii] + ': ' + n + ' risco' + (n === 1 ? '' : 's');
-      html += '<button type="button" class="rsc-cel' + RSA_NIVEL_CELULA[_riscoNivelCelula(_RISCO_PESOS[pi], _RISCO_PESOS[ii])] + (sel ? ' is-sel' : '') + '" aria-pressed="' + sel + '"'
+  var probs = _rscEscala.probabilidade.slice().reverse(), imps = _rscEscala.impacto;   // probabilidade mais alta em cima, impacto mais alto à direita
+  document.getElementById('rsa-matriz').style.setProperty('--rsc-colunas', imps.length);
+  probs.forEach(function(p) {
+    html += '<div class="rsc-eixo-l">' + escapeHtml(p.rotulo) + '</div>';
+    imps.forEach(function(im) {
+      var chave = p.rotulo + '|' + im.rotulo, n = cont[chave] || 0, sel = e.pi === chave, nv = _rscNivelDoProduto(p.peso * im.peso);
+      var desc = 'Probabilidade ' + p.rotulo + ', impacto ' + im.rotulo + ': ' + n + ' risco' + (n === 1 ? '' : 's');
+      html += '<button type="button" class="rsc-cel' + (nv ? RSC_COR_CELULA[nv.cor] : '') + (sel ? ' is-sel' : '') + '" aria-pressed="' + sel + '"'
         + ' aria-label="' + desc + '" data-title="' + desc + '" data-on-click="app_riscos_aba.38" data-acampo="pi" data-avalor="' + escapeHtml(chave) + '">' + (n || '') + '</button>';
-    }
-  }
-  return html + '<div></div>' + _RISCO_IMPS.map(function(l) { return '<div class="rsc-eixo-c">' + l + '</div>'; }).join('');
+    });
+  });
+  return html + '<div></div>' + imps.map(function(l) { return '<div class="rsc-eixo-c">' + escapeHtml(l.rotulo) + '</div>'; }).join('');
 }
 function _rsaNiveisHTML(lista) {
   var e = estadoAbaRiscos, cont = {}, total = lista.length;
   lista.forEach(function(i) { cont[i.nivel] = (cont[i.nivel] || 0) + 1; });
-  return RSA_NIVEIS.map(function(n) {
-    var rot = _RISCO_NIVEL_ROTULO[n], sel = e.status === rot, c = cont[n] || 0;
+  return rsaNiveisDecrescente().map(function(n) {
+    var rot = n.rotulo, sel = e.status === rot, c = cont[n.id] || 0;
     return '<button type="button" class="ds-resumo__linha' + (sel ? ' is-selecionada' : '') + '" aria-pressed="' + sel + '" data-on-click="app_riscos_aba.38" data-acampo="status" data-avalor="' + rot + '">'
-      + uiBadgeHTML(rot, RSA_NIVEL_PONTO[n])
-      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + RSA_NIVEL_BARRA[n] + '" style="width:' + (total ? Math.round(c / total * 100) : 0) + '%"></div></div>'
+      + uiBadgeHTML(rot, RSC_COR_PONTO[n.cor])
+      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + RSC_COR_BARRA[n.cor] + '" style="width:' + (total ? Math.round(c / total * 100) : 0) + '%"></div></div>'
       + '<span class="ds-resumo__n">' + c + '</span></button>';
   }).join('');
 }
@@ -1764,7 +1775,7 @@ function _rsaDetalhesHTML(r) {
   var linha = function(rotulo, valor, html) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor">' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
   var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
   var lista = function(itens) { return itens.length ? itens.map(function(p) { return '<p class="ds-painel-lateral__texto">' + escapeHtml(p.texto) + '</p>'; }).join('') : ''; };
-  var idRisco = String(r.id), idj = escapeJsAttr(idRisco), podeEditar = _rscPodeEditar(), nivel = r.nivelRisco || 'RM';
+  var idRisco = String(r.id), idj = escapeJsAttr(idRisco), podeEditar = _rscPodeEditar(), nivel = r.nivel || { rotulo: '—', cor: 'warning' };
   var trats = r.tratamentos || [], resps = (r.responsaveis || []);
   var acoes = trats.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('')
     || '<div class="ds-painel-lateral__item ds-painel-lateral__item--vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span>Sem ação de tratamento</div>';
@@ -1773,8 +1784,8 @@ function _rsaDetalhesHTML(r) {
   return secao('Sobre o risco',
       linha('Risco', r.risco)
       + linha('Elementos', _riscoElementosTxt(r))
-      + linha('Nível', _RISCO_NIVEL_ROTULO[nivel], uiBadgeHTML(_RISCO_NIVEL_ROTULO[nivel], RSA_NIVEL_PONTO[nivel]))
-      + linha('Apetite ao risco', r.apetiteRisco ? (r.apetiteRisco === 'Não' ? 'Fora do apetite' : 'Dentro do apetite') : '')
+      + linha('Nível', nivel.rotulo, uiBadgeHTML(nivel.rotulo, RSC_COR_PONTO[nivel.cor]))
+      + linha('Apetite ao risco', r.foraApetite ? 'Fora do apetite' : 'Dentro do apetite')
       + linha('Probabilidade', r.probabilidade)
       + linha('Impacto', r.impacto)
       + linha('Natureza', (r.naturezasRisco || []).join('; '))
@@ -2072,21 +2083,13 @@ var _rscAlinhamentoEditavel = true; // o plano está na janela das configuraçõ
 var _rscRespObrigatorio = false; // chave RESP_ITENS_OBRIGATORIO do plano (o servidor confere igual)
 var _elementosResumoCache = [];
 
-const _ORDEM_NIVEL_RISCO = { RB: 1, RM: 2, RA: 3, RE: 4 };
-
-const _RISCO_PROBS = ['Muito Baixa', 'Baixa', 'Média', 'Alta', 'Muito Alta'];
-const _RISCO_IMPS  = ['Muito Baixo', 'Baixo', 'Médio', 'Alto', 'Muito Alto'];
-const _RISCO_PESOS = [1, 2, 5, 8, 10];
-const _RISCO_NIVEL_ROTULO = { RB: 'Baixo', RM: 'Médio', RA: 'Alto', RE: 'Extremo' };
-
-var _PESOS_PROB_CLI = { 'Muito Baixa': 1, 'Baixa': 2, 'Média': 5, 'Alta': 8, 'Muito Alta': 10 };
-var _PESOS_IMP_CLI  = { 'Muito Baixo': 1, 'Baixo': 2, 'Médio': 5, 'Alto': 8, 'Muito Alto': 10 };
-var _MENSAGENS_APETITE_CLI = {
-  RB: 'O risco baixo está dentro do apetite a riscos da UFPA, portanto, deve ser apenas monitorado. A definição de ação de tratamento é opcional.',
-  RM: 'O risco médio está dentro do apetite a riscos da UFPA, portanto, deve ser apenas monitorado. A definição de ação de tratamento é opcional.',
-  RA: 'O risco alto deverá ser priorizado para tratamento, pois está fora do limite de apetite tolerado. A definição de ação de tratamento é obrigatória.',
-  RE: 'O risco extremo deverá ser priorizado para tratamento, pois está fora do limite de apetite tolerado. A definição de ação de tratamento é obrigatória.'
-};
+// Escala e apetite ao risco da organização: degraus de probabilidade e de impacto (rótulo e peso) e níveis (faixa do produto, cor, apetite, mensagem).
+// Vem de apiGetAbaRiscos e é a mesma que o servidor usa para derivar o nível e o apetite de cada risco: nada de degrau, peso ou nível fixo na tela.
+var _rscEscala = { probabilidade: [], impacto: [], niveis: [] };
+// Cada tom da escala (paleta fixa do servidor) mapeado ao que a tela já tem: bolinha do selo, preenchimento da barra e cor da célula da matriz
+var RSC_COR_PONTO = { success: 'nivel-baixo', warning: 'nivel-medio', 'risco-alto': 'nivel-alto', danger: 'nivel-extremo' };
+var RSC_COR_BARRA = { success: 'ds-tone-success', warning: 'ds-tone-warning', 'risco-alto': 'ds-tone-risco-alto', danger: 'ds-tone-danger' };
+var RSC_COR_CELULA = { success: '', warning: ' rsc-cel--RM', 'risco-alto': ' rsc-cel--RA', danger: ' rsc-cel--RE' };
 let _cacheNaturezasRisco = null;
 
 var cacheUnidadesRisco = [];
@@ -2209,6 +2212,7 @@ function carregarRiscos(aoFim) {
     if (!_rscCtx || String(_rscCtx.idPlano) !== String(idPlano)) return; // resposta de um plano já abandonado
     _rscCarregando = false;
     _rscCarregado = true;
+    _rscEscala = (res && res.escala) || { probabilidade: [], impacto: [], niveis: [] };
     _riscosCache = (res && res.riscos) || [];
     _rscTratamentos = (res && res.tratamentos) || [];
     _rscRespObrigatorio = !!(res && res.configRiscos && res.configRiscos.respObrigatorio);
@@ -2230,10 +2234,7 @@ function carregarRiscos(aoFim) {
 
 function _rscAtualizarContador() {
   var total = _riscosCache.length;
-  var criticosSemTrat = _riscosCache.filter(function(r) {
-    var isCritico = r.nivelRisco === 'RE' || r.nivelRisco === 'RA';
-    return isCritico && !(r.tratamentos && r.tratamentos.length);
-  }).length;
+  var criticosSemTrat = _riscosCache.filter(function(r) { return r.foraApetite === true && !(r.tratamentos && r.tratamentos.length); }).length;
   _riscosSDK.reportarContagem(total); // total de riscos (neutro)
   _riscosSDK.reportarAlerta(criticosSemTrat, criticosSemTrat + (criticosSemTrat === 1 ? ' risco de alta severidade sem ação de tratamento' : ' riscos de alta severidade sem ação de tratamento'));
 }
@@ -2287,7 +2288,16 @@ function confirmarExclusaoRisco(id, desc) {
 }
 
 // app_riscos_regras — regras de tela e utilitários (sem render de lista)
-function _riscoNivelCelula(pp, pi) { var n = pp * pi; return n >= 80 ? 'RE' : n >= 40 ? 'RA' : n >= 10 ? 'RM' : 'RB'; }
+// Nível da escala para um produto (peso da probabilidade × peso do impacto): o de maior faixa que não passa dele. O servidor deriva igual.
+function _rscNivelDoProduto(produto) {
+  var achado = null;
+  _rscEscala.niveis.forEach(function(n) { if (n.faixaMinima <= produto) achado = n; });
+  return achado || _rscEscala.niveis[0] || null;
+}
+function _rscProdutoMaximo() {
+  var maior = function(l) { return l.reduce(function(m, d) { return Math.max(m, d.peso); }, 0); };
+  return maior(_rscEscala.probabilidade) * maior(_rscEscala.impacto);
+}
 
 function _rscPodeEditar() {
   if (_rscCtx && _rscCtx.permissoes) {
@@ -2373,15 +2383,13 @@ function imprimirRiscos() { window.print(); }
 
 // Risco que exige tratamento (fora do apetite) e ainda não tem nenhuma ação: pinta a linha e põe o botão "Definir tratamento".
 function _riscoPendente(r) {
-  var isFora = r.apetiteRisco ? r.apetiteRisco === 'Não' : (r.nivelRisco === 'RA' || r.nivelRisco === 'RE');
-  return isFora && (r.tratamentos || []).length === 0;
+  return r.foraApetite === true && (r.tratamentos || []).length === 0;
 }
 
 // Prioridade (ordem padrão da lista): pendente de tratamento, depois fora do apetite, depois o resto.
 function _riscoPrioridadePeso(r) {
   if (_riscoPendente(r)) return 1;
-  var isFora = r.apetiteRisco ? r.apetiteRisco === 'Não' : (r.nivelRisco === 'RA' || r.nivelRisco === 'RE');
-  return isFora ? 2 : 3;
+  return r.foraApetite === true ? 2 : 3;
 }
 
 function importarRiscos() {

@@ -6839,12 +6839,8 @@ var _REX_ETAPAS = {
   desempenho: { rotulo: 'Desempenho', icone: 'speed' },
   riscos:     { rotulo: 'Riscos',     icone: 'shield' }
 };
-var _REX_NIVEL = {
-  RB: ['ds-badge ds-badge--success', 'Risco baixo'],
-  RM: ['ds-badge ds-badge--warning', 'Risco médio'],
-  RA: ['ds-badge ds-badge--danger', 'Risco alto'],
-  RE: ['ds-badge ds-badge--danger', 'Risco extremo']
-};
+// Selo do nível do risco pelo tom da escala da organização (o servidor manda r.nivel = { rotulo, cor })
+var _REX_COR_NIVEL = { success: 'ds-badge ds-badge--success', warning: 'ds-badge ds-badge--warning', 'risco-alto': 'ds-badge ds-badge--danger', danger: 'ds-badge ds-badge--danger' };
 var _REX_IND_ESTADO = {
   pendente:  ['ds-badge ds-badge--warning', 'Pendente'],
   validacao: ['ds-badge ds-badge--info', 'Em validação'],
@@ -7130,7 +7126,7 @@ async function rexSalvarResultado(btn) {
 function _rexRiscosHTML() {
   var e = estadoRegistroExec;
   return '<div class="ds-stack ds-stack--3">' + _rexRiscos().map(function(r) {
-    var nv = _REX_NIVEL[r.nivelRisco] || ['ds-badge ds-badge--neutral', r.nivelRisco || '—'];
+    var nv = r.nivel ? [_REX_COR_NIVEL[r.nivel.cor] || 'ds-badge ds-badge--neutral', 'Risco ' + r.nivel.rotulo.toLowerCase()] : ['ds-badge ds-badge--neutral', '—'];
     var trats = (r.tratamentos || []).map(function(t) {
       var prox = typeof execProximaTratamento === 'function' ? execProximaTratamento(t) : null, devido = _rexTratDevido(t), feito = e.sessao.riscos[t.id];
       var proxTxt = feito ? 'Registrada nesta sessão' : prox ? (devido ? 'Devida desde ' : 'Próxima em ') + prox.toLocaleDateString('pt-BR') : 'Sem próxima execução';
@@ -29763,7 +29759,7 @@ function initConfigSistema() {
   try { var n = JSON.parse(sessionStorage.getItem(CSIS_NAV_KEY) || '{}'); _csis.mod = n.mod || ''; _csis.secPor = n.secPor || {}; } catch (e) {}
   if (_csis.estrutura) return csisRender(true);
   csisRaiz().innerHTML = '<div class="ds-pagina"><section class="ds-pagina__hero"><h1 class="ds-pagina__titulo">Configurações do sistema</h1></section><div class="csis-vazio"><span class="material-symbols-outlined" style="font-size:28px">progress_activity</span></div></div>';
-  csisChamar('apiGetConfigSistemaEstrutura', [], function (r) { _csis.estrutura = r || { modulos: [] }; csisCadGarantirSecao(); csisRender(true); });
+  csisChamar('apiGetConfigSistemaEstrutura', [], function (r) { _csis.estrutura = r || { modulos: [] }; csisCadGarantirSecao(); csisEscalaGarantirSecao(); csisRender(true); });
 }
 
 function csisModulo() {
@@ -29830,6 +29826,7 @@ function csisHtmlConteudo(mod, sec) {
   else if (sec.painel === 'tiposNotificacao') corpo = csisHtmlTipos(d);
   else if (sec.painel === 'apps') corpo = csisHtmlApps(d);
   else if (sec.painel === 'cadastroUsuarios') corpo = csisHtmlCadastro(d);
+  else if (sec.painel === 'escalaRisco') corpo = csisHtmlEscalaRisco(d);
   var rod = sec.salvaEmLote && csisSujo(mod, sec) ? '<div class="csis-rodape"><span class="csis-status">Alterações não salvas</span>'
     + '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="pages_config_sistema.3">Descartar</button>'
     + '<button type="button" class="ds-btn ds-btn--primary" data-on-click="pages_config_sistema.4">Salvar</button></div>' : '';
@@ -29867,6 +29864,7 @@ function csisDescartar(semRender) {
 function csisSalvar() {
   var mod = csisModulo(), sec = csisSecao(mod), k = csisChave(mod, sec), d = _csis.dados[k];
   if (sec.painel === 'cadastroUsuarios') return csisCadSalvar(mod, sec, k, d);
+  if (sec.painel === 'escalaRisco') return csisEscalaSalvar(mod, sec, k, d);
   var payload = { valores: d.valores || {}, travas: d.travas || {} };
   var invalido = (sec.parametros || []).find(function (p) {
     var v = d.valores[p.chave], vazio = v === '' || v === null || v === undefined;
@@ -30155,6 +30153,83 @@ function csisCadSalvar(mod, sec, k, d) {
   }, function (e) { esconderLoader(); _csis.erro[k] = (e && e.message) || String(e); csisRenderConteudo(); });
 }
 
+// ---------- painel: escalaRisco (escala e apetite ao risco da organização; rotas próprias, salva em lote) ----------
+// d = { probabilidade: [{ id, rotulo, peso }], impacto: [...], niveis: [{ id, rotulo, cor, dentroApetite, mensagem, faixaMinima }], ultimaAlteracao } — contrato de apiGetEscalaRisco.
+// Os limites (3 a 7 degraus por eixo, 2 a 6 níveis) e as regras (primeiro nível em zero, faixa alcançável, degrau em uso não sai) são do servidor; aqui só se evita o óbvio.
+var CSIS_ESC_GRAUS = [3, 7], CSIS_ESC_NIVEIS = [2, 6];
+var CSIS_ESC_EIXOS = [{ k: 'probabilidade', rotulo: 'Probabilidade', info: 'Os degraus de probabilidade e o peso de cada um. O nível do risco vem do produto do peso da probabilidade pelo peso do impacto.' },
+  { k: 'impacto', rotulo: 'Impacto', info: 'Os degraus de impacto e o peso de cada um.' }];
+var CSIS_ESC_CORES = { success: 'Verde', warning: 'Amarelo', 'risco-alto': 'Laranja', danger: 'Vermelho' };
+// A seção vive no módulo Planejamento, logo depois da lista de naturezas de risco; sem ela, no fim do módulo.
+function csisEscalaGarantirSecao() {
+  var ms = (_csis.estrutura && _csis.estrutura.modulos) || [];
+  if (!ms.length || ms.some(function (m) { return (m.secoes || []).some(function (s) { return s.painel === 'escalaRisco'; }); })) return;
+  var alvo = ms.filter(function (m) { return m.id === 'planejamento'; })[0] || ms[0], pos = alvo.secoes.length;
+  alvo.secoes.forEach(function (s, i) { if (s.id === 'riscos') pos = i + 1; });
+  alvo.secoes.splice(pos, 0, { id: 'escala_risco', rotulo: 'Escala de risco', icone: 'shield', painel: 'escalaRisco', salvaEmLote: true,
+    apis: { get: 'apiGetEscalaRisco', salvar: 'apiSalvarEscalaRisco' } });
+}
+function csisEscalaLista(d, eixo) { return eixo === 'niveis' ? d.niveis : d[eixo]; }
+function csisEscalaBtnRemover(eixo, i, bloqueado) {
+  return '<button type="button" class="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Remover" data-title="Remover"' + (bloqueado ? ' disabled' : '') + ' data-on-click="pages_config_sistema.21" data-eixo="' + eixo + '" data-i="' + i + '"><span class="material-symbols-outlined">delete</span></button>';
+}
+function csisEscalaBtnAdicionar(eixo, cheio, rotulo) {
+  return '<div class="csis-add"><button type="button" class="csis-btn-sec"' + (cheio ? ' disabled' : '') + ' data-on-click="pages_config_sistema.22" data-eixo="' + eixo + '"><span class="material-symbols-outlined">add</span>' + rotulo + '</button></div>';
+}
+function csisEscalaEntrada(eixo, i, campo, valor, rotulo, classe, extra) {
+  return '<input class="csis-in ' + classe + '" aria-label="' + escapeHtml(rotulo) + '" ' + (extra || '') + ' value="' + escapeHtml(valor === null || valor === undefined ? '' : String(valor)) + '" data-on-input="pages_config_sistema.20" data-eixo="' + eixo + '" data-i="' + i + '" data-campo="' + campo + '">';
+}
+function csisHtmlEscalaRisco(d) {
+  var html = CSIS_ESC_EIXOS.map(function (e) {
+    var lista = d[e.k] || [];
+    return '<div class="csis-grupo">' + e.rotulo + csisInfo(e.info) + '</div>' + lista.map(function (g, i) {
+      return '<div class="csis-linha"><span class="csis-rotulo">' + csisEscalaEntrada(e.k, i, 'rotulo', g.rotulo, 'Rótulo do degrau', 'csis-in-larga', 'maxlength="40"') + '</span>'
+        + '<div class="csis-ctl"><span class="csis-unid">peso</span>' + csisEscalaEntrada(e.k, i, 'peso', g.peso, 'Peso do degrau', 'csis-in-num', 'inputmode="decimal"')
+        + csisEscalaBtnRemover(e.k, i, lista.length <= CSIS_ESC_GRAUS[0]) + '</div></div>';
+    }).join('') + csisEscalaBtnAdicionar(e.k, lista.length >= CSIS_ESC_GRAUS[1], 'Adicionar degrau');
+  }).join('');
+  var niveis = d.niveis || [];
+  html += '<div class="csis-grupo">Níveis de risco' + csisInfo('Cada nível vale a partir do produto indicado, até antes do início do próximo. O primeiro nível começa em zero. Risco em nível fora do apetite exige ação de tratamento. A mensagem aparece ao avaliar o risco.') + '</div>';
+  html += niveis.map(function (n, i) {
+    return '<div class="csis-linha"><span class="csis-rotulo">' + csisEscalaEntrada('niveis', i, 'rotulo', n.rotulo, 'Rótulo do nível', 'csis-in-larga', 'maxlength="40"') + '</span>'
+      + '<div class="csis-ctl"><span class="csis-unid">a partir de</span>' + csisEscalaEntrada('niveis', i, 'faixaMinima', n.faixaMinima, 'Produto inicial do nível', 'csis-in-num', 'inputmode="decimal"')
+      + '<button type="button" class="csis-sel" aria-haspopup="menu" aria-expanded="false" aria-label="Cor do nível" data-on-click="pages_config_sistema.23" data-i="' + i + '"><span>' + escapeHtml(CSIS_ESC_CORES[n.cor] || '—') + '</span><span class="material-symbols-outlined">arrow_drop_down</span></button>'
+      + csisSw(n.dentroApetite, false, 'csisEscalaApetite(' + i + ')', 'Dentro do apetite') + '<span class="csis-unid">dentro do apetite</span>'
+      + csisEscalaBtnRemover('niveis', i, niveis.length <= CSIS_ESC_NIVEIS[0]) + '</div></div>'
+      + '<div class="csis-linha"><span class="csis-rotulo"><textarea class="ds-textarea" rows="2" maxlength="300" aria-label="Mensagem do nível ' + escapeHtml(n.rotulo || '') + '" data-on-input="pages_config_sistema.20" data-eixo="niveis" data-i="' + i + '" data-campo="mensagem">' + escapeHtml(n.mensagem || '') + '</textarea></span></div>';
+  }).join('') + csisEscalaBtnAdicionar('niveis', niveis.length >= CSIS_ESC_NIVEIS[1], 'Adicionar nível');
+  return html;
+}
+function csisEscalaDigitar(eixo, i, campo, valor) {
+  var item = csisEscalaLista(csisDados(), eixo)[i]; if (!item) return;
+  var numerico = campo === 'peso' || campo === 'faixaMinima', n = Number(String(valor).replace(',', '.'));
+  item[campo] = numerico ? (String(valor).trim() !== '' && isFinite(n) ? n : valor) : valor;
+  csisAtualizarRodape();
+}
+function csisEscalaAdicionar(eixo) {
+  var d = csisDados(), lista = csisEscalaLista(d, eixo);
+  lista.push(eixo === 'niveis' ? { id: null, rotulo: '', cor: 'warning', dentroApetite: true, mensagem: '', faixaMinima: '' } : { id: null, rotulo: '', peso: '' });
+  csisRenderConteudo();
+}
+function csisEscalaRemover(eixo, i) {
+  var lista = csisEscalaLista(csisDados(), eixo); lista.splice(i, 1);
+  csisRenderConteudo();
+}
+function csisEscalaApetite(i) { var n = csisDados().niveis[i]; n.dentroApetite = !n.dentroApetite; csisAtualizarRodape(); }
+function csisEscalaAbrirCor(btn, i) {
+  var n = csisDados().niveis[i];
+  abrirMenuSelecao(btn, [{ itens: Object.keys(CSIS_ESC_CORES).map(function (c) { return { label: CSIS_ESC_CORES[c], ativo: n.cor === c, onclick: 'csisEscalaEscolherCor(' + i + ", '" + c + "')" }; }) }]);
+}
+function csisEscalaEscolherCor(i, cor) { csisDados().niveis[i].cor = cor; csisRenderConteudo(); }
+function csisEscalaSalvar(mod, sec, k, d) {
+  mostrarLoader();
+  csisApi(mod, sec, 'salvar', [d], function (r) {
+    esconderLoader();
+    _csis.dados[k] = r && r.niveis ? r : d; _csis.salvos[k] = JSON.stringify(_csis.dados[k]); _csis.erro[k] = '';
+    csisRenderConteudo(); showMessage('success', 'Configuração salva', '');
+  }, function (e) { esconderLoader(); _csis.erro[k] = (e && e.message) || String(e); csisRenderConteudo(); });
+}
+
 // Ações dos antigos handlers inline (fase c — docs/refatoracao_frontend.md). `this` = elemento; delegação em app_ui_utils.
 uiRegistrarAcoes('pages_config_sistema', {
   '1': function (event) { csisMudarModulo(uiArgJs(this.dataset.aclick0)); },
@@ -30175,7 +30250,11 @@ uiRegistrarAcoes('pages_config_sistema', {
   '16': function (event) { csisMenuApp(this, uiArgJs(this.dataset.aclick0)); },
   '17': function (event) { csisCadAbrirModo(this); },
   '18': function (event) { csisCadDigitar('dominios', this.value); },
-  '19': function (event) { csisCadDigitar('situacoesAtivas', this.value); }
+  '19': function (event) { csisCadDigitar('situacoesAtivas', this.value); },
+  '20': function (event) { csisEscalaDigitar(this.dataset.eixo, Number(this.dataset.i), this.dataset.campo, this.value); },
+  '21': function (event) { csisEscalaRemover(this.dataset.eixo, Number(this.dataset.i)); },
+  '22': function (event) { csisEscalaAdicionar(this.dataset.eixo); },
+  '23': function (event) { csisEscalaAbrirCor(this, Number(this.dataset.i)); }
 });
 </script>
 
