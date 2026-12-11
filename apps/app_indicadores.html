@@ -79,7 +79,7 @@
               <div class="ds-field ds-wizard__largo">
                 <label class="ds-label" for="imd-nome">Nome do indicador <span class="ds-obrig">obrigatório</span></label>
                 <div class="ds-campo-acao" id="imd-nome-campo">
-                  <input type="text" id="imd-nome" class="ds-input" required maxlength="150" placeholder="Ex.: Taxa de conclusão de cursos">
+                  <input type="text" id="imd-nome" class="ds-input" required maxlength="200" placeholder="Ex.: Taxa de conclusão de cursos">
                   <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" id="imd-usar" aria-label="Usar um indicador existente" data-on-click="ui.chamar" data-chamada-click="imdUsarClique()"><span class="material-symbols-outlined">add_link</span><span>Usar existente</span></button>
                 </div>
                 <div class="ds-campo-rodape">
@@ -96,12 +96,16 @@
               <div class="js-imd-seletor" id="imd-selsup"></div>
               <label class="ds-switch-linha ds-wizard__largo" id="imd-linha-compartilhar">
                 <span class="ds-switch"><input type="checkbox" role="switch" id="imd-compartilhar"><span class="ds-switch__trilho"></span></span>
-                <span>Compartilhar com outras unidades <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Ligado, outras unidades podem usar este indicador, com o mesmo nome e a mesma medida. Você continua sendo o único a alterá-lo.">info</span></span>
+                <span>Disponibilizar para outros planos <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Ligado, outros planos podem usar este indicador, com o mesmo nome e a mesma medida, mas não podem alterá-los.">info</span></span>
               </label>
             </section>
 
             <!-- 2 MEDIÇÃO -->
             <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-2">
+              <div class="ds-aviso ds-wizard__largo hidden" id="imd-aviso-versao">
+                <span class="material-symbols-outlined">history</span>
+                <span id="imd-aviso-versao-texto"></span>
+              </div>
               <div class="ds-aviso ds-aviso--alerta ds-wizard__largo hidden" id="imd-aviso-trava">
                 <span class="material-symbols-outlined">lock</span>
                 <span>Periodicidade e regra de agregação travadas durante a execução do plano. Para alterar, abra uma revisão.</span>
@@ -149,17 +153,12 @@
               </div>
               <label class="ds-switch-linha ds-wizard__largo hidden" id="imd-linha-consolidar">
                 <span class="ds-switch"><input type="checkbox" role="switch" id="imd-consolidar"><span class="ds-switch__trilho"></span></span>
-                <span>Consolidar com outras unidades <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Ligado, as unidades e pessoas que você escolher lançam cada variável da fórmula e o total delas vira o valor deste indicador. Só no plano de unidade, e a frequência não pode ser personalizada.">info</span></span>
+                <span>Consolidar <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Ligado, as unidades e pessoas que você escolher lançam cada variável da fórmula e o total delas vira o valor deste indicador. Só no plano de unidade, e a frequência não pode ser personalizada.">info</span></span>
               </label>
             </section>
 
-            <!-- 3 RESPONSÁVEIS -->
+            <!-- 3 CONSOLIDAÇÃO: só com "Consolidar" ligado; continua a medição (variáveis e quem compõe) -->
             <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-3">
-              <div class="ds-field ds-wizard__largo" id="imd-resp-campo"><div class="js-imd-seletor" id="imd-selresp"></div><div class="ds-campo-rodape"></div></div>
-            </section>
-
-            <!-- 4 CONSOLIDAÇÃO: só com "Consolidar" ligado -->
-            <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-4">
               <div class="ds-destaque ds-wizard__largo">
                 <span class="ds-destaque__rotulo">Fórmula do indicador</span>
                 <span class="ds-destaque__texto" id="imd-cons-formula"></span>
@@ -172,6 +171,11 @@
               <div class="ds-field ds-wizard__largo" id="imd-cons-campo"><div class="js-imd-seletor" id="imd-selcons"></div><div class="ds-campo-rodape"></div></div>
               <!-- pessoa com mais de um vínculo no escopo: quem consolida escolhe qual deles é o responsável -->
               <div class="ds-wizard__largo hidden" id="imd-vinculos"></div>
+            </section>
+
+            <!-- 4 RESPONSÁVEIS -->
+            <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-4">
+              <div class="ds-field ds-wizard__largo" id="imd-resp-campo"><div class="js-imd-seletor" id="imd-selresp"></div><div class="ds-campo-rodape"></div></div>
             </section>
 
             <!-- 5 REFERÊNCIA (só opcionais: opcional nunca leva rótulo) -->
@@ -215,8 +219,8 @@
 // Modal do indicador (criar, editar, usar existente, consolidar). O servidor impõe de novo toda regra daqui (apiSalvarIndicador / apiAtualizarIndicador).
 // Entrada única: imdAbrir({ idElemento }) cria a partir de um elemento; imdAbrir({}) cria escolhendo o elemento; imdAbrir({ idIndicador }) edita;
 // imdAbrirCorrecao(id, recusa) edita um indicador recusado na análise, começando pela etapa Recusas.
-var IMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Responsáveis', 'Consolidação', 'Referência'];
-var IMD_ETAPA_CONSOLIDACAO = 4;   // só entra na trilha com "Consolidar" ligado
+var IMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Consolidação', 'Responsáveis', 'Referência'];
+var IMD_ETAPA_CONSOLIDACAO = 3;   // só entra na trilha com "Consolidar" ligado
 var IMD_GRUPO_MESMO_PLANO = '__mesmo_plano__';
 var IMD_ROTULO_LIGACAO = { PAI: 'Elemento pai', FILHO: 'Elemento filho', RELACIONADO: 'Relacionado' };
 // campos da definição: travados quando o indicador vem de "Usar existente" (nome, medida e linha de base são do indicador existente)
@@ -230,6 +234,7 @@ var imdConsOriginal = '';   // assinatura dos obrigados ao abrir a edição: só
 var imdVinculosMapa = {}, imdVinculosEscolhidos = {}, imdVinculosDe = '';   // vínculos a escolher: { idUsuario: [{ idServidor, matricula, unidade }] }
 var imdExistente = null, imdExistentes = null, imdPromExistentes = null, imdSusp = null, imdSuspFiltro = '';
 var imdSugDispensada = false, imdSuspAuto = false;
+var imdPodeCompartilhar = null;   // o dono do indicador novo é uma unidade (vem de apiGetIndicadoresUsaveis; null = ainda não se sabe)
 var imdRecusa = null;   // a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] }
 var imdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 
@@ -411,7 +416,7 @@ function imdAtualizarGrupos() {
 function imdAoMudarElemento() {
   var principal = imdElementoPrincipal();
   imdSel.elem.setErro('');
-  imdPromExistentes = null; imdExistentes = null; imdVinculosDe = '';
+  imdPromExistentes = null; imdExistentes = null; imdVinculosDe = ''; imdPodeCompartilhar = null;
   var ids = imdSel.extra.getIds(), manter = ids.filter(function(id) { return String(id) !== String(principal); });
   if (manter.length !== ids.length) {
     var op = imdOpcoesElementos(principal);
@@ -506,14 +511,14 @@ function imdAbrir(op) {
   imdSaiu = {}; imdSalvando = false;
   imdRecusa = (ind && op.recusa) || null;
   imdEdicao = !!ind; imdIdEdicao = ind ? String(ind.id) : ''; imdUltimaAlteracao = ind ? ind.ultimaAlteracao : 0;
-  imdExistente = null; imdExistentes = null; imdPromExistentes = null; imdSugDispensada = false;
+  imdExistente = null; imdExistentes = null; imdPromExistentes = null; imdSugDispensada = false; imdPodeCompartilhar = null;
   imdEl('imd-form').reset();
   var modal = imdEl('imd-modal');
   modal.querySelectorAll('.ds-campo-rodape > .ds-help--error').forEach(function(e) { e.remove(); });   // só as do modal: o erro dos seletores é deles
   modal.querySelectorAll('.ds-input--error, .ds-textarea--error, .ds-select--error').forEach(function(c) { c.classList.remove('ds-input--error', 'ds-textarea--error', 'ds-select--error'); });
   var suc = modal.querySelector('.ds-wizard__sucesso'); if (suc) suc.remove();
   imdEl('imd-titulo').textContent = ind ? 'Editar indicador' : 'Novo indicador';
-  imdEl('imd-contexto').textContent = pl.nome || ' ';
+  imdEl('imd-contexto').dataset.base = pl.nome || ' ';
   imdCarregarPessoas();
   modal.classList.remove('hidden');
   imdIniciarSeletores();
@@ -545,6 +550,7 @@ function imdAbrir(op) {
   imdUsar(null);
   imdEl('imd-usar').classList.toggle('hidden', imdEdicao);
   imdAplicarTrava();
+  imdAplicarDono();
   bloquearFundo();
   imdContinuo();
   imdAtualizarSwitches();
@@ -564,6 +570,7 @@ function imdPreencherEdicao(ind) {
   if (ind.responsaveis && ind.responsaveis.length) imdSel.resp.setLista(ind.responsaveis);
   else if (ind.idResponsavel) imdSel.resp.setLista([{ id: ind.idResponsavel, tipo: ind.tipoResponsavel || 'UNIDADE', nome: ind.responsavel || '' }]);
   imdEl('imd-nome').value = ind.nome || '';
+  imdEl('imd-compartilhar').checked = !!(ind.definicao && ind.definicao.compartilhado);
   imdEl('imd-formula').value = ind.formula || '';
   if (ind.unidade) imdEl('imd-unidade').value = ind.unidade;
   if (ind.interpretacao) {
@@ -581,7 +588,7 @@ function imdPreencherEdicao(ind) {
 }
 function imdFechar() { clearTimeout(imdTimer); if (imdSusp) imdSusp.fechar(true); imdEl('imd-modal').classList.add('hidden'); desbloquearFundo(); }
 // Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
-function imdMudou() { imdAlterado = true; imdTrilha(); }
+function imdMudou() { imdAlterado = true; imdTrilha(); imdAvisoVersao(); }
 function imdCancelar() {
   if (!imdAlterado) { imdFechar(); return; }
   showConfirm('Descartar alterações?', 'O que foi preenchido neste formulário será perdido.', imdFechar);
@@ -596,17 +603,46 @@ function imdAplicarTrava() {
   [imdSel.elem, imdSel.extra, imdSel.sup].forEach(function(sl) { sl.setDesabilitado(travar, motivo); });
 }
 
+// Nome e medida são do dono do indicador (§5.2): na edição de quem não é dono ficam só para leitura; quem usa e quer medir diferente cria um seu
+// a partir deste (ação da aba). O servidor recusa do mesmo jeito.
+var IMD_CAMPOS_MEDIDA = ['imd-formula', 'imd-unidade', 'imd-interp', 'imd-freq', 'imd-regra', 'imd-intervalo', 'imd-intervalo-unid', 'imd-fonte'];
+function imdDefinicaoEmEdicao() { var i = imdIndEmEdicao(); return (i && i.definicao) || null; }
+function imdAplicarDono() {
+  var d = imdDefinicaoEmEdicao(), naoDono = !!(d && !d.ehDono);
+  imdEl('imd-nome').readOnly = naoDono;
+  if (naoDono) IMD_CAMPOS_MEDIDA.forEach(function(id) { imdEl(id).disabled = true; });
+  imdEl('imd-aviso-uso').classList.toggle('hidden', !naoDono);
+  if (naoDono) imdEl('imd-aviso-uso-texto').textContent = 'Nome e medida são do dono deste indicador e só ele os muda. Para medir de outro jeito, crie um indicador seu a partir deste.';
+  imdAvisoVersao();
+}
+// Na edição do dono, quando a medida mudou e a versão tem histórico (outro uso ou resultado), salvar cria a versão nova só para este plano (§5.2)
+function imdAvisoVersao() {
+  var i = imdIndEmEdicao(), d = i && i.definicao, aviso = imdEl('imd-aviso-versao');
+  var mudou = !!(d && d.ehDono && i.medidaCriaVersao) && (imdEl('imd-formula').value.trim() !== String(i.formula || '').trim() || imdEl('imd-unidade').value !== String(i.unidade || '')
+    || imdEl('imd-interp').value !== String(i.interpretacao || '') || imdEl('imd-freq').value !== String(i.frequencia || '') || imdEl('imd-regra').value !== String(i.regraAgregacao || 'ULTIMO')
+    || (imdEl('imd-freq').value === 'Personalizada' && (String(imdEl('imd-intervalo').value) !== String(i.intervaloQtd || '') || imdEl('imd-intervalo-unid').value !== String(i.intervaloUnidade || 'Dias'))));
+  aviso.classList.toggle('hidden', !mudou);
+  if (!mudou) return;
+  var ultima = (d.versoes || []).reduce(function(m, v) { return Math.max(m, Number(v.numero) || 0); }, 0);
+  imdEl('imd-aviso-versao-texto').textContent = _indDefinicaoEditavel.editavel
+    ? 'Salvar cria a versão ' + (ultima + 1) + ': este plano passa a ela e os outros planos continuam na versão ' + i.numeroVersao + '.'
+    : 'Mudar a medida cria uma versão nova, e isso só se faz com o plano em elaboração, análise ou revisão.';
+}
+
 // O indicador em edição (null na criação) e o que ele já tem de consolidação: { variaveis, obrigadas } quando a definição é consolidada
 function imdIndEmEdicao() { return imdEdicao ? imdIndicadorPorId(imdIdEdicao) : null; }
 function imdConsolidacaoGravada() { var i = imdIndEmEdicao(); return (i && i.consolidacao) || null; }
 
-// Compartilhar: só na criação de indicador próprio em plano que não é pessoal. Consolidar: indicador próprio (criação ou edição) em plano de unidade com
-// frequência que as partes possam repetir (espelha consExigirConsolidavel; o servidor decide de novo, inclusive quanto ao dono). Já consolidado com obrigados:
-// o interruptor fica ligado e travado (não volta a ser comum) e as variáveis, que são da medida, não se editam.
+// Disponibilizar: só na criação de indicador próprio cujo dono é uma unidade (plano de unidade; na Cooperação, conforme as partes do elemento, que o
+// servidor diz em podeCompartilhar). Consolidar: indicador próprio (criação ou edição) em plano de unidade com frequência que as partes possam repetir
+// (espelha consExigirConsolidavel) ou, no plano de unidade, um consolidado existente em uso, para obrigar quem cumpre por baixo; o servidor decide de novo.
+// Já consolidado com obrigados: o interruptor fica ligado e travado (não volta a ser comum). As variáveis são da medida: não se editam na edição nem no uso.
 function imdAtualizarSwitches() {
-  var pl = imdPlano() || {}, proprio = !imdEdicao && !imdExistente, grav = imdConsolidacaoGravada();
-  var compartilhar = proprio && pl.categoria !== 'PESSOAL';
-  var consolidar = !imdExistente && pl.categoria === 'DE_UNIDADE' && imdEl('imd-freq').value !== 'Personalizada';
+  var pl = imdPlano() || {}, proprio = !imdEdicao && !imdExistente, grav = imdConsolidacaoGravada(), consExistente = imdUsandoConsolidado();
+  if (proprio && pl.categoria === 'COOPERACAO' && imdPodeCompartilhar === null) imdExistentesCarregar().then(imdAtualizarSwitches);
+  var defEd = imdDefinicaoEmEdicao();
+  var compartilhar = (proprio && (pl.categoria === 'DE_UNIDADE' || (pl.categoria === 'COOPERACAO' && imdPodeCompartilhar === true))) || !!(defEd && defEd.ehDono && defEd.deUnidade);
+  var consolidar = pl.categoria === 'DE_UNIDADE' && (imdExistente ? consExistente : imdEl('imd-freq').value !== 'Personalizada');
   imdEl('imd-linha-compartilhar').classList.toggle('hidden', !compartilhar);
   if (!compartilhar) imdEl('imd-compartilhar').checked = false;
   imdEl('imd-linha-consolidar').classList.toggle('hidden', !consolidar);
@@ -614,8 +650,9 @@ function imdAtualizarSwitches() {
   var raiz = !!(grav && grav.obrigadas.length);
   if (consolidar && raiz) imdEl('imd-consolidar').checked = true;
   imdEl('imd-consolidar').disabled = raiz;
-  imdEl('imd-linhas-campo').classList.toggle('hidden', !!grav);
+  imdEl('imd-linhas-campo').classList.toggle('hidden', !!grav || consExistente);
 }
+function imdUsandoConsolidado() { return !!(imdExistente && imdExistente.def.consolidado); }
 // Quem compõe o consolidado, em texto comparável: unidades, pessoas e o vínculo escolhido de cada uma
 function imdAssinaturaCons() {
   return imdSel.cons.getLista().map(function(r) { return r.tipo + r.id + ':' + (imdVinculosEscolhidos[r.id] || ''); }).sort().join('|');
@@ -687,6 +724,7 @@ function imdTrilha() {
   }).join('');
   var passos = imdPassos();
   imdEl('imd-passo').textContent = (passos.indexOf(imdEtapa) + 1) + ' de ' + passos.length;
+  uiWizardContexto(imdEl('imd-contexto'), imdEtapa === passos[0] ? '' : imdEl('imd-nome').value);
 }
 
 function imdRender(sentido) {
@@ -776,6 +814,7 @@ function imdUsar(e) {
   var nome = imdEl('imd-nome'), bt = imdEl('imd-usar');
   nome.readOnly = !!e;
   if (e) imdPreencherDeDefinicao(e.def);
+  if (!imdEdicao) imdObrigadosDoUso(e);
   IMD_CAMPOS_DEFINICAO.forEach(function(id) { imdEl(id).disabled = !!e; });
   if (!e) imdAplicarTrava();
   if (desfez) nome.value = '';   // o nome era o do indicador existente: deixar de usar pede um nome próprio
@@ -787,8 +826,18 @@ function imdUsar(e) {
   imdContinuo();
   imdAtualizarSwitches();
   SeletorOpcao.sincronizar(imdEl('imd-modal'));
-  uiContadoresAtualizar(imdEl('imd-etapa-1'));
+  uiContadoresAtualizar(imdEl('imd-modal'));   // a definição preenche campos de várias etapas (nome, fórmula, fonte)
   imdTrilha();
+}
+// Usar um consolidado: o plano da unidade dona começa com os obrigados que ela já tem (o servidor copia os mesmos se a tela não mandar); quem é obrigado
+// e o usa para cumprir começa sem ninguém. Deixar de usar limpa a escolha.
+function imdObrigadosDoUso(e) {
+  var copiar = (e && e.def.consolidado && e.origem === 'meus' && e.def.obrigadasACopiar) || [];
+  imdSel.cons.limpar();
+  imdVinculosEscolhidos = {};
+  copiar.forEach(function(o) { if (o.tipo === 'USER' && o.idServidor) imdVinculosEscolhidos[o.id] = String(o.idServidor); });
+  if (copiar.length) imdSel.cons.setLista(copiar);
+  imdEl('imd-consolidar').checked = copiar.length > 0;
 }
 function imdPreencherDeDefinicao(def) {
   imdEl('imd-nome').value = def.nome;
@@ -805,7 +854,8 @@ function imdPreencherDeDefinicao(def) {
   imdLimparErro(imdEl('imd-nome'));
 }
 
-// Os indicadores que o plano pode reutilizar: os do dono do plano (Meus) e os que outras unidades compartilharam. Carrega uma vez por abertura/elemento.
+// Os indicadores que o plano pode reutilizar: os do dono do plano (Meus), os consolidados que obrigam o dono (Consolidados) e os que outras unidades
+// disponibilizaram (Outras unidades). Cada um aparece uma vez, na primeira origem em que surge. Carrega uma vez por abertura/elemento.
 function imdItensExistentes(res, origem) {
   return ((res && res.indicadores) || []).filter(function(i) { return !i.usadoNoPlano && !i.usoSobreposto; }).map(function(i) {
     var base = i.linhaBase ? 'Linha de base ' + String(i.linhaBase.valor) + ' (' + String(i.linhaBase.data || '').split('-').reverse().join('/') + ')' : '';
@@ -816,10 +866,17 @@ function imdItensExistentes(res, origem) {
 function imdExistentesCarregar() {
   if (!imdPromExistentes) {
     var pl = imdPlano(), elemento = imdElementoPrincipal();
-    imdPromExistentes = Promise.all([_indicadoresSDK.chamar('apiGetIndicadoresUsaveis', pl.id, elemento), _indicadoresSDK.chamar('apiGetIndicadoresCompartilhados', pl.id, elemento)]).then(function(r) {
-      imdExistentes = imdItensExistentes(r[0], 'meus').concat(imdItensExistentes(r[1], 'outras'));
+    imdPromExistentes = Promise.all([
+      _indicadoresSDK.chamar('apiGetIndicadoresUsaveis', pl.id, elemento),
+      _indicadoresSDK.chamar('apiGetIndicadoresConsolidadosUsaveis', pl.id, elemento),
+      _indicadoresSDK.chamar('apiGetIndicadoresCompartilhados', pl.id, elemento)
+    ]).then(function(r) {
+      var vistos = {};
+      imdPodeCompartilhar = !!(r[0] && r[0].podeCompartilhar);
+      imdExistentes = imdItensExistentes(r[0], 'meus').concat(imdItensExistentes(r[1], 'consolidados'), imdItensExistentes(r[2], 'outras'))
+        .filter(function(x) { if (vistos[x.id]) return false; vistos[x.id] = true; return true; });
       return imdExistentes;
-    }, function(err) { imdPromExistentes = null; imdErroServidor(err); return []; });
+    }, function(err) { imdPromExistentes = null; imdPodeCompartilhar = false; imdErroServidor(err); return []; });
   }
   return imdPromExistentes;
 }
@@ -836,7 +893,7 @@ function imdExistentesFiltrar(origem, termo) {
 function imdExistentesHtml(filtro, busca) {
   if (!imdExistentes) return '<div class="ds-vazio ds-vazio--compacto"><p class="ds-vazio__texto">Carregando…</p></div>';
   var lista = imdExistentesFiltrar(filtro || null, busca);
-  return SeletorTela.filtros([['', 'Todos'], ['meus', 'Meus'], ['outras', 'Outras unidades']], filtro) +
+  return SeletorTela.filtros([['', 'Todos'], ['meus', 'Meus'], ['outras', 'Outras unidades'], ['consolidados', 'Consolidados']], filtro) +
     (lista.length ? lista.map(function(x) { return SeletorTela.item({ id: x.id, titulo: x.titulo, meta: x.meta }, false, imdExistente && imdExistente.id === x.id); }).join('')
       : '<div class="ds-vazio ds-vazio--compacto"><span class="material-symbols-outlined ds-vazio__icone">speed</span><p class="ds-vazio__titulo">Nenhum indicador encontrado</p></div>');
 }
@@ -862,7 +919,7 @@ function imdSuspAbrir(auto) {
   if (!auto) imdEl('imd-nome').focus();
 }
 function imdSuspDesenhar() { imdSusp.lista(imdExistentesHtml(imdSuspFiltro, imdEl('imd-nome').value)); }
-// celular: a mesma tela cheia dos seletores (escolha única: tocar escolhe e fecha), com as pílulas Todos · Meus · Outras unidades
+// celular: a mesma tela cheia dos seletores (escolha única: tocar escolhe e fecha), com as mesmas pílulas
 function imdExistentesTela() {
   var filtro = '', busca = imdEl('imd-nome').value.trim();   // o nome já digitado vira a busca: mostra os parecidos
   function desenhar() { t.lista(imdExistentesHtml(filtro, busca)); }
@@ -912,18 +969,22 @@ function imdPayload() {
   if (!imdEl('imd-selsup').classList.contains('hidden')) dados.idsIndicadoresSuperiores = imdSel.sup.getIds();
   if (!imdEl('imd-selelemextra').classList.contains('hidden')) dados.idsElementosAdicionais = imdSel.extra.getIds();
   if (imdExistente) dados.idDefinicao = imdExistente.def.idDefinicao;   // nome, medida e linha de base são da definição; o servidor os impõe
-  if (!imdEdicao && !imdExistente && !imdEl('imd-linha-compartilhar').classList.contains('hidden')) dados.compartilhado = imdEl('imd-compartilhar').checked;
+  if (!imdExistente && !imdEl('imd-linha-compartilhar').classList.contains('hidden')) dados.compartilhado = imdEl('imd-compartilhar').checked;
+  // usar consolidado: os obrigados deste uso (lista vazia = ninguém; a medida e as variáveis são da definição)
   // criação: tudo; edição de comum que passa a consolidar: tudo; edição de consolidado: só os obrigados, e só se mudaram (editar o resto vale em qualquer fase)
   var grav = imdConsolidacaoGravada();
-  if (imdConsolidando() && (!imdEdicao || !grav || imdAssinaturaCons() !== imdConsOriginal)) {
-    var lista = imdSel.cons.getLista();
+  if (imdUsandoConsolidado()) imdObrigadosNoPayload(dados, imdConsolidando() ? imdSel.cons.getLista() : []);
+  else if (imdConsolidando() && (!imdEdicao || !grav || imdAssinaturaCons() !== imdConsOriginal)) {
     dados.consolidar = true;
     if (!grav) dados.variaveis = imdSel.linhas.getLinhas().map(function(v) { return { nome: v.nome.trim(), rotulo: (v.rotulo || '').trim() }; });
-    dados.idsUnidadesObrigadas = lista.filter(function(r) { return r.tipo === 'UNIDADE'; }).map(function(r) { return r.id; });
-    dados.pessoasObrigadas = lista.filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { var v = imdVinculosMapa[r.id] && imdVinculosEscolhidos[r.id]; return v ? { idUsuario: r.id, idServidor: v } : { idUsuario: r.id }; });
+    imdObrigadosNoPayload(dados, imdSel.cons.getLista());
   }
   if (imdEdicao) { dados.id = imdIdEdicao; dados.ultimaAlteracao = imdUltimaAlteracao; }
   return dados;
+}
+function imdObrigadosNoPayload(dados, lista) {
+  dados.idsUnidadesObrigadas = lista.filter(function(r) { return r.tipo === 'UNIDADE'; }).map(function(r) { return r.id; });
+  dados.pessoasObrigadas = lista.filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { var v = imdVinculosMapa[r.id] && imdVinculosEscolhidos[r.id]; return v ? { idUsuario: r.id, idServidor: v } : { idUsuario: r.id }; });
 }
 // ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
 // Sem campos, o indicador inteiro foi recusado. O valor vem da aba: enquanto o item está recusado, os campos recusados não mudaram.
@@ -967,7 +1028,7 @@ function imdSalvar() {
 
 // ---------- teclado ----------
 function imdTeclado(e) {
-  if (e.key === 'Escape') { if (!imdEl('imd-modal').querySelector('.selsup-tela')) { e.preventDefault(); imdCancelar(); } return; }
+  if (e.key === 'Escape') { if (!imdEl('imd-modal').querySelector('.ds-seletor-tela')) { e.preventDefault(); imdCancelar(); } return; }
   if (e.key === 'Enter' && !e.shiftKey) {
     var t = e.target;
     if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.closest('.js-imd-seletor')) return;
@@ -979,15 +1040,19 @@ function imdTeclado(e) {
 </script>
 
 
-<!-- MODAL DA DEFINIÇÃO DO INDICADOR (versões, compartilhar, derivar, descontinuar, transferir) e das ofertas de transferência; corpo montado em app_indicadores_definicao -->
-<div id="modal-def-ind" class="modal-overlay hidden" data-app-portal="1" data-fechar="fecharModalDefInd" data-on-click="ind.1">
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-def-ind">
+<!-- MODAL "CRIAR UM INDICADOR SEU" (derivar de um indicador de outro dono; app_indicadores_versao) -->
+<div id="modal-derivar-ind" class="modal-overlay hidden" data-app-portal="1" data-fechar="fecharModalDerivarInd" data-on-click="ind.1">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-derivar-ind">
     <div class="modal-header">
-      <h3 id="titulo-modal-def-ind">Definição do indicador</h3>
+      <h3 id="titulo-modal-derivar-ind">Criar um indicador seu<span class="material-symbols-outlined ds-info" tabindex="0" data-title="Nasce com a mesma medida deste e passa a ser seu: você pode mudá-lo. Os resultados já lançados aqui continuam nele.">info</span></h3>
       <button type="button" class="btn-icon-close" data-on-click="ind.66" data-title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
     </div>
     <div class="modal-body">
-      <div id="ind-def-corpo" class="ds-stack ds-stack--3"></div>
+      <div class="ds-field"><label class="ds-label" for="ind-derivar-nome">Nome <span class="ds-obrig">obrigatório</span></label><input type="text" id="ind-derivar-nome" class="ds-input" maxlength="200"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ind.66">Cancelar</button>
+      <button type="button" class="ds-btn ds-btn--primary" data-on-click="ind.67"><span class="material-symbols-outlined">content_copy</span>Criar</button>
     </div>
   </div>
 </div>
@@ -1193,6 +1258,8 @@ function _inaMapear() {
     if (semVinc && podeEditar) alerta = { tom: 'danger', texto: 'Sem vínculo', acao: 'Reconectar', icone: 'link' };
     else if (semMeta && _indPermiteMetas(p)) alerta = { tom: 'warning', texto: 'Sem metas', acao: 'Definir metas', icone: 'add' };
     else if (caso) avisos.nome = semVinc ? { tom: 'danger', texto: 'Sem elemento' } : { tom: 'warning', texto: 'Sem metas' };   // quem não edita vê o caso, sem a ação
+    var versaoNova = _indVersaoMaisNova(p);
+    if (versaoNova && !avisos.nome) avisos.nome = { tom: 'info', texto: 'Versão ' + versaoNova.numero + ' disponível' };
     var elemRotulo = p.elemento ? ((p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo) : 'Sem elemento';
     return {
       id: String(p.id), nome: p.nome || '', formula: p.formula || '', tipo: _indFreqCurta(p), info: p.unidade || '',
@@ -1200,7 +1267,7 @@ function _inaMapear() {
       elem: p.elemento ? String(p.elemento.id) : '—', elemRotulo: elemRotulo, elemCodigo: p.elemento ? p.elemento.codigo : '',
       selos: _indSelosVinculo(p), cobertura: _indCobertura(p, anos), coberturaQtd: p.metas.length,
       prioridade: INA_PRIO_CASO[caso] * 10 + _indPrioridadePeso(p, anos),
-      alerta: alerta, avisos: avisos, definicao: !!p.definicao, podeMetas: _indPermiteMetas(p), semVinc: semVinc
+      alerta: alerta, avisos: avisos, versaoNova: versaoNova ? versaoNova.numero : 0, derivavel: !!p.definicao && !p.definicao.ehDono && !p.definicao.consolidado, podeMetas: _indPermiteMetas(p), semVinc: semVinc
     };
   });
 }
@@ -1211,7 +1278,8 @@ function _inaAcoes(i, semDestaque) {
     { icone: 'add_chart', rotulo: 'Definir metas', onclick: "indIrParaGrade('" + id + "')", principal: true, oculto: !i.podeMetas },
     { icone: 'edit', rotulo: 'Editar indicador', onclick: "imdAbrirEdicao('" + id + "')", principal: true, oculto: !podeEditar || i.semVinc },
     { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "indAbrirPainel('" + id + "')", principal: true },
-    { icone: 'speed', rotulo: 'Definição do indicador', onclick: "indAbrirDefinicao('" + id + "')", oculto: !i.definicao },
+    { icone: 'arrow_upward', rotulo: 'Atualizar para a versão ' + i.versaoNova, onclick: "indAtualizarVersao('" + id + "')", oculto: !podeEditar || !i.versaoNova || i.semVinc },
+    { icone: 'content_copy', rotulo: 'Criar um indicador seu a partir deste', onclick: "indAbrirDerivar('" + id + "')", oculto: !podeEditar || !i.derivavel || i.semVinc },
     { icone: 'download', rotulo: 'Exportar', desabilitado: true },
     { icone: 'delete', rotulo: 'Excluir indicador', onclick: "confirmarExclusaoIndicador('" + id + "','" + nomeJs + "')", perigo: true, oculto: !podeEditar }
   ].filter(function(a) { return !semDestaque || a.rotulo !== (i.alerta && i.alerta.acao); }).map(function(a) {
@@ -1233,7 +1301,6 @@ function inaAcoesAba() {
   return [
     { icone: 'add', rotulo: 'Novo indicador', onclick: 'imdAbrirNovo()', oculto: !_indPermiteEdicao() },
     { icone: 'upload', rotulo: 'Importar indicadores', onclick: 'importarIndicadoresCSV()', oculto: !_indPermiteEdicao() },
-    { icone: 'speed', rotulo: 'Ofertas de indicadores', onclick: 'indAbrirOfertas()' },
     { icone: 'download', rotulo: 'Exportar', onclick: 'exportarIndicadoresMetasCSV()' }   // cada aba exporta o que é seu (nunca o botão do plano)
   ];
 }
@@ -2714,214 +2781,62 @@ function abrirModalListaIndicadores(idElemento, event) {
   detAbrirAba('metas');
 }
 
-// app_indicadores_definicao — a definição do indicador (versões, compartilhar, derivar, descontinuar, transferir) e as ofertas de transferência.
-// Tudo no modal #modal-def-ind, com o corpo montado aqui; o servidor impõe cada regra de novo (docs/especificacoes/indicadores_entre_planos.md §5, §6).
+// app_indicadores_versao — o que se faz com a versão no próprio indicador (docs/especificacoes/indicadores_entre_planos.md §5.3, §5.4, §10): "Atualizar para a
+// versão N" (migra o uso; só na janela estrutural) e "Criar um indicador seu a partir deste" (deriva; quem não é dono). Mudar a medida é a edição do indicador;
+// descontinuar e transferir ficam em Gerenciar → Indicadores. O servidor impõe cada regra de novo.
 
-var _indDefId = null;       // id do indicador (uso) cuja definição está aberta
-var _indDefUnidades = null; // cache de apiGetListaUnidades para o seletor de destino
+var _indDerivarId = null;   // id do uso de onde se deriva
 
-function _indDefErro(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message || String(err))); }
+function _indVersaoErro(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message || String(err))); }
 
-function _indDefAbrirModal(titulo) {
-  document.getElementById('titulo-modal-def-ind').textContent = titulo;
-  document.getElementById('modal-def-ind').classList.remove('hidden');
+// Versão mais recente, não descontinuada, acima da do uso (indicador comum; o consolidado segue o §21): { id, numero } ou null.
+function _indVersaoMaisNova(p) {
+  var d = p && p.definicao;
+  if (!d || d.consolidado || d.descontinuada) return null;
+  var nova = null;
+  (d.versoes || []).forEach(function(v) { if (!v.descontinuada && Number(v.numero) > Number(p.numeroVersao) && (!nova || Number(v.numero) > Number(nova.numero))) nova = v; });
+  return nova;
 }
 
-function fecharModalDefInd() {
-  var modal = document.getElementById('modal-def-ind');
-  if (modal) modal.classList.add('hidden');
+function indAtualizarVersao(idIndicador) {
+  var p = _indPorId(idIndicador), nova = _indVersaoMaisNova(p);
+  if (!nova) return;
+  showConfirm('Atualizar para a versão ' + nova.numero + '?', 'O uso de <strong>' + escapeHtml(p.nome) + '</strong> neste plano passa a medir pela versão ' + nova.numero
+    + '. Os resultados já lançados continuam, e a série mostra o que mudou.', function() {
+    mostrarLoader();
+    _indicadoresSDK.chamar('apiMigrarVersaoIndicador', String(p.id), String(nova.id)).then(function() {
+      esconderLoader();
+      carregarAbaIndicadores();
+      showMessage('success', 'Pronto', 'O indicador passou à versão ' + nova.numero + '.');
+    }, _indVersaoErro);
+  });
 }
 
-// Executa uma rota da definição, recarrega a aba e fecha o modal.
-function _indDefExecutar(rota, args, mensagem) {
-  mostrarLoader();
-  _indicadoresSDK.chamar.apply(_indicadoresSDK, [rota].concat(args)).then(function() {
-    esconderLoader();
-    fecharModalDefInd();
-    carregarAbaIndicadores();
-    showMessage('success', 'Pronto', escapeHtml(mensagem));
-  }, _indDefErro);
+function indAbrirDerivar(idIndicador) {
+  _indDerivarId = String(idIndicador);
+  var campo = document.getElementById('ind-derivar-nome');
+  campo.value = '';
+  document.getElementById('modal-derivar-ind').classList.remove('hidden');
+  if (typeof bloquearFundo === 'function') bloquearFundo();
+  campo.focus();
 }
 
-function _indDefBotao(rotulo, codigo, classe) {
-  return '<button type="button" class="ds-btn ' + (classe || 'ds-btn--secondary') + ' ds-btn--sm"' + uiAtributosAcao(codigo, 'click') + '>' + escapeHtml(rotulo) + '</button>';
+function fecharModalDerivarInd() {
+  document.getElementById('modal-derivar-ind').classList.add('hidden');
+  if (typeof desbloquearFundo === 'function') desbloquearFundo();
+  _indDerivarId = null;
 }
 
-function _indDefInterruptor(id, rotulo, ligado, codigo, info) {
-  return '<div class="ds-switch-linha"><label class="ds-switch"><input type="checkbox" role="switch" id="' + id + '" aria-labelledby="' + id + '-rotulo"' + (ligado ? ' checked' : '') + uiAtributosAcao(codigo, 'change') + '>'
-    + '<span class="ds-switch__trilho"></span></label><span id="' + id + '-rotulo">' + escapeHtml(rotulo)
-    + (info ? ' <span class="material-symbols-outlined ds-info" tabindex="0" data-title="' + escapeHtml(info) + '">info</span>' : '') + '</span></div>';
-}
-
-// ---- definição do indicador
-function indAbrirDefinicao(idIndicador) {
-  var p = _indPorId(idIndicador);
-  if (!p || !p.definicao) return;
-  _indDefId = String(p.id);
-  var d = p.definicao;
-  var podeEditar = _indPermiteEdicao();
-  var versaoAtual = d.versoes.find(function(v) { return String(v.id) === String(p.idVersao); });
-  var html = '<div class="ds-destaque"><span class="ds-destaque__titulo">' + escapeHtml(p.nome) + '</span>'
-    + '<span class="ds-destaque__texto">' + escapeHtml(['Versão ' + (versaoAtual ? versaoAtual.numero : p.numeroVersao), d.origem ? 'derivado de ' + d.origem : '', d.descontinuada ? 'descontinuado' : ''].filter(Boolean).join(' · ')) + '</span></div>';
-
-  var outras = d.versoes.filter(function(v) { return String(v.id) !== String(p.idVersao) && (!v.descontinuada); });
-  if (podeEditar && outras.length) {
-    html += '<div class="ds-field"><label class="ds-label" for="ind-def-versao">Usar a versão <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Só o uso deste plano muda de versão, e só em elaboração, análise ou revisão. A série mostra a quebra quando a versão não é comparável.">info</span></label>'
-      + '<select id="ind-def-versao" class="ds-select">' + outras.map(function(v) { return '<option value="' + escapeHtml(v.id) + '">Versão ' + v.numero + (v.comparavel ? '' : ' (não comparável)') + '</option>'; }).join('') + '</select></div>'
-      + '<div class="ds-cluster">' + _indDefBotao('Migrar este uso', '_indDefMigrar()') + '</div>';
-  }
-  if (podeEditar && !d.ehDono) {
-    html += '<div class="ds-divisor"></div><div class="ds-field"><label class="ds-label" for="ind-def-derivar-nome">Derivar um indicador seu <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Cria um indicador seu a partir deste, com a mesma medida. A série da sua unidade continua nele.">info</span></label>'
-      + '<input type="text" id="ind-def-derivar-nome" class="ds-input" maxlength="150" placeholder="Nome do novo indicador"></div>'
-      + '<div class="ds-cluster">' + _indDefBotao('Derivar', '_indDefDerivar()') + '</div>';
-  }
-  if (d.ehDono) {
-    html += '<div class="ds-divisor"></div>';
-    if (d.deUnidade) html += _indDefInterruptor('ind-def-comp', 'Compartilhar com outras unidades', d.compartilhado, '_indDefCompartilhar()', 'Ligado, outras unidades podem usar este indicador. Os usos que elas já têm continuam se você desligar.');
-    html += '<div class="ds-cluster">' + _indDefBotao('Criar versão', 'indAbrirNovaVersao()') + '</div>';
-    html += '<div class="ds-divisor"></div>' + _indDefInterruptor('ind-def-desc', 'Descontinuado', d.descontinuada, "_indDefDescontinuar('DEFINICAO', 0)", 'Sai da escolha para usos novos; os usos existentes continuam.');
-    html += d.versoes.map(function(v) {
-      return _indDefInterruptor('ind-def-desc-' + v.numero, 'Versão ' + v.numero + ' descontinuada', v.descontinuada, "_indDefDescontinuar('VERSAO', " + v.numero + ')');
-    }).join('');
-    if (d.deUnidade) {
-      html += '<div class="ds-divisor"></div><div class="ds-field"><label class="ds-label" for="ind-def-destino">Oferecer o indicador a outra unidade <span class="material-symbols-outlined ds-info" tabindex="0" data-title="A unidade escolhida aceita ou recusa. Aceitando, ela passa a poder alterar o indicador; a série de cada unidade continua sua.">info</span></label>'
-        + '<select id="ind-def-destino" class="ds-select"><option value="">Carregando…</option></select></div>'
-        + '<div class="ds-cluster">' + _indDefBotao('Oferecer', '_indDefOferecer()') + '</div>';
-    }
-  }
-  document.getElementById('ind-def-corpo').innerHTML = html;
-  _indDefAbrirModal('Definição do indicador');
-  if (d.ehDono && d.deUnidade) _indDefCarregarUnidades(p);
-}
-
-function _indDefCarregarUnidades(p) {
-  var preencher = function(lista) {
-    var sel = document.getElementById('ind-def-destino');
-    if (!sel) return;
-    var donoNome = '';
-    sel.innerHTML = '<option value="">Escolha a unidade</option>' + lista.filter(function(u) { return u.ativa !== false; }).map(function(u) {
-      return '<option value="' + escapeHtml(String(u.id)) + '">' + escapeHtml(u.sigla ? u.sigla + ' — ' + u.nome : u.nome) + '</option>';
-    }).join('');
-  };
-  if (_indDefUnidades) return preencher(_indDefUnidades);
-  _indicadoresSDK.chamar('apiGetListaUnidades').then(function(lista) { _indDefUnidades = lista || []; preencher(_indDefUnidades); }, _indDefErro);
-}
-
-function _indDefMigrar() {
-  var sel = document.getElementById('ind-def-versao');
-  if (sel && sel.value) _indDefExecutar('apiMigrarVersaoIndicador', [_indDefId, sel.value], 'O indicador foi migrado para a versão escolhida.');
-}
-
-function _indDefDerivar() {
-  var nome = (document.getElementById('ind-def-derivar-nome').value || '').trim();
+function indDerivarSalvar() {
+  var nome = (document.getElementById('ind-derivar-nome').value || '').trim();
   if (nome.length < 2) { showMessage('error', 'Atenção', 'Informe o nome do novo indicador.'); return; }
-  _indDefExecutar('apiDerivarIndicador', [{ idIndicador: _indDefId, nome: nome }], 'O indicador derivado foi criado e a série da sua unidade continua nele.');
-}
-
-function _indDefCompartilhar() {
-  var ligado = document.getElementById('ind-def-comp').checked;
-  _indDefExecutar('apiDefinirCompartilhamentoIndicador', [_indDefId, ligado], ligado ? 'O indicador está compartilhado.' : 'O indicador deixou de ser compartilhado.');
-}
-
-function _indDefDescontinuar(escopo, numero) {
-  var id = escopo === 'DEFINICAO' ? 'ind-def-desc' : 'ind-def-desc-' + numero;
-  var dados = { idIndicador: _indDefId, escopo: escopo, descontinuada: document.getElementById(id).checked };
-  if (escopo === 'VERSAO') dados.numeroVersao = numero;
-  _indDefExecutar('apiDescontinuarIndicador', [dados], dados.descontinuada ? 'Descontinuado: os usos existentes continuam.' : 'Reativado.');
-}
-
-function _indDefOferecer() {
-  var destino = document.getElementById('ind-def-destino').value;
-  if (!destino) { showMessage('error', 'Atenção', 'Escolha a unidade de destino.'); return; }
-  _indDefExecutar('apiOferecerTransferenciaIndicador', [{ idIndicador: _indDefId, idUnidadeDestino: destino }], 'A oferta foi enviada. A outra unidade aceita ou recusa.');
-}
-
-// ---- criar versão: os campos da medida, já com os valores da versão em uso
-var _indVerLinhas = null;   // variáveis da versão nova (só no consolidado)
-function indAbrirNovaVersao() {
-  var p = _indPorId(_indDefId);
-  if (!p) return;
-  var opcao = function(valor, rotulo, atual) { return '<option value="' + escapeHtml(valor) + '"' + (valor === atual ? ' selected' : '') + '>' + escapeHtml(rotulo) + '</option>'; };
-  var freqs = ['Anual', 'Semestral', 'Quadrimestral', 'Trimestral', 'Bimestral', 'Mensal', 'Personalizada'];
-  var cons = !!(p.definicao && p.definicao.consolidado);
-  var freqHtml = '' + '<div class="ds-field"><label class="ds-label" for="ind-ver-frequencia">Frequência de aferição</label><select id="ind-ver-frequencia" class="ds-select"' + uiAtributosAcao('_indVerFrequencia()', 'change') + '>'
-    + freqs.map(function(f) { return opcao(f, f, p.frequencia); }).join('') + '</select></div>'
-    + '<div id="ind-ver-intervalo" class="ds-form-linha' + (p.frequencia === 'Personalizada' ? '' : ' hidden') + '"><div class="ds-field"><label class="ds-label" for="ind-ver-intervalo-qtd">A cada</label>'
-    + '<input type="number" id="ind-ver-intervalo-qtd" class="ds-input" min="1" max="999" value="' + escapeHtml(String(p.intervaloQtd || '')) + '"></div>'
-    + '<div class="ds-field"><label class="ds-label" for="ind-ver-intervalo-unidade">Unidade do intervalo</label><select id="ind-ver-intervalo-unidade" class="ds-select">'
-    + opcao('Dias', 'Dias', p.intervaloUnidade) + opcao('Semanas', 'Semanas', p.intervaloUnidade) + opcao('Meses', 'Meses', p.intervaloUnidade) + '</select></div></div>';
-  var html = '<div class="ds-field"><label class="ds-label" for="ind-ver-formula">Fórmula <span class="ds-obrig">obrigatório</span></label><input type="text" id="ind-ver-formula" class="ds-input" maxlength="500" value="' + escapeHtml(p.formula) + '"></div>'
-    + '<div class="ds-field"><label class="ds-label" for="ind-ver-unidade">Unidade de medida <span class="ds-obrig">obrigatório</span></label><input type="text" id="ind-ver-unidade" class="ds-input" maxlength="50" value="' + escapeHtml(p.unidade) + '"></div>'
-    + '<div class="ds-field"><label class="ds-label" for="ind-ver-interpretacao">Interpretação</label><select id="ind-ver-interpretacao" class="ds-select">'
-    + opcao('Quanto maior o valor, melhor', 'Quanto maior, melhor', p.interpretacao) + opcao('Quanto menor o valor, melhor', 'Quanto menor, melhor', p.interpretacao) + opcao('Igual à meta', 'Igual à meta', p.interpretacao) + '</select></div>'
-    + (cons ? '<div class="ds-field"><span class="ds-label">Variáveis da fórmula <span class="ds-obrig">obrigatório</span></span><div id="ind-ver-variaveis"></div><div class="ds-campo-rodape"></div></div>' : freqHtml)
-    + '<div class="ds-field"><label class="ds-label" for="ind-ver-regra">Regra de agregação</label><select id="ind-ver-regra" class="ds-select">'
-    + opcao('ULTIMO', 'Último valor', p.regraAgregacao) + opcao('SOMA', 'Soma dos lançamentos', p.regraAgregacao) + opcao('MEDIA', 'Média dos lançamentos', p.regraAgregacao) + '</select></div>'
-    + _indDefInterruptor('ind-ver-comparavel', 'Comparável com a versão anterior', true, '_indVerComparavel()', 'Desligado, a série mostra uma quebra aqui e a nota explica por quê.')
-    + '<div id="ind-ver-nota-campo" class="ds-field hidden"><label class="ds-label" for="ind-ver-nota">Nota da quebra <span class="ds-obrig">obrigatório</span></label><input type="text" id="ind-ver-nota" class="ds-input" maxlength="500"></div>'
-    + '<div class="ds-cluster">' + _indDefBotao('Criar versão', '_indVerSalvar()', 'ds-btn--primary') + '</div>';
-  document.getElementById('ind-def-corpo').innerHTML = html;
-  _indDefAbrirModal('Nova versão do indicador');
-  _indVerLinhas = null;
-  if (cons) {
-    _indVerLinhas = ListaLinhas.criar({
-      containerId: 'ind-ver-variaveis', limite: 20, minimo: 1, adicionar: 'Adicionar variável',
-      campos: [{ chave: 'nome', rotulo: 'Nome da variável', placeholder: 'Ex.: D', maxlength: 30, obrigatorio: true }, { chave: 'rotulo', rotulo: 'Rótulo', placeholder: 'Ex.: Docentes', maxlength: 100 }]
-    });
-    _indVerLinhas.setLinhas((p.consolidacao && p.consolidacao.variaveis) || []);
-  }
-}
-
-function _indVerFrequencia() {
-  if (!document.getElementById('ind-ver-frequencia')) return;
-  document.getElementById('ind-ver-intervalo').classList.toggle('hidden', document.getElementById('ind-ver-frequencia').value !== 'Personalizada');
-}
-
-function _indVerComparavel() {
-  document.getElementById('ind-ver-nota-campo').classList.toggle('hidden', document.getElementById('ind-ver-comparavel').checked);
-}
-
-function _indVerSalvar() {
-  var p = _indPorId(_indDefId);
-  var valor = function(id) { return (document.getElementById(id).value || '').trim(); };
-  var comparavel = document.getElementById('ind-ver-comparavel').checked;
-  var dados = {
-    idIndicador: _indDefId, formula: valor('ind-ver-formula'), unidade: valor('ind-ver-unidade'), interpretacao: valor('ind-ver-interpretacao'), frequencia: _indVerLinhas ? '' : valor('ind-ver-frequencia'),
-    regraAgregacao: valor('ind-ver-regra'), comparavel: comparavel, nota: comparavel ? '' : valor('ind-ver-nota')
-  };
-  if (_indVerLinhas) dados.variaveis = _indVerLinhas.getLinhas().map(function(v) { return { nome: v.nome.trim(), rotulo: (v.rotulo || '').trim() }; });
-  if (dados.frequencia === 'Personalizada') { dados.intervaloQtd = valor('ind-ver-intervalo-qtd'); dados.intervaloUnidade = valor('ind-ver-intervalo-unidade'); dados.inicioContinuo = p ? p.inicioContinuo : ''; }
-  if (!dados.formula || !dados.unidade) { showMessage('error', 'Atenção', 'Informe a fórmula e a unidade de medida.'); return; }
-  if (!comparavel && !dados.nota) { showMessage('error', 'Atenção', 'Escreva a nota que explica a quebra na série.'); return; }
-  _indDefExecutar('apiCriarVersaoIndicador', [dados], 'A nova versão foi criada. Cada plano migra o seu uso quando quiser.');
-}
-
-// ---- ofertas de transferência (recebidas e enviadas)
-function indAbrirOfertas() {
-  _indDefAbrirModal('Ofertas de indicadores');
-  document.getElementById('ind-def-corpo').innerHTML = '<div class="ds-vazio ds-vazio--compacto"><p class="ds-vazio__texto">Carregando…</p></div>';
-  _indicadoresSDK.chamar('apiGetTransferenciasIndicador').then(function(res) {
-    var unidade = function(u) { return escapeHtml(u.sigla || u.nome); };
-    var bloco = function(titulo, lista, botoes) {
-      if (!lista.length) return '';
-      return '<div class="ds-label">' + titulo + '</div>' + lista.map(function(t) {
-        return '<div class="ds-destaque"><span class="ds-destaque__titulo">' + escapeHtml(t.nome) + '</span><span class="ds-destaque__texto">' + unidade(t.origem) + ' → ' + unidade(t.destino) + '</span>'
-          + '<div class="ds-cluster">' + botoes(t) + '</div></div>';
-      }).join('');
-    };
-    var html = bloco('Recebidas', res.recebidas, function(t) {
-      return _indDefBotao('Aceitar', "_indDefResponder('" + escapeJsAttr(t.id) + "', true)", 'ds-btn--primary') + _indDefBotao('Recusar', "_indDefResponder('" + escapeJsAttr(t.id) + "', false)");
-    }) + bloco('Enviadas', res.enviadas, function(t) { return _indDefBotao('Cancelar oferta', "_indDefCancelar('" + escapeJsAttr(t.id) + "')"); });
-    document.getElementById('ind-def-corpo').innerHTML = html || '<div class="ds-vazio ds-vazio--compacto"><span class="material-symbols-outlined ds-vazio__icone">speed</span><p class="ds-vazio__titulo">Nenhuma oferta pendente</p></div>';
-  }, _indDefErro);
-}
-
-function _indDefResponder(idTransferencia, aceitar) {
-  _indDefExecutar('apiResponderTransferenciaIndicador', [idTransferencia, aceitar], aceitar ? 'Você aceitou: a sua unidade passa a ser a dona do indicador.' : 'Você recusou a oferta.');
-}
-
-function _indDefCancelar(idTransferencia) {
-  _indDefExecutar('apiCancelarTransferenciaIndicador', [idTransferencia], 'A oferta foi cancelada.');
+  mostrarLoader();
+  _indicadoresSDK.chamar('apiDerivarIndicador', { idIndicador: _indDerivarId, nome: nome }).then(function() {
+    esconderLoader();
+    fecharModalDerivarInd();
+    carregarAbaIndicadores();
+    showMessage('success', 'Pronto', 'O indicador foi criado e os resultados deste plano continuam nele.');
+  }, _indVersaoErro);
 }
 
 // app_indicadores_eventos — registro das ações delegadas (uiRegistrarAcoes)
@@ -2935,7 +2850,8 @@ uiRegistrarAcoes('ind', {
   '59': function (event) { indGradeEditar(uiArgJs(this.dataset.aclick0), uiArgJs(this.dataset.aclick1)); },
   '60': function (event) { indGradeExcluir(uiArgJs(this.dataset.aclick0), uiArgJs(this.dataset.aclick1)); },
   '61': function (event) { indGradeCancelar(uiArgJs(this.dataset.aclick0)); },
-  '66': function (event) { fecharModalDefInd(); }
+  '66': function (event) { fecharModalDerivarInd(); },
+  '67': function (event) { indDerivarSalvar(); }
 });
 
 
