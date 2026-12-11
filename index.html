@@ -791,9 +791,12 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 /* Nome do plano (docs/principios_produto.md §12): nome completo na web, sigla no celular. Marcação por uiNomePlano(nome, sigla). */
 .ds-nome-plano { display: inline; }
 .ds-nome-plano__sigla { display: none; }
+/* Sigla no título da página (uiTituloPagina com sigla): em cinza antes do nome, no tom do código do elemento; no celular o título é só a sigla, no tom do título */
+.ds-pagina__sigla { margin-right: var(--ds-space-2); font-weight: var(--ds-weight-regular); color: var(--ds-color-text-muted); }
 @media (max-width: 768px) {
   .ds-nome-plano__cheio { display: none; }
   .ds-nome-plano__sigla { display: inline; }
+  .ds-pagina__sigla { margin-right: 0; font-weight: inherit; color: inherit; }
 }
 .ds-tabela__so-mobile { display: none; }   /* só no celular (≤768px): a 1ª linha do item, a célula de ações do celular… */
 .ds-tabela__ordenar { display: none; }
@@ -1266,6 +1269,8 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
   .ds-campo-acao > .ds-btn > :not(.material-symbols-outlined) { display: none; }
   .ds-campo-acao > .ds-input:has(~ .ds-campo-acao__icone) { padding-right: 84px; }
 }
+/* ação escondida (ex.: "Usar existente" na edição): o campo não reserva o espaço dela */
+.ds-campo-acao:not(:has(> .ds-btn:not(.hidden))) > .ds-input { padding-right: var(--ds-space-3); }
 /* Seletor: o ÚNICO componente de escolher itens de uma lista (SeletorLista, SeletorResponsaveis, SeletorOpcao e SeletorTela, em
    components_seletor_*.html). As telas não escrevem esta marcação: usam os componentes.
    Campo: .ds-seletor > .ds-seletor__cab (rótulo + .ds-seletor__contador) + .ds-seletor__campo (.ds-seletor__icone + input.ds-input
@@ -1488,6 +1493,23 @@ body.high-contrast .ds-seletor__lista { background: var(--ds-color-bg); border-c
   .modal-overlay:not(.hidden) > .modal-card--lg, .ds-wizard__painel--frente, .ds-wizard__painel--tras, .ds-wizard__num .material-symbols-outlined, .ds-opcao-cartao.is-selecionada .ds-opcao-marca, .ds-wizard__sucesso-icone, .ds-treme { animation: none; }
 }
 .ds-wizard__rodape-dir { display: flex; align-items: center; gap: var(--ds-space-2); margin-left: auto; }
+/* Rodapé do modal de etapas sem cortes: o botão que muda de papel (Continuar azul → fantasma quando o Salvar aparece) esmaece fundo, texto e sombra;
+   o botão que aparece abre o espaço aos poucos (os vizinhos deslizam) e o que some se recolhe do mesmo jeito (display discreto, @starting-style) */
+.ds-wizard__rodape-dir > .ds-btn {
+  max-width: 240px; overflow: hidden;
+  transition: background-color var(--ds-duration-slow) var(--ds-ease-standard), color var(--ds-duration-slow) var(--ds-ease-standard),
+              box-shadow var(--ds-duration-slow) var(--ds-ease-standard), border-color var(--ds-duration-slow) var(--ds-ease-standard),
+              opacity var(--ds-duration-slow) var(--ds-ease-standard), max-width var(--ds-duration-slow) var(--ds-ease-standard),
+              padding var(--ds-duration-slow) var(--ds-ease-standard), margin var(--ds-duration-slow) var(--ds-ease-standard),
+              display var(--ds-duration-slow) allow-discrete;
+}
+.ds-wizard__rodape-dir > .ds-btn.hidden { opacity: 0; max-width: 0; padding-inline: 0; margin-left: calc(-1 * var(--ds-space-2)); }
+@starting-style {
+  .ds-wizard__rodape-dir > .ds-btn:not(.hidden) { opacity: 0; max-width: 0; padding-inline: 0; margin-left: calc(-1 * var(--ds-space-2)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-wizard__rodape-dir > .ds-btn { transition: none; }
+}
 /* Variante de uma etapa só (.ds-wizard--unica, com .modal-card--unica na casca): sem etapas, a trilha vira a faixa do título no alto; modal estreito, de altura pelo conteúdo.
    No celular vale o mesmo do wizard (tela cheia, trilha em faixa), por isso a variante só muda o computador. */
 @media (min-width: 769px) {
@@ -5758,6 +5780,15 @@ function plwTrilha() {
       + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(PLW_ETAPAS[k]) + '</span></span></button>';
   }).join('');
   uiWizardContexto(plwEl('plw-contexto'), plwEtapa === plwPassos()[0] ? '' : plwEl('plw-nome').value);
+  plwRodape();
+}
+// Salvar aparece em qualquer etapa assim que todos os obrigatórios estão preenchidos (na última, sempre); com ele à vista, Continuar passa a fantasma, como Voltar e Cancelar
+function plwRodape() {
+  var passos = plwPassos(), ultima = passos.indexOf(plwEtapa) === passos.length - 1, pronto = ultima || passos.every(plwCompleta);
+  plwEl('plw-continuar').classList.toggle('hidden', ultima);
+  plwEl('plw-continuar').classList.toggle('ds-btn--primary', !pronto);
+  plwEl('plw-continuar').classList.toggle('ds-btn--ghost', pronto);
+  plwEl('plw-salvar').classList.toggle('hidden', !pronto);
 }
 
 // Com etapa única não há o que navegar: mostra o início do formulário e põe o foco no primeiro campo.
@@ -5769,12 +5800,9 @@ function plwRender(sentido) {
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === plwEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
   });
-  var ultima = pos === passos.length - 1;
   plwEl('plw-etapa-titulo').textContent = PLW_ETAPAS[plwEtapa];
   plwEl('plw-passo').textContent = (pos + 1) + ' de ' + passos.length;
   plwEl('plw-voltar').classList.toggle('hidden', pos === 0);
-  plwEl('plw-continuar').classList.toggle('hidden', ultima);
-  plwEl('plw-salvar').classList.toggle('hidden', !ultima);
   plwEl('plw-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
   plwEl('plw-rolagem').scrollTop = 0;
   plwCartoesRender();
@@ -11247,10 +11275,11 @@ function uiNomePlano(nome, sigla) {
   return '<span class="ds-nome-plano"><span class="ds-nome-plano__cheio">' + escapeHtml(nome || '') + '</span><span class="ds-nome-plano__sigla">' + escapeHtml(sigla) + '</span></span>';
 }
 
-// Com sigla (3º argumento), o título é o nome do plano: nome completo na web, sigla no celular; o tooltip traz sempre o nome completo.
+// Com sigla (3º argumento), o título é o nome do plano: na web a sigla em cinza antes do nome completo, no celular só a sigla; o tooltip traz sempre o nome completo.
 function uiTituloPagina(el, texto, sigla) {
   if (!el) return;
-  if (sigla) el.innerHTML = uiNomePlano(texto, sigla); else el.textContent = texto || '';
+  if (sigla) el.innerHTML = '<span class="ds-nome-plano"><span class="ds-pagina__sigla">' + escapeHtml(sigla) + '</span><span class="ds-nome-plano__cheio">' + escapeHtml(texto || '') + '</span></span>';
+  else el.textContent = texto || '';
   if (texto) el.setAttribute('data-title', texto); else el.removeAttribute('data-title');
 }
 
@@ -16346,7 +16375,7 @@ uiRegistrarAcoes('pages_calendario', {
     <div class="ds-pagina__titulo-linha">
       <!-- Voltar de ROTA FIXA: leva sempre ao pai desta página na árvore do menu (aqui, Planos), qualquer que seja o caminho de entrada. Nunca é calculado. Página raiz do menu não tem -->
       <button type="button" class="ds-icon-action ds-pagina__voltar" data-voltar-fixo data-on-click="ui.chamar" data-chamada-click="navigate('planos')" data-title="Voltar" aria-label="Voltar"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button> <!-- [bloco:voltar] -->
-      <h1 class="ds-pagina__titulo">Título da página</h1>
+      <h1 class="ds-pagina__titulo" id="mdl-titulo">Título da página</h1>
       <!-- Selo de situação do que a página descreve (em lista de itens não se usa; em página de um item sim) -->
       <span class="ds-badge ds-badge--execucao" id="mdl-badge-situacao">Em Execução</span> <!-- [bloco:selo-situacao] -->
     </div>
@@ -16744,6 +16773,7 @@ function mdlMontarAcoes() {
 
 function initModelo() {
   uiTopoStatus('page-modelo', 'Em Execução');   // [bloco:selo-situacao]   (círculo da situação na barra do topo, no celular)
+  uiTituloPagina(document.getElementById('mdl-titulo'), 'Título da página', 'SIGLA');   // [bloco:selo-situacao]   (página de um item com sigla: a sigla em cinza antes do nome; sem sigla, só o nome)
   uiTopoMenuRegistrar('modelo', mdlMenuPagina);   // [bloco:menu-topo]   (⋮ do topo)
   mdlMontarAcoes();   // [bloco:acao-principal]
   var tabela = document.getElementById('mdl-tabela');   // [bloco:selecao|expansao-area|expansao-arvore]
@@ -20078,6 +20108,7 @@ function mdcTramitar(acao, aviso) {
 
 function initModeloCasca() {
   uiTopoStatus('page-modelo-casca', 'Em Execução');   // [bloco:selo-situacao]   (círculo da situação na barra do topo, no celular)
+  uiTituloPagina(document.getElementById('mdc-titulo'), 'Título da página', 'SIGLA');   // [bloco:selo-situacao]   (página de um item com sigla: a sigla em cinza antes do nome; sem sigla, só o nome)
   uiTopoMenuRegistrar('modelo-casca', mdcMenuPagina);   // [bloco:menu-topo]   (⋮ do topo)
   var e = estadoModeloCasca;
   mdcRevLido = false;   // [bloco:revisao]
@@ -20595,6 +20626,15 @@ function mmdTrilha() {
       + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(MMD_ETAPAS[k]) + '</span></span></button>';
   }).join('');
   uiWizardContexto(mmdEl('mmd-contexto'), mmdEtapa === mmdPassos()[0] ? '' : mmdEl('mmd-nome').value);   // [bloco:contexto&campo-texto]
+  mmdRodape();
+}
+// Salvar aparece em qualquer etapa assim que todos os obrigatórios estão preenchidos (na última, sempre); com ele à vista, Continuar passa a fantasma, como Voltar e Cancelar
+function mmdRodape() {
+  var passos = mmdPassos(), ultima = passos.indexOf(mmdEtapa) === passos.length - 1, pronto = ultima || passos.every(mmdCompleta);
+  mmdEl('mmd-continuar').classList.toggle('hidden', ultima);
+  mmdEl('mmd-continuar').classList.toggle('ds-btn--primary', !pronto);
+  mmdEl('mmd-continuar').classList.toggle('ds-btn--ghost', pronto);
+  mmdEl('mmd-salvar').classList.toggle('hidden', !pronto);
 }
 
 // [/bloco]
@@ -20608,12 +20648,9 @@ function mmdRender(sentido) {
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === mmdEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
   });
-  var ultima = pos === passos.length - 1;
   mmdEl('mmd-etapa-titulo').textContent = MMD_ETAPAS[mmdEtapa];
   mmdEl('mmd-passo').textContent = (pos + 1) + ' de ' + passos.length;
   mmdEl('mmd-voltar').classList.toggle('hidden', pos === 0);
-  mmdEl('mmd-continuar').classList.toggle('hidden', ultima);
-  mmdEl('mmd-salvar').classList.toggle('hidden', !ultima);
   mmdEl('mmd-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
 // [/bloco]
   mmdEl('mmd-rolagem').scrollTop = 0;
@@ -22866,6 +22903,7 @@ function _indgDetalhesHTML(d) {
       + linha('Compartilhado', d.compartilhado ? 'Sim' : 'Não') + linha('Situação', d.descontinuada ? 'Descontinuado' : ''))
     + secao('Medida', texto('Fórmula', v.formula) + linha('Unidade', v.unidade) + linha('Interpretação', v.interpretacao) + linha('Frequência', freq)
       + linha('Agregação', INDG_REGRA_ROTULO[v.regraAgregacao] || v.regraAgregacao) + texto('Fonte dos dados', v.fonteDados))
+    + secao('Detalhamento', texto('Justificativa', d.justificativa) + texto('Metodologia', d.metodologia) + texto('Descrição complementar', d.descricaoComplementar))
     + secao('Variáveis', (v.variaveis || []).map(function(x) { return linha(x.nome, x.rotulo || x.nome); }).join(''))
     // responsáveis do consolidado (só para quem gerencia): cada um com a situação da obrigação e, pendente, o motivo
     + secao('Responsáveis', (d.obrigadas || []).map(function(o) {
@@ -24433,6 +24471,9 @@ function _indicadoresMontarApp() {
       if (typeof window._indicadoresSDK.aoContagem === 'function') {
         window._indicadoresSDK.aoContagem(function(v) { detContagem('metas', v || null); });
       }
+      if (typeof window._indicadoresSDK.aoAlerta === 'function') {
+        window._indicadoresSDK.aoAlerta(function(v, titulo) { detAlerta('metas', v, titulo); });
+      }
       if (typeof window._indicadoresSDK.aoDados === 'function') {
         window._indicadoresSDK.aoDados(function (dados) {
         if (!dadosDetalhados) return;   // o plano está sendo relido: a leitura completa traz os dados dele
@@ -24440,6 +24481,7 @@ function _indicadoresMontarApp() {
           dadosDetalhados.indicadoresSuperiores = (dados && dados.indicadoresSuperiores) || [];
           dadosDetalhados.metas = (dados && dados.metas) || [];
           if (typeof window.monitVerificarIndicadores === 'function') window.monitVerificarIndicadores(dadosDetalhados.indicadores);
+          if (typeof window.elAtualizarQtdIndicadores === 'function') window.elAtualizarQtdIndicadores(dadosDetalhados.indicadores);
           detPublicarAcoes();   // exportar indicadores depende de haver indicadores
         });
       }

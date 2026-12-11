@@ -986,7 +986,7 @@ body.high-contrast .gantt-row.selecionada {
             <div class="ds-wizard__rodape-dir">
               <button type="button" class="ds-btn ds-btn--ghost hidden" id="elm-voltar" data-on-click="ui.chamar" data-chamada-click="elmIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
               <button type="button" class="ds-btn ds-btn--primary" id="elm-continuar" data-on-click="ui.chamar" data-chamada-click="elmAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
-              <button type="button" class="ds-btn ds-btn--primary hidden" id="elm-salvar" data-on-click="ui.chamar" data-chamada-click="elmSalvar()"><span class="material-symbols-outlined">save</span>Salvar elemento</button>
+              <button type="button" class="ds-btn ds-btn--primary hidden" id="elm-salvar" data-on-click="ui.chamar" data-chamada-click="elmSalvar()"><span class="material-symbols-outlined">save</span>Salvar</button>
             </div>
           </div>
         </div>
@@ -1114,7 +1114,6 @@ function elmMontar(el, idPai, recusa) {
   prepararDadosResponsavelEl();   // unidades e servidores do escopo do plano (cache da aba)
   elmEl('elm-titulo').textContent = el ? 'Editar elemento' : 'Novo elemento';
   elmEl('elm-contexto').dataset.base = pl.nome || pl.nomeCurto || '';   // o nome inteiro: o contexto mostra até 2 linhas (o nome curto já vem cortado)
-  elmEl('elm-salvar').lastChild.textContent = el ? 'Salvar alterações' : 'Salvar elemento';
   // novo filho: o pai vem fixo (aviso); novo pela opção principal: escolhe a posição; edição: a posição muda por Reorganizar, então o campo some
   var pai = idPai ? elmElemento(idPai) : null;
   elmEl('elm-aviso-uso').classList.toggle('hidden', !pai);
@@ -1221,15 +1220,21 @@ function elmTipos() {
   (_elElementos || []).forEach(function(e) { var t = String(e.tipo || '').trim(); if (t) cont[t] = (cont[t] || 0) + 1; });
   return Object.keys(cont).sort(function(a, b) { return (cont[b] - cont[a]) || a.localeCompare(b, 'pt'); }).map(function(t) { return { id: t, titulo: t, meta: cont[t] + (cont[t] === 1 ? ' elemento' : ' elementos') }; });
 }
-// tipo sugerido: o mais recorrente no MESMO nível do novo elemento (nível do pai + 1)
+// tipo sugerido: o mais recorrente entre os irmãos (filhos do mesmo pai); sem irmãos, o mais recorrente no mesmo nível (nível do pai + 1)
 function elmTipoSugerido(idPai) {
-  var porId = {};
-  (_elElementos || []).forEach(function(e) { porId[String(e.id)] = e; });
+  var porId = {}, els = _elElementos || [];
+  els.forEach(function(e) { porId[String(e.id)] = e; });
   var nivel = function(id) { var n = 0, a = id, p = 0; while (a && porId[String(a)] && p++ < 60) { n++; a = porId[String(a)].idPai; } return n; };
-  var alvo = idPai ? nivel(idPai) + 1 : 1, cont = {}, melhor = '', max = 0;
-  (_elElementos || []).forEach(function(e) { var t = String(e.tipo || '').trim(); if (t && nivel(e.id) === alvo) cont[t] = (cont[t] || 0) + 1; });
-  Object.keys(cont).forEach(function(t) { if (cont[t] > max) { max = cont[t]; melhor = t; } });
-  return melhor;
+  var maisRecorrente = function(lista) {
+    var cont = {}, melhor = '', max = 0;
+    lista.forEach(function(e) { var t = String(e.tipo || '').trim(); if (t) cont[t] = (cont[t] || 0) + 1; });
+    Object.keys(cont).forEach(function(t) { if (cont[t] > max) { max = cont[t]; melhor = t; } });
+    return melhor;
+  };
+  var irmaos = els.filter(function(e) { return String(e.idPai || '') === String(idPai || ''); });
+  if (irmaos.length) return maisRecorrente(irmaos);
+  var alvo = idPai ? nivel(idPai) + 1 : 1;
+  return maisRecorrente(els.filter(function(e) { return nivel(e.id) === alvo; }));
 }
 // a cor segue o tipo até ser escolhida à mão; tipo novo sugere uma cor ainda não usada no plano
 function elmCorPeloTipo() {
@@ -1355,6 +1360,15 @@ function elmTrilha() {
   }).join('');
   elmEl('elm-passo').textContent = (passos.indexOf(elmEtapa) + 1) + ' de ' + passos.length;
   uiWizardContexto(elmEl('elm-contexto'), elmEtapa === passos[0] ? '' : [elmEl('elm-nome').value.trim(), elmEl('elm-titulo-el').value.trim()].filter(Boolean).join(' · '));
+  elmRodape();
+}
+// Salvar aparece em qualquer etapa assim que todos os obrigatórios estão preenchidos (na última, sempre); com ele à vista, Continuar passa a fantasma, como Voltar e Cancelar
+function elmRodape() {
+  var passos = elmPassos(), ultima = passos.indexOf(elmEtapa) === passos.length - 1, pronto = ultima || passos.every(elmCompleta);
+  elmEl('elm-continuar').classList.toggle('hidden', ultima);
+  elmEl('elm-continuar').classList.toggle('ds-btn--primary', !pronto);
+  elmEl('elm-continuar').classList.toggle('ds-btn--ghost', pronto);
+  elmEl('elm-salvar').classList.toggle('hidden', !pronto);
 }
 
 function elmRender(sentido) {
@@ -1365,11 +1379,8 @@ function elmRender(sentido) {
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === elmEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
   });
-  var ultima = pos === passos.length - 1;
   elmEl('elm-etapa-titulo').textContent = ELM_ETAPAS[elmEtapa];
   elmEl('elm-voltar').classList.toggle('hidden', pos === 0);
-  elmEl('elm-continuar').classList.toggle('hidden', ultima);
-  elmEl('elm-salvar').classList.toggle('hidden', !ultima);
   elmEl('elm-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
   elmEl('elm-rolagem').scrollTop = 0;
   elmTrilha();
@@ -2265,6 +2276,19 @@ function atualizarConteudoPlano() {
     showMessage('error', 'Erro ao atualizar', escapeHtml(err.message));
     renderizarTabelaEstrutura();
   });
+}
+
+// A aba Indicadores releu os indicadores (criou, editou, excluiu): a contagem por elemento (elemento principal,
+// como em apiGetAbaElementos) sai da lista nova e a tabela se redesenha só se alguma mudou
+function elAtualizarQtdIndicadores(indicadores) {
+  if (!_elCarregado) return;
+  var qtd = {}, mudou = false;
+  (indicadores || []).forEach(function(i) { if (i.idElemento) qtd[String(i.idElemento)] = (qtd[String(i.idElemento)] || 0) + 1; });
+  _elElementos.forEach(function(e) {
+    var n = qtd[String(e.id)] || 0;
+    if (Number(e.qtdIndicadores || 0) !== n) { e.qtdIndicadores = n; mudou = true; }
+  });
+  if (mudou) _elReRenderizarModoAtivo();
 }
 
 function _elIniciar() {

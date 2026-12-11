@@ -32,7 +32,7 @@
 
 
 <!-- ARQUIVO: app_indicadores_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,campo-acao,campo-data,campo-numero-unidade,campo-texto,campo-url,campos-condicionais,contador,contexto,destaque,etapa-recusas,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:acordeao,area-texto,aviso,campo-acao,campo-data,campo-numero-unidade,campo-texto,campo-url,campos-condicionais,contador,contexto,destaque,etapa-recusas,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
@@ -182,7 +182,7 @@
             <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-5">
               <div class="ds-field">
                 <label class="ds-label" for="imd-base">Índice base <span class="material-symbols-outlined ds-info" tabindex="0" data-title="O valor mais recente antes do início deste plano.">info</span></label>
-                <input type="text" id="imd-base" class="ds-input" maxlength="100" placeholder="Ex.: 45%">
+                <input type="number" id="imd-base" class="ds-input" step="any" inputmode="decimal" placeholder="Ex.: 45">
                 <div class="ds-campo-rodape">
                   <span class="ds-contador"></span>
                 </div>
@@ -196,6 +196,36 @@
                 <input type="url" id="imd-fonte" class="ds-input" maxlength="2000" placeholder="Ex.: https://sigaa.ufpa.br/relatorios">
                 <div class="ds-campo-rodape">
                   <span class="ds-contador"></span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 6 DETALHES (só opcionais: opcional nunca leva rótulo) — do dono do indicador, iguais em todo plano que o usa; grupos recolhidos, o que estiver preenchido abre ao editar -->
+            <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-6">
+              <div class="ds-acordeao ds-wizard__largo">
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="imdAcordeao(this)">
+                    <span class="material-symbols-outlined">balance</span><span class="ds-acordeao__titulo">Justificativa</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><textarea id="imd-justificativa" class="ds-textarea" rows="2" minlength="10" maxlength="500" aria-label="Justificativa"></textarea><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
+                </div>
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="imdAcordeao(this)">
+                    <span class="material-symbols-outlined">route</span><span class="ds-acordeao__titulo">Metodologia</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><textarea id="imd-metodologia" class="ds-textarea" rows="2" minlength="10" maxlength="500" aria-label="Metodologia"></textarea><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
+                </div>
+                <div class="ds-acordeao__item">
+                  <button type="button" class="ds-acordeao__cab" aria-expanded="false" data-on-click="ui.chamar" data-chamada-click="imdAcordeao(this)">
+                    <span class="material-symbols-outlined">subject</span><span class="ds-acordeao__titulo">Descrição complementar</span><span class="material-symbols-outlined ds-acordeao__seta">add</span>
+                  </button>
+                  <div class="ds-acordeao__corpo"><div class="ds-acordeao__conteudo">
+                    <div class="ds-field"><textarea id="imd-descricao" class="ds-textarea" rows="2" minlength="10" maxlength="500" aria-label="Descrição complementar"></textarea><div class="ds-campo-rodape"><span class="ds-contador"></span></div></div>
+                  </div></div>
                 </div>
               </div>
             </section>
@@ -219,12 +249,12 @@
 // Modal do indicador (criar, editar, usar existente, consolidar). O servidor impõe de novo toda regra daqui (apiSalvarIndicador / apiAtualizarIndicador).
 // Entrada única: imdAbrir({ idElemento }) cria a partir de um elemento; imdAbrir({}) cria escolhendo o elemento; imdAbrir({ idIndicador }) edita;
 // imdAbrirCorrecao(id, recusa) edita um indicador recusado na análise, começando pela etapa Recusas.
-var IMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Consolidação', 'Responsáveis', 'Referência'];
+var IMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Consolidação', 'Responsáveis', 'Referência', 'Detalhes'];
 var IMD_ETAPA_CONSOLIDACAO = 3;   // só entra na trilha com "Consolidar" ligado
 var IMD_GRUPO_MESMO_PLANO = '__mesmo_plano__';
 var IMD_ROTULO_LIGACAO = { PAI: 'Elemento pai', FILHO: 'Elemento filho', RELACIONADO: 'Relacionado' };
 // campos da definição: travados quando o indicador vem de "Usar existente" (nome, medida e linha de base são do indicador existente)
-var IMD_CAMPOS_DEFINICAO = ['imd-formula', 'imd-unidade', 'imd-interp', 'imd-freq', 'imd-regra', 'imd-intervalo', 'imd-intervalo-unid', 'imd-fonte', 'imd-base', 'imd-data'];
+var IMD_CAMPOS_DEFINICAO = ['imd-formula', 'imd-unidade', 'imd-interp', 'imd-freq', 'imd-regra', 'imd-intervalo', 'imd-intervalo-unid', 'imd-fonte', 'imd-base', 'imd-data', 'imd-justificativa', 'imd-metodologia', 'imd-descricao'];
 
 var imdEtapa = 0, imdSaiu = {}, imdSel = null, imdTimer = null, imdSalvando = false;
 var imdEdicao = false, imdIdEdicao = '', imdUltimaAlteracao = 0;
@@ -545,7 +575,8 @@ function imdAbrir(op) {
   imdAtualizarGrupos();
 
   if (ind) imdPreencherEdicao(ind);
-  else imdSel.resp.setLista(imdRespDoElemento(imdElementosDoPlano().find(function(e) { return String(e.id) === String(idElemento); })));
+  else imdPreencherDetalhes({});
+  if (!ind) imdSel.resp.setLista(imdRespDoElemento(imdElementosDoPlano().find(function(e) { return String(e.id) === String(idElemento); })));
 
   imdUsar(null);
   imdEl('imd-usar').classList.toggle('hidden', imdEdicao);
@@ -583,9 +614,22 @@ function imdPreencherEdicao(ind) {
   imdEl('imd-inicio').value = ind.inicioContinuo || '';
   imdEl('imd-regra').value = ind.regraAgregacao || 'ULTIMO';
   imdEl('imd-data').value = ind.dataReferencia || '';
-  imdEl('imd-base').value = ind.indiceBase || '';
+  imdEl('imd-base').value = ind.indiceBase == null ? '' : String(Number(ind.indiceBase));
   imdEl('imd-fonte').value = ind.fonteDados || '';
+  imdPreencherDetalhes(ind);
 }
+// Detalhes (justificativa, metodologia, descrição complementar): são da definição; abre o grupo que tem conteúdo
+function imdPreencherDetalhes(fonte) {
+  imdEl('imd-justificativa').value = fonte.justificativa || '';
+  imdEl('imd-metodologia').value = fonte.metodologia || '';
+  imdEl('imd-descricao').value = fonte.descricaoComplementar || '';
+  imdSecao(IMD_ETAPAS.indexOf('Detalhes')).querySelectorAll('.ds-acordeao__item').forEach(function(i) {
+    var aberto = !!i.querySelector('.ds-textarea').value.trim();
+    i.classList.toggle('is-aberto', aberto); i.querySelector('.ds-acordeao__cab').setAttribute('aria-expanded', String(aberto));
+  });
+}
+// ---------- grupo recolhido: o cabeçalho abre e fecha ----------
+function imdAcordeao(cab) { var item = cab.closest('.ds-acordeao__item'), aberto = item.classList.toggle('is-aberto'); cab.setAttribute('aria-expanded', String(aberto)); }
 function imdFechar() { clearTimeout(imdTimer); if (imdSusp) imdSusp.fechar(true); imdEl('imd-modal').classList.add('hidden'); desbloquearFundo(); }
 // Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
 function imdMudou() { imdAlterado = true; imdTrilha(); imdAvisoVersao(); }
@@ -605,7 +649,7 @@ function imdAplicarTrava() {
 
 // Nome e medida são do dono do indicador (§5.2): na edição de quem não é dono ficam só para leitura; quem usa e quer medir diferente cria um seu
 // a partir deste (ação da aba). O servidor recusa do mesmo jeito.
-var IMD_CAMPOS_MEDIDA = ['imd-formula', 'imd-unidade', 'imd-interp', 'imd-freq', 'imd-regra', 'imd-intervalo', 'imd-intervalo-unid', 'imd-fonte'];
+var IMD_CAMPOS_MEDIDA = ['imd-formula', 'imd-unidade', 'imd-interp', 'imd-freq', 'imd-regra', 'imd-intervalo', 'imd-intervalo-unid', 'imd-fonte', 'imd-justificativa', 'imd-metodologia', 'imd-descricao'];
 function imdDefinicaoEmEdicao() { var i = imdIndEmEdicao(); return (i && i.definicao) || null; }
 function imdAplicarDono() {
   var d = imdDefinicaoEmEdicao(), naoDono = !!(d && !d.ehDono);
@@ -731,6 +775,15 @@ function imdTrilha() {
   var passos = imdPassos();
   imdEl('imd-passo').textContent = (passos.indexOf(imdEtapa) + 1) + ' de ' + passos.length;
   uiWizardContexto(imdEl('imd-contexto'), imdEtapa === passos[0] ? '' : imdEl('imd-nome').value);
+  imdRodape();
+}
+// Salvar aparece em qualquer etapa assim que todos os obrigatórios estão preenchidos (na última, sempre); com ele à vista, Continuar passa a fantasma, como Voltar e Cancelar
+function imdRodape() {
+  var passos = imdPassos(), ultima = passos.indexOf(imdEtapa) === passos.length - 1, pronto = ultima || passos.every(imdCompleta);
+  imdEl('imd-continuar').classList.toggle('hidden', ultima);
+  imdEl('imd-continuar').classList.toggle('ds-btn--primary', !pronto);
+  imdEl('imd-continuar').classList.toggle('ds-btn--ghost', pronto);
+  imdEl('imd-salvar').classList.toggle('hidden', !pronto);
 }
 
 function imdRender(sentido) {
@@ -741,11 +794,8 @@ function imdRender(sentido) {
     p.classList.remove('ds-wizard__painel--frente', 'ds-wizard__painel--tras');
     if (k === imdEtapa && sentido) { void p.offsetWidth; p.classList.add(sentido > 0 ? 'ds-wizard__painel--frente' : 'ds-wizard__painel--tras'); }
   });
-  var ultima = pos === passos.length - 1;
   imdEl('imd-etapa-titulo').textContent = IMD_ETAPAS[imdEtapa];
   imdEl('imd-voltar').classList.toggle('hidden', pos === 0);
-  imdEl('imd-continuar').classList.toggle('hidden', ultima);
-  imdEl('imd-salvar').classList.toggle('hidden', !ultima);
   imdEl('imd-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
   imdEl('imd-rolagem').scrollTop = 0;
   imdAtualizarFormulaCons();
@@ -855,6 +905,7 @@ function imdPreencherDeDefinicao(def) {
   imdEl('imd-intervalo-unid').value = def.intervaloUnidade || 'Dias';
   imdEl('imd-regra').value = def.regraAgregacao || 'ULTIMO';
   imdEl('imd-fonte').value = def.fonteDados || '';
+  imdPreencherDetalhes(def);
   imdEl('imd-base').value = def.linhaBase ? String(def.linhaBase.valor) : '';
   imdEl('imd-data').value = def.linhaBase ? def.linhaBase.data : '';
   imdLimparErro(imdEl('imd-nome'));
@@ -968,6 +1019,7 @@ function imdPayload() {
     nome: imdEl('imd-nome').value, formula: imdEl('imd-formula').value, unidade: imdEl('imd-unidade').value, interpretacao: imdEl('imd-interp').value,
     frequencia: imdEl('imd-freq').value, dataReferencia: imdEl('imd-data').value, intervaloQtd: imdEl('imd-intervalo').value, intervaloUnidade: imdEl('imd-intervalo-unid').value,
     inicioContinuo: imdEl('imd-inicio').value, regraAgregacao: imdEl('imd-regra').value, indiceBase: imdEl('imd-base').value, fonteDados: imdEl('imd-fonte').value.trim(),
+    justificativa: imdEl('imd-justificativa').value, metodologia: imdEl('imd-metodologia').value, descricaoComplementar: imdEl('imd-descricao').value,
     idElementoVinculado: imdElementoPrincipal(),
     responsaveis: imdSel.resp.getLista().map(function(r) { return { id: r.id, tipo: r.tipo }; })
   };
@@ -1148,7 +1200,8 @@ function imdTeclado(e) {
       <!-- Revisão item a item: decisão sobre os selecionados; só aparecem na análise, para quem revisa -->
       <button type="button" class="ds-icon-action js-ina-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="inaRevAprovarSelecionados()" data-title="Aprovar selecionados" aria-label="Aprovar selecionados"><span class="material-symbols-outlined">check</span></button>
       <button type="button" class="ds-icon-action js-ina-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="inaRevRecusarSelecionados()" data-title="Recusar selecionados" aria-label="Recusar selecionados"><span class="material-symbols-outlined">cancel</span></button>
-      <button type="button" class="ds-icon-action ds-icon-action--perigo" data-on-click="app_indicadores_aba.12" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>
+      <div id="ina-selecao-acoes"></div>
+      <button type="button" class="ds-icon-action ds-icon-action--perigo" id="ina-excluir-sel" data-on-click="app_indicadores_aba.12" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>
     </div>
 
     <!-- À direita (some no celular): modos de visualização, exercício e o botão da aba (dividido: ação + seta com as opções; no celular as ações vão para o botão flutuante da página) -->
@@ -1252,7 +1305,8 @@ var estadoAbaIndicadores = {
   decisao: '',
   ordem: 'prioridade', dir: 'asc',
   paginaAtual: 1, itensPorPagina: 10,
-  qtdMobile: 20
+  qtdMobile: 20,
+  congelados: {}   // id → o item como estava antes de gravar metas nele: a ordem usa esse, e o indicador fica onde estava até a lista ser relida
 };
 var inaAbertos = {};
 var inaSel = null;   // seleção de itens: comportamento único do design system (uiSelecaoLista)
@@ -1313,6 +1367,12 @@ function _inaAcoes(i, semDestaque) {
     return semDestaque ? Object.assign({}, a, { principal: false }) : a;
   });
 }
+// Faixa de seleção: um indicador marcado tem as mesmas ações da linha; vários, só as que valem para todos (Excluir)
+function inaSelecaoAcoes(qtd, ids) {
+  var item = qtd === 1 ? estadoAbaIndicadores.itens.filter(function(x) { return x.id === String(ids[0]); })[0] : null;
+  document.getElementById('ina-selecao-acoes').innerHTML = item ? acoesLinhaHTML('inasel-' + item.id, _inaAcoes(item), { maxDireto: 6 }) : '';
+  document.getElementById('ina-excluir-sel').classList.toggle('hidden', !!item || !_indPermiteEdicao());
+}
 // Ação do item que pede ação (botão da célula de decisão; 1º item da gaveta no celular)
 function inaAcaoAlerta(id) {
   var i = estadoAbaIndicadores.itens.filter(function(x) { return x.id === String(id); })[0];
@@ -1359,7 +1419,7 @@ function initAbaIndicadores() {
     inaRender(true);
   });
   if (!inaSel) inaSel = uiSelecaoLista({ tabela: tabela, corpo: document.getElementById('ina-tbody'), filtros: document.getElementById('ina-filtros-normal'), selecao: document.getElementById('ina-filtros-selecao'),
-    texto: document.getElementById('ina-selecao-texto'), todos: document.getElementById('ina-chk-todos'), rotuloTodos: document.getElementById('ina-rotulo-todos'), caixas: '.js-ina-chk', conjunto: inaConjunto });
+    texto: document.getElementById('ina-selecao-texto'), todos: document.getElementById('ina-chk-todos'), rotuloTodos: document.getElementById('ina-rotulo-todos'), caixas: '.js-ina-chk', conjunto: inaConjunto, aoMudar: inaSelecaoAcoes });
   uiAtalhosLista({
     pagina: document.getElementById('ina-secao'),
     corpo: document.getElementById('ina-tbody'),
@@ -1397,8 +1457,8 @@ function _inaPassa(i) {
 }
 function _inaFiltrados() {
   var e = estadoAbaIndicadores;
-  var k = e.ordem, f = e.dir === 'asc' ? 1 : -1;
-  return e.itens.filter(_inaPassa).sort(function(a, b) { var x = a[k], y = b[k]; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR')) * f; });
+  var k = e.ordem, f = e.dir === 'asc' ? 1 : -1, c = e.congelados;
+  return e.itens.filter(_inaPassa).sort(function(a, b) { var x = (c[a.id] || a)[k], y = (c[b.id] || b)[k]; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR')) * f; });
 }
 // há busca ou filtro aplicado (decide a mensagem do vazio, "Limpar filtros" e o Reorganizar)
 function _inaFiltrando() {
@@ -1704,7 +1764,7 @@ function inaLimparFiltros() {
 // Outro plano: tudo da aba volta ao início (filtros, ordem, abertos, seleção, painel e revisão)
 function inaReiniciar() {
   var e = estadoAbaIndicadores;
-  e.itens = []; e.busca = ''; e.resp = ''; e.elem = ''; e.decisao = ''; e.ordem = 'prioridade'; e.dir = 'asc'; e.itensPorPagina = 10;
+  e.itens = []; e.busca = ''; e.resp = ''; e.elem = ''; e.decisao = ''; e.ordem = 'prioridade'; e.dir = 'asc'; e.itensPorPagina = 10; e.congelados = {};
   _inaVoltarAoInicio();
   inaAbertos = {};
   if (inaSel) inaSel.limpar();
@@ -1778,7 +1838,15 @@ function _inaDetalhesHTML(p) {
       return (_indEhAnual(m.periodo) ? '' : escapeHtml(_IND_PER_CURTO[m.periodo] || m.periodo) + ' ') + escapeHtml(_indValorUnidadeTxt(m.valor, p.unidade));
     }).join(' · ') : '', 'Metas');
   }).join('');
-  var definirMetas = _indPermiteMetas(p) ? '<button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ind.27" data-aclick0="' + escapeHtml(String(p.id)) + '"><span class="material-symbols-outlined">add</span>Definir metas</button>' : '';
+  // Ações: as da linha (sem Detalhes, que é este painel, e sem as desabilitadas), com a ação do alerta à frente quando ela não está entre elas
+  var item = estadoAbaIndicadores.itens.filter(function(x) { return x.id === id; })[0], acoes = [];
+  if (item) {
+    acoes = _inaAcoes(item).filter(function(a) { return !a.oculto && !a.desabilitado && a.icone !== 'right_panel_open'; });
+    if (item.alerta && !acoes.some(function(a) { return a.rotulo === item.alerta.acao; })) acoes.unshift({ icone: item.alerta.icone, rotulo: item.alerta.acao, onclick: "inaAcaoAlerta('" + escapeJsAttr(id) + "')" });
+  }
+  var acoesHtml = acoes.length ? '<div class="ds-cluster">' + acoes.map(function(a) {
+    return '<button type="button" class="ds-btn ' + (a.perigo ? 'ds-btn--danger' : 'ds-btn--glass-secondary') + ' ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(a.onclick) + '"><span class="material-symbols-outlined">' + a.icone + '</span>' + escapeHtml(a.rotulo) + '</button>';
+  }).join('') + '</div>' : '';
   var q = "'" + id + "'";
   var revisao = !inaRev ? '' : uiRevisaoPainelHTML({ id: 'ina-painel-rev-' + id, estado: inaRevEstado(id), emAnalise: inaRevEmAnalise(), campoRotulo: inaCampoRotulo,
     botoesPend: inaRevBotoesPend(q), corrigir: inaRevPodeCorrigir(id) ? inaRevBotaoCorrigir(q) : '',
@@ -1795,9 +1863,11 @@ function _inaDetalhesHTML(p) {
       + linha('Interpretação', p.interpretacao, '', 'Interpretacao')
       + linha('Frequência', _indFreqTxt(p), '', 'Frequencia')
       + linha('Data de referência', p.dataReferenciaFmt)
-      + linha('Índice base', p.indiceBase ? _indValorUnidadeTxt(p.indiceBase, p.unidade) : '')
+      + linha('Índice base', p.indiceBase != null && p.indiceBase !== '' ? _indValorUnidadeTxt(Number(p.indiceBase), p.unidade) : '')
       + linha('Fonte de dados', p.fonteDados, fonteUrl ? '<a class="ds-link" href="' + escapeHtml(fonteUrl) + '" target="_blank" rel="noopener" data-title="Abrir fonte de dados em nova aba">' + escapeHtml(p.fonteDados) + '</a>' : ''))
-    + secao('Metas', (metas || linha('Metas', 'Nenhuma meta definida')) + definirMetas);
+    + secao('Detalhamento', texto('Justificativa', p.justificativa) + texto('Metodologia', p.metodologia) + texto('Descrição complementar', p.descricaoComplementar))
+    + secao('Metas', metas || linha('Metas', 'Nenhuma meta definida'))
+    + secao('Ações', acoesHtml);
 }
 
 // ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
@@ -2105,6 +2175,7 @@ _indicadoresSDK.aoContexto(function(ctx) {
       inaRender();
       _indicadoresSDK.reportarDados({ indicadores: _indIndicadores, indicadoresSuperiores: _indIndicadoresSuperiores, metas: _indMetas });
       _indicadoresSDK.reportarContagem(_indIndicadores.length);
+      _indReportarAlerta();
     }
     return;
   }
@@ -2509,10 +2580,23 @@ function _indAplicarResposta(res) {
       metas: _indMetas
     });
     _indicadoresSDK.reportarContagem(_indIndicadores.length);
+    _indReportarAlerta();
   Object.keys(_indGrades).forEach(function(id) {
     var ind = _indIndicadores.filter(function(i) { return String(i.id) === id; })[0];
     if (!ind || !_indGrades[id].dados || Number(ind.ultimaAlteracao) !== Number(_indGrades[id].dados.ultimaAlteracao)) delete _indGrades[id];
   });
+}
+
+// alerta (âmbar) da aba: indicadores sem elemento + indicadores sem meta (mesma soma feita por apiGetContagensAbas)
+function _indReportarAlerta() {
+  var comMeta = {};
+  _indMetas.forEach(function(m) { comMeta[String(m.idIndicador)] = true; });
+  var semElemento = _indIndicadores.filter(function(i) { return !i.idElemento; }).length;
+  var semMeta = _indIndicadores.filter(function(i) { return i.idElemento && !comMeta[String(i.id)]; }).length;
+  var partes = [];
+  if (semElemento) partes.push(semElemento + (semElemento === 1 ? ' indicador sem elemento' : ' indicadores sem elemento'));
+  if (semMeta) partes.push(semMeta + (semMeta === 1 ? ' indicador sem meta' : ' indicadores sem meta'));
+  _indicadoresSDK.reportarAlerta(semElemento + semMeta, partes.join(' · '));
 }
 
 // Depois de gravar metas: relê os dados do plano sem redesenhar a tabela (o foco fica onde está) e atualiza só a linha do indicador e o painel.
@@ -2520,8 +2604,10 @@ function _indSincronizar(id) {
   var idPlano = String(_indCtx.idPlano);
   _indicadoresSDK.chamar('apiGetAbaIndicadores', idPlano).then(function(res) {
     if (String(_indCtx.idPlano) !== idPlano) return;   // outro plano foi aberto enquanto lia
+    var e = estadoAbaIndicadores, antes = e.itens.filter(function(x) { return x.id === String(id); })[0];
+    if (antes && !e.congelados[antes.id]) e.congelados[antes.id] = antes;   // gravar meta não muda o lugar do indicador na lista: só a próxima leitura da aba reordena
     _indAplicarResposta(res);
-    estadoAbaIndicadores.itens = _inaMapear();
+    e.itens = _inaMapear();
     inaAtualizarLinha(id);
     if (inaPainelId) { var ip = _indPorId(inaPainelId); if (ip) inaDetalhes(inaPainelId); }
   });
@@ -2530,6 +2616,7 @@ function _indSincronizar(id) {
 function _indIniciar() {
   if (!_indCtx || !_indCtx.idPlano) return;
   _indCarregando = true;
+  estadoAbaIndicadores.congelados = {};
   initAbaIndicadores();
   var tbody = document.getElementById('ina-tbody');
   if (tbody) tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + document.querySelectorAll('#ina-tabela thead th').length + '">' + esqueletoListaHTML(_indCarregado ? 'Atualizando indicadores…' : '') + '</td></tr>';
