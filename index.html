@@ -22066,18 +22066,18 @@ uiRegistrarAcoes('pages_modelo_scratch', {
     <div class="ds-painel-lateral__corpo" id="indg-painel-corpo"></div>
   </aside>
 
-  <!-- MODAL PEQUENO: transferir a propriedade (escolher a unidade) ou responder a oferta recebida (aceitar ou recusar) -->
-  <div id="indg-oferta" class="modal-overlay hidden" data-fechar="indgOfertaFechar" data-on-click="pages_indicadores.50">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="indg-oferta-titulo">
+  <!-- MODAL PEQUENO: transferir a propriedade (escolher a unidade), responder a oferta recebida (aceitar ou recusar) ou confirmar o valor de um consolidado divergente -->
+  <div id="indg-pequeno" class="modal-overlay hidden" data-fechar="indgPequenoFechar" data-on-click="pages_indicadores.50">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="indg-pequeno-titulo">
       <div class="modal-header">
-        <h3 id="indg-oferta-titulo">Transferir a propriedade</h3>
+        <h3 id="indg-pequeno-titulo">Transferir a propriedade</h3>
         <button type="button" class="btn-icon-close" data-on-click="pages_indicadores.51" data-title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
       </div>
-      <div class="modal-body"><div id="indg-oferta-corpo" class="ds-stack ds-stack--3"></div></div>
+      <div class="modal-body"><div id="indg-pequeno-corpo" class="ds-stack ds-stack--3"></div></div>
       <div class="modal-footer">
         <button type="button" class="ds-btn ds-btn--ghost" data-on-click="pages_indicadores.51">Cancelar</button>
-        <button type="button" class="ds-btn ds-btn--secondary hidden" id="indg-oferta-recusar" data-on-click="pages_indicadores.54">Recusar</button>
-        <button type="button" class="ds-btn ds-btn--primary" id="indg-oferta-confirmar" data-on-click="pages_indicadores.52"><span class="material-symbols-outlined">send</span>Oferecer</button>
+        <button type="button" class="ds-btn ds-btn--secondary hidden" id="indg-pequeno-recusar" data-on-click="pages_indicadores.54">Recusar</button>
+        <button type="button" class="ds-btn ds-btn--primary" id="indg-pequeno-confirmar" data-on-click="pages_indicadores.52"><span class="material-symbols-outlined">send</span>Oferecer</button>
       </div>
     </div>
   </div>
@@ -22162,10 +22162,9 @@ function _indgAlerta(i) {
   if (of) return { tom: 'info', texto: 'Oferta enviada a ' + unid(of.destino), acao: 'Cancelar oferta', icone: 'cancel', destino: { tipo: 'oferta', oferta: of, nome: i.nome } };
   if (i.tipo !== 'CONSOLIDADO') return null;
   var alvos = i.meusAlvos || [], por = function(c) { return alvos.filter(function(a) { return a.codigoMotivo === c; })[0]; };
-  var semPlano = por('SEM_PLANO'), semVinculo = por('SEM_VINCULO'), antiga = por('VERSAO_ANTIGA');
+  var semPlano = por('SEM_PLANO'), semVinculo = por('SEM_VINCULO');
   if (semPlano) return { tom: 'warning', texto: 'Sem plano com o indicador', acao: 'Incluir em um plano', icone: 'account_tree', destino: { tipo: 'planos' } };
   if (semVinculo) return { tom: 'warning', texto: 'Plano sem vínculo com o plano da criadora', acao: 'Vincular plano', icone: 'link', destino: { tipo: 'plano', id: semVinculo.idPlano, aba: 'vinculos' } };
-  if (antiga) return { tom: 'warning', texto: 'Indicador em versão antiga', acao: 'Atualizar versão', icone: 'speed', destino: { tipo: 'plano', id: antiga.idPlano, aba: 'metas' } };
   if (i.podeGerir && i.planosDaCriadora === 0) return { tom: 'warning', texto: 'Sem uso em plano', acao: 'Incluir em um plano', icone: 'account_tree', destino: { tipo: 'planos' } };
   return null;
 }
@@ -22173,18 +22172,7 @@ function indgAcaoAlerta(id) {
   var item = estadoPaginaIndicadores.itens.filter(function(x) { return x.id === String(id); })[0];
   var d = item && item.alerta && item.alerta.destino;
   if (!d) return;
-  if (d.tipo === 'migrar') {
-    if (d.podeMigrar) {
-      showConfirm('Migrar versão do indicador?', 'Atualizar <strong>' + escapeHtml(d.nome) + '</strong> neste plano da v' + d.versaoAtual + ' para a versão vigente (v' + d.versaoVigente + ')?', function() {
-        _indgChamar('apiMigrarUsoConsolidado', d.idUso, 'Versão atualizada', 'O uso foi migrado para a versão vigente.');
-      });
-    } else {
-      showConfirm('Plano fora de revisão', 'Para migrar <strong>' + escapeHtml(d.nome) + '</strong> para a v' + d.versaoVigente + ', o plano precisa estar em elaboração, análise ou revisão. Deseja abrir o plano agora?', function() {
-        indgAbrirPlano(d.idPlano);
-      });
-    }
-    return;
-  }
+  if (d.tipo === 'divergencia') { indgDivergenciaAbrir(d.idUso, d.nome); return; }
   if (d.tipo === 'oferta') {
     if (d.oferta.direcao === 'RECEBIDA') indgOfertaResponder(d.oferta, d.nome);
     else showConfirm('Cancelar oferta?', 'Cancelar a oferta de <strong>' + escapeHtml(d.nome) + '</strong> a ' + escapeHtml(d.oferta.destino ? (d.oferta.destino.sigla || d.oferta.destino.nome) : '') + '? O indicador continua com a sua unidade.', function() {
@@ -22218,7 +22206,7 @@ function _indgItens() {
     var qtdVisiveis = e.exercicio ? (i.usosVisiveisPorExercicio[e.exercicio] || 0) : i.qtdUsosVisiveis;
     var defasados = passado ? 0 : i.usosDefasados;
     if (defasados > 0) avisos.prazo = { tom: 'info', texto: defasados + (defasados === 1 ? ' uso em versão anterior' : ' usos em versão anterior') };
-    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: doAno.frequencia, qtdUso: qtdVisiveis, temUsos: qtdVisiveis > 0, nomesPlanos: i.nomesPlanos || [], usosAMigrar: passado ? 0 : i.usosAMigrar, criador: i.criadoPor || '—',
+    var pai = { id: String(i.idDefinicao), nivel: 0, codigo: '', nome: i.nome, tipo: i.tipo === 'CONSOLIDADO' ? 'Consolidado' : 'Comum', cons: i.tipo === 'CONSOLIDADO', freq: doAno.frequencia, qtdUso: qtdVisiveis, temUsos: qtdVisiveis > 0, nomesPlanos: i.nomesPlanos || [], criador: i.criadoPor || '—',
       status: _indgSituacao(i), cobertura: _indgCobertura(i, e.exercicio), resp: i.dono ? (i.dono.sigla || i.dono.nome) : '', respTipo: i.tipoDono === 'USER' ? 'USER' : 'UNIDADE', prazo: String(doAno.numero || ''), prazoTxt: doAno.numero ? 'v' + doAno.numero : '—',
       avisos: avisos, alerta: lx || passado ? null : _indgAlerta(i), usosPorExercicio: i.usosPorExercicio || {}, classe: i.classe, atribuido: !!i.atribuidoAMim, podeGerir: !!i.podeGerir, compartilhado: !!i.compartilhado, descontinuada: !!i.descontinuada, lixeira: !!lx,
       idPlanoEdicao: i.idPlanoRaiz || '', deUnidade: i.tipoDono !== 'USER', oferta: i.oferta || null, temUso: !!i.temUso };
@@ -22228,17 +22216,11 @@ function _indgItens() {
       var defasada = !passado && u.statusPlano !== 'Finalizado' && !!(u.numeroVersao && i.numeroVersao && Number(u.numeroVersao) < Number(i.numeroVersao));
       var avisosUso = {}, alertaUso = null;
       if (u.versaoDescontinuada && !passado && u.statusPlano !== 'Finalizado') avisosUso.prazo = { tom: 'warning', texto: 'Versão descontinuada' };
-      else if (defasada) {
-        if (pai.cons) {
-          if (u.podeGerir) {
-            alertaUso = { tom: 'warning', texto: 'Versão v' + u.numeroVersao + ' (vigente é v' + i.numeroVersao + ')', acao: 'Migrar', icone: 'speed',
-              destino: { tipo: 'migrar', idUso: u.idIndicador, idPlano: u.idPlano, podeMigrar: !!u.podeMigrar, nome: i.nome, versaoAtual: u.numeroVersao, versaoVigente: i.numeroVersao } };
-          } else {
-            avisosUso.prazo = { tom: 'warning', texto: 'Vigente: v' + i.numeroVersao };
-          }
-        } else {
-          avisosUso.prazo = { tom: 'info', texto: 'Vigente: v' + i.numeroVersao };
-        }
+      else if (defasada) avisosUso.prazo = { tom: 'info', texto: 'Vigente: v' + i.numeroVersao };   // o consolidado passa a versão à cadeia sozinho (§21); aqui só fica o que espera a revisão ou o comum
+      // uso-raiz do consolidado com o oficial diferente do calculado (§8.7): quem tem papel de validação confirma qual vale; os outros só veem
+      if (u.divergencias > 0 && !passado) {
+        if (u.podeConfirmar) alertaUso = { tom: 'warning', texto: 'Valores divergentes', acao: 'Confirmar valor', icone: 'rule', destino: { tipo: 'divergencia', idUso: u.idIndicador, nome: i.nome } };
+        else avisosUso.nome = { tom: 'warning', texto: 'Valores divergentes' };
       }
       return { id: 'u' + u.idIndicador, idUso: u.idIndicador, exercicios: u.exercicios || [], idRaiz: u.idRaiz && presentes[u.idRaiz] ? u.idRaiz : '', raiz: !!u.raiz, nivel: 1, doPai: pai, codigo: '', nome: u.nomePlano || u.siglaPlano, siglaPlano: u.siglaPlano,
         tipo: u.tipoPlano || '', qtdUso: pai.cons ? 0 : null, criador: u.criadoPor || '—', status: u.statusPlano, resp: u.responsavel, respTipo: u.tipoResponsavel === 'USER' ? 'USER' : 'UNIDADE',
@@ -22381,7 +22363,7 @@ function _indgPassa(i) {
     // a definição também passa pelo nome de um plano em que é usada (nomesPlanos: os usos ainda podem não ter sido carregados)
     !termo || b.nome.toLowerCase().indexOf(termo) > -1 || i.nome.toLowerCase().indexOf(termo) > -1 || (!i.doPai && i.nomesPlanos.some(function(n) { return n.toLowerCase().indexOf(termo) > -1; })),
     !e.tipo || b.tipo === e.tipo, !e.status || b.status === e.status, !e.frequencia || b.freq === e.frequencia,
-    !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta || !!i.alerta || (!i.doPai && i.usosAMigrar > 0)
+    !e.atribuicao || b.atribuido, !e.alerta || !!b.alerta || !!i.alerta
   ].every(Boolean);
 }
 function _indgFiltrados() {
@@ -22516,7 +22498,7 @@ function indgRender(anexar) {
   document.getElementById('indg-filtro-btn-status').disabled = !comValor('status') && !sitAtiva;
   document.getElementById('indg-filtro-btn-frequencia').disabled = !comValor('freq') && !e.frequencia;
   document.getElementById('indg-filtro-btn-atribuicao').disabled = !comValor('atribuido') && !e.atribuicao;
-  var temAlerta = e.itens.some(function(i) { return _indgNaAba(i.doPai || i) && (!!i.alerta || (!i.doPai && i.usosAMigrar > 0)); });
+  var temAlerta = e.itens.some(function(i) { return _indgNaAba(i.doPai || i) && !!i.alerta; });
   document.getElementById('indg-filtro-btn-alerta').disabled = !temAlerta && !e.alerta;
   if (nada || !pag.length) {
     // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
@@ -22995,25 +22977,25 @@ function indgDescontinuarVersao(numero, valor) {
 }
 
 // ---- Transferir a propriedade e responder oferta (§5.6): modal pequeno com a escolha; o servidor confere quem pode ----
-var indgOferta = null;   // { modo: 'TRANSFERIR'|'RESPONDER', idDefinicao, oferta }
+var indgPequeno = null;   // { modo: 'TRANSFERIR'|'RESPONDER'|'DIVERGENCIA', idDefinicao, oferta, idUso, periodos }
 var indgUnidadesCache = null;
-function _indgOfertaAbrir(titulo) {
-  document.getElementById('indg-oferta-titulo').textContent = titulo;
-  document.getElementById('indg-oferta').classList.remove('hidden');
+function _indgPequenoAbrir(titulo) {
+  document.getElementById('indg-pequeno-titulo').textContent = titulo;
+  document.getElementById('indg-pequeno').classList.remove('hidden');
   bloquearFundo();
 }
-function indgOfertaFechar() { document.getElementById('indg-oferta').classList.add('hidden'); desbloquearFundo(); indgOferta = null; }
+function indgPequenoFechar() { document.getElementById('indg-pequeno').classList.add('hidden'); desbloquearFundo(); indgPequeno = null; }
 function indgTransferir(id) {
   var i = _indgAchar(id); if (!i) return;
-  indgOferta = { modo: 'TRANSFERIR', idDefinicao: id };
-  document.getElementById('indg-oferta-corpo').innerHTML = '<p>A unidade escolhida aceita ou recusa. Aceitando, ela passa a cuidar de <strong>' + escapeHtml(i.nome) + '</strong>; os resultados de cada plano continuam onde estão.</p>'
-    + '<div class="ds-field"><label class="ds-label" for="indg-oferta-destino">Unidade <span class="ds-obrig">obrigatório</span></label><select id="indg-oferta-destino" class="ds-select"><option value="">Carregando…</option></select></div>';
-  document.getElementById('indg-oferta-recusar').classList.add('hidden');
-  document.getElementById('indg-oferta-confirmar').innerHTML = '<span class="material-symbols-outlined">send</span>Oferecer';
-  _indgOfertaAbrir('Transferir a propriedade');
+  indgPequeno = { modo: 'TRANSFERIR', idDefinicao: id };
+  document.getElementById('indg-pequeno-corpo').innerHTML = '<p>A unidade escolhida aceita ou recusa. Aceitando, ela passa a cuidar de <strong>' + escapeHtml(i.nome) + '</strong>; os resultados de cada plano continuam onde estão.</p>'
+    + '<div class="ds-field"><label class="ds-label" for="indg-pequeno-destino">Unidade <span class="ds-obrig">obrigatório</span></label><select id="indg-pequeno-destino" class="ds-select"><option value="">Carregando…</option></select></div>';
+  document.getElementById('indg-pequeno-recusar').classList.add('hidden');
+  document.getElementById('indg-pequeno-confirmar').innerHTML = '<span class="material-symbols-outlined">send</span>Oferecer';
+  _indgPequenoAbrir('Transferir a propriedade');
   var dono = i.dono ? String(i.dono.id) : '';
   var preencher = function(lista) {
-    var sel = document.getElementById('indg-oferta-destino');
+    var sel = document.getElementById('indg-pequeno-destino');
     if (!sel) return;
     sel.innerHTML = '<option value="">Escolha a unidade</option>' + lista.filter(function(u) { return u.ativa !== false && String(u.id) !== dono; }).map(function(u) {
       return '<option value="' + escapeHtml(String(u.id)) + '">' + escapeHtml(u.sigla ? u.sigla + ' — ' + u.nome : u.nome) + '</option>';
@@ -23024,37 +23006,80 @@ function indgTransferir(id) {
     .withFailureHandler(function(err) { showMessage('error', 'Erro', escapeHtml((err && err.message) || String(err))); }).apiGetListaUnidades();
 }
 function indgOfertaResponder(oferta, nome) {
-  indgOferta = { modo: 'RESPONDER', oferta: oferta };
+  indgPequeno = { modo: 'RESPONDER', oferta: oferta };
   var origem = oferta.origem ? (oferta.origem.sigla || oferta.origem.nome) : '';
-  document.getElementById('indg-oferta-corpo').innerHTML = '<p>' + escapeHtml(origem) + ' oferece <strong>' + escapeHtml(nome) + '</strong> à sua unidade. Aceitando, ela passa a cuidar do indicador: nome, medida, versões, compartilhamento e descontinuação. Os resultados de cada plano continuam onde estão.</p>';
-  document.getElementById('indg-oferta-recusar').classList.remove('hidden');
-  document.getElementById('indg-oferta-confirmar').innerHTML = '<span class="material-symbols-outlined">check</span>Aceitar';
-  _indgOfertaAbrir('Oferta de indicador');
+  document.getElementById('indg-pequeno-corpo').innerHTML = '<p>' + escapeHtml(origem) + ' oferece <strong>' + escapeHtml(nome) + '</strong> à sua unidade. Aceitando, ela passa a cuidar do indicador: nome, medida, versões, compartilhamento e descontinuação. Os resultados de cada plano continuam onde estão.</p>';
+  document.getElementById('indg-pequeno-recusar').classList.remove('hidden');
+  document.getElementById('indg-pequeno-confirmar').innerHTML = '<span class="material-symbols-outlined">check</span>Aceitar';
+  _indgPequenoAbrir('Oferta de indicador');
 }
-function indgOfertaConfirmar() {
-  var o = indgOferta; if (!o) return;
+// Valores divergentes (§8.7, lacuna 7): os períodos do uso-raiz com o oficial diferente do calculado, ainda sem confirmação; escolhe-se qual vale e por quê.
+// "Calculado" reescreve o oficial do período com o total das partes (o servidor faz e registra o valor antigo).
+function _indgNum(v) { return Number.isFinite(Number(v)) ? String(Math.round(Number(v) * 100) / 100).replace('.', ',') : '—'; }
+function indgDivergenciaAbrir(idUso, nome) {
+  mostrarLoader();
+  google.script.run
+    .withSuccessHandler(function(t) {
+      esconderLoader();
+      var periodos = ((t && t.periodos) || []).filter(function(p) { return p.divergencia && !p.divergencia.confirmada; });
+      if (!periodos.length) { indgCarregar(); return; }
+      indgPequeno = { modo: 'DIVERGENCIA', idUso: idUso, periodos: periodos };
+      var dataBR = function(iso) { var x = String(iso).split('-'); return x[2] + '/' + x[1] + '/' + x[0]; };
+      document.getElementById('indg-pequeno-corpo').innerHTML = '<p>O valor oficial de <strong>' + escapeHtml(nome) + '</strong> difere do calculado das partes'
+          + (periodos.length === 1 ? ' no período iniciado em ' + dataBR(periodos[0].inicio) : '') + '.</p>'
+        + (periodos.length > 1 ? '<div class="ds-field"><label class="ds-label" for="indg-div-periodo">Período</label><select id="indg-div-periodo" class="ds-select" data-on-change="pages_indicadores.55">'
+          + periodos.map(function(p, k) { return '<option value="' + k + '">Iniciado em ' + dataBR(p.inicio) + '</option>'; }).join('') + '</select></div>' : '')
+        + '<div id="indg-div-valores" class="ds-stack ds-stack--2"></div>'
+        + '<div class="ds-field"><label class="ds-label" for="indg-div-escolha">Valor que vale <span class="ds-obrig">obrigatório</span></label><select id="indg-div-escolha" class="ds-select">'
+          + '<option value="">Escolha</option><option value="OFICIAL">Oficial</option><option value="CALCULADO">Calculado das partes</option></select></div>'
+        + '<div class="ds-field"><label class="ds-label" for="indg-div-motivo">Motivo <span class="ds-obrig">obrigatório</span></label><textarea id="indg-div-motivo" class="ds-textarea" maxlength="500" rows="3"></textarea></div>';
+      indgDivergenciaPeriodo();
+      document.getElementById('indg-pequeno-recusar').classList.add('hidden');
+      document.getElementById('indg-pequeno-confirmar').innerHTML = '<span class="material-symbols-outlined">check</span>Confirmar';
+      _indgPequenoAbrir('Valores divergentes');
+    })
+    .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml((err && err.message) || String(err))); })
+    .apiGetTotalConsolidado(idUso);
+}
+function indgDivergenciaPeriodo() {
+  var o = indgPequeno, sel = document.getElementById('indg-div-periodo');
+  var p = o.periodos[sel ? Number(sel.value) : 0];
+  var destaque = function(rotulo, v) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + rotulo + '</span><span class="ds-destaque__texto">' + _indgNum(v) + '</span></div>'; };
+  document.getElementById('indg-div-valores').innerHTML = destaque('Oficial', p.oficial) + destaque('Calculado das partes', p.total);
+}
+function indgPequenoConfirmar() {
+  var o = indgPequeno; if (!o) return;
+  if (o.modo === 'DIVERGENCIA') {
+    var sel = document.getElementById('indg-div-periodo'), p = o.periodos[sel ? Number(sel.value) : 0];
+    var escolha = document.getElementById('indg-div-escolha').value, motivo = document.getElementById('indg-div-motivo').value.trim();
+    if (!escolha || !motivo) { showMessage('error', 'Atenção', !escolha ? 'Escolha o valor que vale.' : 'Informe o motivo.'); return; }
+    indgPequenoFechar();
+    _indgChamar('apiConfirmarDivergenciaConsolidado', [o.idUso, p.inicio, escolha, motivo], 'Valor confirmado', escolha === 'CALCULADO' ? 'O oficial do período passou a ser o calculado das partes.' : 'O valor oficial continua valendo.');
+    return;
+  }
   if (o.modo === 'TRANSFERIR') {
-    var destino = document.getElementById('indg-oferta-destino').value;
+    var destino = document.getElementById('indg-pequeno-destino').value;
     if (!destino) { showMessage('error', 'Atenção', 'Escolha a unidade.'); return; }
-    indgOfertaFechar();
+    indgPequenoFechar();
     _indgChamar('apiOferecerTransferenciaIndicador', { idDefinicao: o.idDefinicao, idUnidadeDestino: destino }, 'Oferta enviada', 'A outra unidade aceita ou recusa.');
     return;
   }
-  indgOfertaFechar();
+  indgPequenoFechar();
   _indgChamar('apiResponderTransferenciaIndicador', [o.oferta.id, true], 'Oferta aceita', 'A sua unidade passa a cuidar do indicador.');
 }
 function indgOfertaRecusar() {
-  var o = indgOferta; if (!o || o.modo !== 'RESPONDER') return;
-  indgOfertaFechar();
+  var o = indgPequeno; if (!o || o.modo !== 'RESPONDER') return;
+  indgPequenoFechar();
   _indgChamar('apiResponderTransferenciaIndicador', [o.oferta.id, false], 'Oferta recusada', 'O indicador continua com a unidade que o ofereceu.');
 }
 
 uiRegistrarAcoes('pages_indicadores', {
-  '50': function (event) { if (event.target === this) indgOfertaFechar(); },
-  '51': function () { indgOfertaFechar(); },
-  '52': function () { indgOfertaConfirmar(); },
+  '50': function (event) { if (event.target === this) indgPequenoFechar(); },
+  '51': function () { indgPequenoFechar(); },
+  '52': function () { indgPequenoConfirmar(); },
   '53': function () { indgDescontinuarVersao(Number(this.dataset.aclick0), this.dataset.aclick1 === 'true'); },
   '54': function () { indgOfertaRecusar(); },
+  '55': function () { indgDivergenciaPeriodo(); },
   '28': function () { uiFerramentasAlternar(this); },
   '33': function () { indgExpandirTodos(); },
   '34': function () { indgDetalhesFechar(); },

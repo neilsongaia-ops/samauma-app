@@ -615,18 +615,24 @@ function imdAplicarDono() {
   if (naoDono) imdEl('imd-aviso-uso-texto').textContent = 'Nome e medida são do dono deste indicador e só ele os muda. Para medir de outro jeito, crie um indicador seu a partir deste.';
   imdAvisoVersao();
 }
-// Na edição do dono, quando a medida mudou e a versão tem histórico (outro uso ou resultado), salvar cria a versão nova só para este plano (§5.2)
-function imdAvisoVersao() {
-  var i = imdIndEmEdicao(), d = i && i.definicao, aviso = imdEl('imd-aviso-versao');
-  var mudou = !!(d && d.ehDono && i.medidaCriaVersao) && (imdEl('imd-formula').value.trim() !== String(i.formula || '').trim() || imdEl('imd-unidade').value !== String(i.unidade || '')
+// Na edição do dono, a medida mudou e a versão tem histórico (outro uso ou resultado): salvar cria a versão nova
+function imdMedidaCriaVersao() {
+  var i = imdIndEmEdicao(), d = i && i.definicao;
+  return !!(d && d.ehDono && i.medidaCriaVersao) && (imdEl('imd-formula').value.trim() !== String(i.formula || '').trim() || imdEl('imd-unidade').value !== String(i.unidade || '')
     || imdEl('imd-interp').value !== String(i.interpretacao || '') || imdEl('imd-freq').value !== String(i.frequencia || '') || imdEl('imd-regra').value !== String(i.regraAgregacao || 'ULTIMO')
     || (imdEl('imd-freq').value === 'Personalizada' && (String(imdEl('imd-intervalo').value) !== String(i.intervaloQtd || '') || imdEl('imd-intervalo-unid').value !== String(i.intervaloUnidade || 'Dias'))));
+}
+function imdProximaVersao(d) { return (d.versoes || []).reduce(function(m, v) { return Math.max(m, Number(v.numero) || 0); }, 0) + 1; }
+// O comum: só este plano passa à versão nova (§5.2). O consolidado: a versão vale para toda a cadeia (§21), e salvar mostra antes o impacto (imdSalvar).
+function imdAvisoVersao() {
+  var i = imdIndEmEdicao(), aviso = imdEl('imd-aviso-versao'), mudou = imdMedidaCriaVersao();
   aviso.classList.toggle('hidden', !mudou);
   if (!mudou) return;
-  var ultima = (d.versoes || []).reduce(function(m, v) { return Math.max(m, Number(v.numero) || 0); }, 0);
-  imdEl('imd-aviso-versao-texto').textContent = _indDefinicaoEditavel.editavel
-    ? 'Salvar cria a versão ' + (ultima + 1) + ': este plano passa a ela e os outros planos continuam na versão ' + i.numeroVersao + '.'
-    : 'Mudar a medida cria uma versão nova, e isso só se faz com o plano em elaboração, análise ou revisão.';
+  var d = i.definicao, nova = imdProximaVersao(d);
+  imdEl('imd-aviso-versao-texto').textContent = !_indDefinicaoEditavel.editavel
+    ? 'Mudar a medida cria uma versão nova, e isso só se faz com o plano em elaboração, análise ou revisão.'
+    : (d.consolidado ? 'Salvar cria a versão ' + nova + ' para todos os planos que compõem o consolidado.'
+      : 'Salvar cria a versão ' + nova + ': este plano passa a ela e os outros planos continuam na versão ' + i.numeroVersao + '.');
 }
 
 // O indicador em edição (null na criação) e o que ele já tem de consolidação: { variaveis, obrigadas } quando a definição é consolidada
@@ -1013,6 +1019,25 @@ function imdSalvar() {
     if (!url) { showMessage('warning', 'Atenção', 'O campo <strong>Fonte de dados</strong> deve ser um link web válido (ex.: https://sigaa.ufpa.br). Corrija o endereço ou deixe o campo em branco.'); return; }
     dados.fonteDados = url;
   }
+  var ind = imdIndEmEdicao();
+  if (imdMedidaCriaVersao() && ind.definicao.consolidado && _indDefinicaoEditavel.editavel) { imdConfirmarImpacto(ind, dados); return; }
+  imdGravar(dados);
+}
+// Versão nova do consolidado (§21.3): antes de gravar, quem muda vê quem passa a ela, quando, e quantos lançamentos pendentes voltam para lançar de novo
+function imdConfirmarImpacto(ind, dados) {
+  mostrarLoader();
+  _indicadoresSDK.chamar('apiGetImpactoVersaoConsolidado', String(ind.id)).then(function(r) {
+    esconderLoader();
+    if (!r || !r.raiz) { imdGravar(dados); return; }
+    var nova = imdProximaVersao(ind.definicao);
+    var planos = r.planos.map(function(p) { return '<strong>' + escapeHtml(p.sigla || p.nomePlano) + '</strong>'; }).join(', ');
+    var quando = r.quando === 'FIM_DA_REVISAO' ? 'quando a revisão deste plano for aprovada' : 'ao salvar';
+    var devolvidos = r.devolvidos ? '<p>' + r.devolvidos + (r.devolvidos === 1 ? ' lançamento pendente da versão ' + ind.numeroVersao + ' volta' : ' lançamentos pendentes da versão ' + ind.numeroVersao + ' voltam') + ' para quem lançou, para lançar de novo.</p>' : '';
+    showConfirm('Criar a versão ' + nova + '?', '<p>Passam à versão ' + nova + ' ' + quando + ': ' + planos + '. As metas de cada um ficam a rever até que confirmem.</p>' + devolvidos
+      + '<p>Os resultados já validados continuam valendo nos seus períodos.</p>', function() { imdGravar(dados); });
+  }, function(err) { esconderLoader(); imdErroServidor(err); });
+}
+function imdGravar(dados) {
   imdSalvando = true;
   mostrarLoader();
   _indicadoresSDK.chamar(imdEdicao ? 'apiAtualizarIndicador' : 'apiSalvarIndicador', dados).then(function() {
@@ -1249,15 +1274,17 @@ function inaCampoRotulo(k) { return (INA_CAMPOS.filter(function(c) { return c.k 
 
 // Itens da lista a partir dos dados do app (_indDados): o que cada componente da linha lê. Refeito a cada carga ou gravação.
 // Prioridade (ordem padrão): sem elemento, depois sem metas, depois com ano sem meta, depois completos; dentro de cada grupo, pelo nome.
-var INA_PRIO_CASO = { semvinculo: 0, semmeta: 1, '': 2 };
+var INA_PRIO_CASO = { semvinculo: 0, rever: 1, semmeta: 1, '': 2 };
 function _inaMapear() {
   var d = _indDados(), anos = _indAnosVigencia(_indMetas), podeEditar = _indPermiteEdicao();
   return d.todos.slice().sort(function(a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt'); }).map(function(p) {
-    var semVinc = _indSemVinculo(p), semMeta = !p.metas.length, caso = semVinc ? 'semvinculo' : (semMeta ? 'semmeta' : '');
+    var semVinc = _indSemVinculo(p), semMeta = !p.metas.length, rever = !semVinc && p.metasARever === true;
+    var caso = semVinc ? 'semvinculo' : (rever ? 'rever' : (semMeta ? 'semmeta' : ''));
     var alerta = null, avisos = {};
     if (semVinc && podeEditar) alerta = { tom: 'danger', texto: 'Sem vínculo', acao: 'Reconectar', icone: 'link' };
-    else if (semMeta && _indPermiteMetas(p)) alerta = { tom: 'warning', texto: 'Sem metas', acao: 'Definir metas', icone: 'add' };
-    else if (caso) avisos.nome = semVinc ? { tom: 'danger', texto: 'Sem elemento' } : { tom: 'warning', texto: 'Sem metas' };   // quem não edita vê o caso, sem a ação
+    else if (rever && _indPodeReverMetas) alerta = { tom: 'warning', texto: 'Metas a rever (versão ' + p.numeroVersao + ')', acao: 'Metas revistas', icone: 'task_alt' };   // o consolidado mudou de versão (§21)
+    else if (semMeta && !rever && _indPermiteMetas(p)) alerta = { tom: 'warning', texto: 'Sem metas', acao: 'Definir metas', icone: 'add' };
+    else if (caso) avisos.nome = { semvinculo: { tom: 'danger', texto: 'Sem elemento' }, rever: { tom: 'warning', texto: 'Metas a rever' }, semmeta: { tom: 'warning', texto: 'Sem metas' } }[caso];   // quem não edita vê o caso, sem a ação
     var versaoNova = _indVersaoMaisNova(p);
     if (versaoNova && !avisos.nome) avisos.nome = { tom: 'info', texto: 'Versão ' + versaoNova.numero + ' disponível' };
     var elemRotulo = p.elemento ? ((p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo) : 'Sem elemento';
@@ -1267,7 +1294,7 @@ function _inaMapear() {
       elem: p.elemento ? String(p.elemento.id) : '—', elemRotulo: elemRotulo, elemCodigo: p.elemento ? p.elemento.codigo : '',
       selos: _indSelosVinculo(p), cobertura: _indCobertura(p, anos), coberturaQtd: p.metas.length,
       prioridade: INA_PRIO_CASO[caso] * 10 + _indPrioridadePeso(p, anos),
-      alerta: alerta, avisos: avisos, versaoNova: versaoNova ? versaoNova.numero : 0, derivavel: !!p.definicao && !p.definicao.ehDono && !p.definicao.consolidado, podeMetas: _indPermiteMetas(p), semVinc: semVinc
+      alerta: alerta, avisos: avisos, versaoNova: versaoNova ? versaoNova.numero : 0, derivavel: !!p.definicao && !p.definicao.ehDono && !p.definicao.consolidado, podeMetas: _indPermiteMetas(p), semVinc: semVinc, rever: rever
     };
   });
 }
@@ -1290,7 +1317,7 @@ function _inaAcoes(i, semDestaque) {
 function inaAcaoAlerta(id) {
   var i = estadoAbaIndicadores.itens.filter(function(x) { return x.id === String(id); })[0];
   if (!i || !i.alerta) return;
-  if (i.semVinc) lxpAbrirReanexar(i.id, i.nome); else indIrParaGrade(i.id);
+  if (i.semVinc) lxpAbrirReanexar(i.id, i.nome); else if (i.rever) indConfirmarMetasRevistas(i.id); else indIrParaGrade(i.id);
 }
 
 // O id da aba na página hospedeira (o pageParam do app): chave das ações (DET_ACOES_ABA) e da atualização (DET_ATUALIZAR_ABA)
@@ -2045,6 +2072,7 @@ var _indIndicadores = [];
 var _indIndicadoresSuperiores = [];
 var _indMetas = [];
 var _indDefinicaoEditavel = { editavel: true, motivo: '' }; // frequência/intervalo/início/regra: travam durante a execução (servidor decide)
+var _indPodeReverMetas = false;  // o usuário revê as metas de um consolidado que mudou de versão (servidor decide: apiGetAbaIndicadores.podeReverMetas)
 
 var _IND_PER_CURTO = {
   '1º Semestre': '1º sem.', '2º Semestre': '2º sem.',
@@ -2086,6 +2114,7 @@ _indicadoresSDK.aoContexto(function(ctx) {
   _indIndicadoresSuperiores = [];
   _indMetas = [];
   _indDefinicaoEditavel = { editavel: true, motivo: '' };
+  _indPodeReverMetas = false;
   _indGrades = {};
   inaReiniciar();
   _indCarregando = false;
@@ -2468,6 +2497,7 @@ function _indAplicarResposta(res) {
     _indIndicadoresSuperiores = (res && res.indicadoresSuperiores) || [];
     _indMetas = (res && res.metas) || [];
     _indDefinicaoEditavel = (res && res.definicaoEditavel) || { editavel: true, motivo: '' };
+    _indPodeReverMetas = !!(res && res.podeReverMetas);
     _indConfig = (res && res.configIndicadores) || { vinculoIndicadorLimite: null, elementosLimite: null };
     _indCarregado = true;
     if (typeof detPublicarAcoes === 'function') detPublicarAcoes();
@@ -2537,7 +2567,8 @@ function _indPermiteEdicao() {
 // Definir, alterar e excluir metas: só com o plano em elaboração, análise ou revisão (quem edita o plano; o servidor confere).
 // Indicador sem vínculo (elemento excluído com a escolha SEM_VINCULO): sem elemento, só se reconecta ou se exclui — não se edita nem se definem metas.
 function _indSemVinculo(p) { return !!p && !p.idElemento; }
-function _indPermiteMetas(p) { return !_indSemVinculo(p) && _indPermiteEdicao(); }
+// Metas: quem edita o plano ou, num consolidado que mudou de versão (metasARever), quem as revê com o plano em execução (§21)
+function _indPermiteMetas(p) { return !_indSemVinculo(p) && (_indPermiteEdicao() || (p.metasARever === true && _indPodeReverMetas)); }
 
 // Junta indicadores + metas + elemento + indicador superior em lista unificada
 function _indDados() {
@@ -2808,6 +2839,21 @@ function indAtualizarVersao(idIndicador) {
       esconderLoader();
       carregarAbaIndicadores();
       showMessage('success', 'Pronto', 'O indicador passou à versão ' + nova.numero + '.');
+    }, _indVersaoErro);
+  });
+}
+
+// Consolidado que mudou de versão (§21): depois de rever as metas no plano, quem as revê confirma e o alcance volta a contar
+function indConfirmarMetasRevistas(idIndicador) {
+  var p = _indPorId(idIndicador);
+  if (!p) return;
+  showConfirm('Metas revistas?', 'As metas de <strong>' + escapeHtml(p.nome) + '</strong> já valem para a versão ' + escapeHtml(String(p.numeroVersao))
+    + '? O alcance volta a ser calculado com elas.', function() {
+    mostrarLoader();
+    _indicadoresSDK.chamar('apiConfirmarMetasRevistas', { idIndicador: String(p.id), ultimaAlteracao: p.ultimaAlteracao }).then(function() {
+      esconderLoader();
+      carregarAbaIndicadores();
+      showMessage('success', 'Pronto', 'As metas foram confirmadas para a versão ' + p.numeroVersao + '.');
     }, _indVersaoErro);
   });
 }
