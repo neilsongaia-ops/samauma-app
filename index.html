@@ -1320,10 +1320,12 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 }
 .ds-seletor__lista--embutida { position: relative; top: auto; margin-top: 4px; max-height: 280px; }   /* empurra o conteúdo: no modal com rolagem a lista sobreposta seria cortada */
 body.high-contrast .ds-seletor__lista { background: var(--ds-color-bg); border-color: var(--ds-color-border); }
+/* Filtros da lista: uma linha só, com rolagem para o lado (muitos tipos não empurram os itens para baixo); a roda do mouse rola para o lado (SeletorTela) */
 .ds-seletor__filtros {
-  display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; position: sticky; top: -6px; z-index: 3;
+  display: flex; flex-wrap: nowrap; gap: 6px; flex-shrink: 0; position: sticky; top: -6px; z-index: 3; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
   margin: -6px -6px 4px; padding: 8px 8px 8px 10px; border-bottom: 1px solid var(--ds-glass-border); background: var(--ds-color-surface);
 }
+.ds-seletor__filtros > * { flex-shrink: 0; }
 .ds-seletor__grupo { display: flex; align-items: center; gap: 6px; position: sticky; top: -6px; z-index: 1; background: var(--ds-color-surface); }
 .ds-seletor__grupo-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-seletor__grupo-qtd { margin-left: auto; font-weight: var(--ds-weight-medium); text-transform: none; letter-spacing: 0; }
@@ -4437,7 +4439,7 @@ var SeletorResponsaveis = (function() {
       }
       pop.classList.toggle('hidden', !estado.aberto);
       if (!estado.aberto) return;
-      pop.innerHTML = listaHtml();
+      SeletorTela.desenhar(pop, listaHtml());
       var ativo = pop.querySelector('.is-ativo');
       if (ativo && ativo.scrollIntoView) ativo.scrollIntoView({ block: 'nearest' });
     }
@@ -4587,7 +4589,7 @@ var SeletorTela = (function () {
     busca.focus();
     return {
       sub: function (t) { tela.querySelector('.ds-seletor-tela__sub').textContent = t; },
-      lista: function (html) { tela.querySelector('.ds-seletor-tela__lista').innerHTML = html; },
+      lista: function (html) { desenhar(tela.querySelector('.ds-seletor-tela__lista'), html); },
       concluir: function (t) { var bt = tela.querySelector('[data-concluir]'); if (bt) bt.textContent = t; },   // escolha única não tem Concluir: a lista fecha ao tocar
       el: tela,
       fechar: function () { tela.remove(); }
@@ -4600,6 +4602,7 @@ var SeletorTela = (function () {
   // Item e pílulas no visual da tela cheia, para quem monta a lista por conta própria (ex.: "Usar existente"): igual aos demais seletores.
   //   SeletorTela.item({ id, titulo, meta }, multiplo, escolhido)   SeletorTela.filtros([[valor, rótulo], ...], valorAtivo) → botões data-filtro
   //   SeletorTela.vazio(texto, comLupa) → estado vazio da lista (com a lupa riscada quando a busca não achou nada)
+  //   SeletorTela.desenhar(el, html) → põe a lista em el sem perder a rolagem da faixa de filtros (quem monta a lista por conta própria usa esta, não innerHTML)
   function item(o, multiplo, escolhido) {
     return '<div class="ds-seletor__item" role="option" data-id="' + escapeHtml(String(o.id)) + '" aria-selected="' + !!escolhido + '">' +
       '<span class="material-symbols-outlined ds-opcao-marca' + (escolhido ? '' : ' ds-opcao-marca--desmarcada') + '" aria-hidden="true">' + marcador(multiplo, escolhido) + '</span>' +
@@ -4642,9 +4645,27 @@ var SeletorTela = (function () {
       document.removeEventListener('mousedown', fora, true); document.removeEventListener('keydown', tecla, true);
       el.remove(); if (cfg.aoFechar) cfg.aoFechar(arg);
     }
-    return { lista: function (html) { el.innerHTML = html; }, fechar: fechar, el: el };
+    return { lista: function (html) { desenhar(el, html); }, fechar: fechar, el: el };
   }
-  return { abrir: abrir, marcador: marcador, item: item, filtros: filtros, vazio: vazio, suspensa: suspensa };
+  // Põe o html na lista sem perder a rolagem da faixa de filtros (uma linha só, que rola para o lado): a lista se redesenha a cada toque num filtro.
+  // Na primeira vez, o filtro ativo fica à vista.
+  function desenhar(el, html) {
+    var f = el.querySelector('.ds-seletor__filtros'), x = f ? f.scrollLeft : null;
+    el.innerHTML = html;
+    f = el.querySelector('.ds-seletor__filtros');
+    if (!f) return;
+    if (x !== null) { f.scrollLeft = x; return; }
+    var ativo = f.querySelector('[aria-pressed="true"]');
+    if (ativo && ativo.offsetLeft + ativo.offsetWidth > f.clientWidth) f.scrollLeft = ativo.offsetLeft - 10;
+  }
+  // Roda do mouse sobre a faixa de filtros: rola para o lado (sem isso, só com Shift ou arrastando a barra)
+  document.addEventListener('wheel', function (e) {
+    var f = e.target.closest && e.target.closest('.ds-seletor__filtros');
+    if (!f || f.scrollWidth <= f.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    f.scrollLeft += e.deltaY;
+  }, { passive: false });
+  return { abrir: abrir, marcador: marcador, item: item, filtros: filtros, vazio: vazio, suspensa: suspensa, desenhar: desenhar };
 })();
 
 // --- SELETOR DE LISTA COM BUSCA (múltiplo ou único) — nasceu como seletor de elementos de planos superiores (vínculo N:N) ---
@@ -4831,7 +4852,7 @@ var SeletorLista = (function () {
       var abertoDesk = ST.aberto && !mobile();
       elLista.classList.toggle('hidden', !abertoDesk);
       elInput.setAttribute('aria-expanded', abertoDesk ? 'true' : 'false');
-      if (abertoDesk) elLista.innerHTML = htmlGrupos(c, false);
+      if (abertoDesk) SeletorTela.desenhar(elLista, htmlGrupos(c, false));
       elInput.setAttribute('aria-activedescendant', (abertoDesk && ST.ativoId) ? (uid + '-opt-' + ST.ativoId) : '');
       if (tela) renderTela();
     }
@@ -5673,6 +5694,13 @@ function plwPassos() {
 }
 
 // Seletores com busca. Montados uma vez por modal desenhado.
+// A sigla se escreve em maiúsculas enquanto se digita (o servidor grava igual), sem tirar o cursor do lugar
+function plwSiglaMaiuscula(campo) {
+  var ini = campo.selectionStart, fim = campo.selectionEnd, maiuscula = campo.value.toLocaleUpperCase('pt-BR');
+  if (maiuscula === campo.value) return;
+  campo.value = maiuscula;
+  campo.setSelectionRange(ini, fim);
+}
 function plwIniciarSeletores() {
   var modal = plwEl('plw-modal');
   if (modal.dataset.montado) return;   // o roteador pode redesenhar a página: sem a marca, remonta
@@ -5714,7 +5742,7 @@ function plwIniciarSeletores() {
   });
   modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);
   var form = plwEl('plw-form');
-  form.addEventListener('input', function(e) { plwLimparErro(e.target); plwMudou(); });
+  form.addEventListener('input', function(e) { if (e.target.id === 'plw-sigla') plwSiglaMaiuscula(e.target); plwLimparErro(e.target); plwMudou(); });
   form.addEventListener('change', function(e) {
     plwLimparErro(e.target);
     if (e.target.id === 'plw-ini' || e.target.id === 'plw-fim') plwPeriodoMostrar();
@@ -5935,7 +5963,7 @@ function plwGravar() {
   var coop = plwSituacao() === 'COOPERACAO', edicao = plwEdicao;
   var ids = function(l) { return l.map(function(r) { return { id: r.id, tipo: r.tipo }; }); };
   var dados = {
-    nome: plwEl('plw-nome').value.trim(), sigla: plwEl('plw-sigla').value.trim(), tipo: plwEl('plw-nivel').value,
+    nome: plwEl('plw-nome').value.trim(), sigla: plwEl('plw-sigla').value.trim().toLocaleUpperCase('pt-BR'), tipo: plwEl('plw-nivel').value,
     anoInicio: plwEl('plw-ini').value, anoFim: plwEl('plw-fim').value,   // "AAAA-MM-DD"
     categoria: plwSituacao(), idsPlanoSuperior: plwSel.sup.getIds(), observacao: plwEl('plw-obs').value,
     visibilidade: plwEl('plw-publico').checked ? 'Público' : 'Privado'
