@@ -768,7 +768,7 @@ body.high-contrast {
 .ds-tabela .ds-tabela__expandir { width: 32px; min-width: 32px; padding-left: 0; padding-right: 0; }   /* coluna da seta de expandir: estreita, o conteúdo fica junto dela */
 .ds-tabela input[type="checkbox"] { display: block; margin: 0; width: 16px; height: 16px; }
 input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: o azul de ação em todo o sistema, nunca por tela */
-.ds-tabela__principal { width: 46%; min-width: 260px; }
+.ds-tabela__principal { width: 100%; min-width: 260px; }   /* a coluna do nome fica com todo o espaço que sobra; as demais, do tamanho do conteúdo */
 @media (min-width: 769px) { .ds-tabela td.ds-tabela__principal { max-width: 0; } }
 /* Lista em árvore na web: cada nível recua a linha inteira em 24px — o conteúdo, a seta de expandir e a caixa de seleção andam juntos (no celular não há recuo: o bloco aberto ganha contorno) */
 @media (min-width: 769px) {
@@ -830,7 +830,10 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 /* cascata ao expandir (uiCascata): as linhas novas entram em sequência, subindo de leve */
 @keyframes ds-cascata-entrar { from { opacity: 0; transform: translateY(calc(-1 * var(--ds-space-3))) scale(0.97); } to { opacity: 1; transform: none; } }
 .ds-tabela tbody tr.is-cascata { --ds-cascata-i: 0; transform-origin: top center; animation: ds-cascata-entrar var(--ds-duration-slow) var(--ds-ease-emphasized) backwards; animation-delay: calc(var(--ds-cascata-i) * var(--ds-duration-fast) / 3); }
-@media (prefers-reduced-motion: reduce) { .ds-tabela--reorganizando tbody tr { transition: none; } .ds-tabela tbody tr.is-cascata { animation: none; } }
+/* selo que nasce numa linha que já estava na lista (uiSelosBrotar): brota com um pequeno atraso, cresce além do tamanho e assenta */
+@keyframes ds-brotar { 0% { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: none; } }
+.is-brotando { --ds-brotar-i: 0; animation: ds-brotar calc(var(--ds-duration-slow) * 1.5) var(--ds-ease-emphasized) backwards; animation-delay: calc(var(--ds-duration-slow) + var(--ds-brotar-i) * var(--ds-duration-fast) / 2); }
+@media (prefers-reduced-motion: reduce) { .ds-tabela--reorganizando tbody tr { transition: none; } .ds-tabela tbody tr.is-cascata, .is-brotando { animation: none; } }
 .ds-arraste-fantasma {
   position: fixed; z-index: var(--ds-z-toast); pointer-events: none; transform: translate(-50%, calc(-100% - var(--ds-space-3))); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--ds-r-pill); background: var(--ds-color-surface-2); color: var(--ds-color-text); border: var(--ds-borda) solid var(--ds-color-action);
@@ -1200,6 +1203,7 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-badge--ico-pendente .material-symbols-outlined { color: var(--ds-color-pending); }
 .ds-badge--ico-perigo .material-symbols-outlined { color: var(--ds-color-danger-fg); }
 .ds-badge--ico-prazo .material-symbols-outlined { color: var(--ds-color-success); }
+.ds-badge--ico-risco .material-symbols-outlined { color: var(--ds-risk-alto-fg); }
 /* Badge de situação: neutro como os demais; só a bolinha leva a cor da situação (a mesma da barra do topo e das listas de seleção). Cor cheia fica para destaque (Sem metas, atraso…). */
 .ds-badge--elaboracao::before, .ds-badge--analise::before, .ds-badge--execucao::before, .ds-badge--avaliacao::before, .ds-badge--prorrogado::before, .ds-badge--revisao::before, .ds-badge--finalizado::before, .ds-badge--cancelado::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: var(--ds-r-pill); }
 .ds-badge--elaboracao::before { background: var(--ds-status-elaboracao-fg); }
@@ -1846,6 +1850,8 @@ button.ds-resumo__linha:focus-visible { outline: none; box-shadow: var(--ds-shad
 .ds-resumo__n { min-width: 2ch; text-align: right; font-size: var(--ds-text-base); font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; }
 /* carregando (uiResumoCarregando): o cartão fica com o título e o esqueleto toma o lugar do conteúdo; nas linhas, rótulo | barra | número */
 .ds-resumo.is-carregando .ds-resumo__cartao > :not(.ds-resumo__cab, .ds-resumo__esqueleto) { display: none; }
+/* sem itens (uiResumoVazio): a estrutura fica à vista, sem dados — os valores apagados e nada clicável */
+.ds-resumo.is-vazio .ds-resumo__cartao > :not(.ds-resumo__cab) { opacity: .5; pointer-events: none; }
 .ds-resumo__esqueleto .ds-resumo__linha { min-height: 36px; }
 .ds-resumo__esqueleto .ds-resumo__linha > :first-child { width: 64px; }
 .ds-resumo__esqueleto .ds-resumo__linha > :last-child { width: 2ch; }
@@ -4244,7 +4250,8 @@ var SeletorResponsaveis = (function() {
       (cfg.label
         ? '<div class="ds-seletor__cab"><label class="ds-label">' + esc(cfg.label) + '</label><span class="ds-obrig' + (cfg.obrigatorio ? '' : ' hidden') + '">obrigatório</span>' +
           (cfg.helpText ? '<span class="material-symbols-outlined ds-info" tabindex="0" data-title="' + esc(cfg.helpText) + '">info</span>' : '') +
-          '<span class="material-symbols-outlined ds-info js-selresp-limite hidden" tabindex="0" role="img" aria-label="Limite de responsáveis atingido">info</span></div>'
+          '<span class="material-symbols-outlined ds-info js-selresp-limite hidden" tabindex="0" role="img" aria-label="Limite de responsáveis atingido">info</span>' +
+          (cfg.unico ? '' : '<span class="ds-seletor__contador js-selresp-contador" aria-live="polite"></span>') + '</div>'
         : '') +
       '<div class="ds-seletor__campo">' +
         '<span class="material-symbols-outlined ds-seletor__icone" aria-hidden="true">' + (cfg.unico ? 'search' : 'person_add') + '</span>' +
@@ -4266,6 +4273,7 @@ var SeletorResponsaveis = (function() {
     var placeholderPadrao = input.getAttribute('placeholder');
     input.readOnly = mobile();   // no celular o campo só abre a tela cheia; a busca fica nela
     var limiteIco = container.querySelector('.js-selresp-limite');
+    var contador = container.querySelector('.js-selresp-contador');   // quantos já foram escolhidos: com a lista aberta por cima dos chips, é o que mostra o total
     if (!limiteIco && cfg.limiteAncoraId && document.getElementById(cfg.limiteAncoraId)) {
       limiteIco = document.createElement('span');
       limiteIco.className = 'material-symbols-outlined ds-info js-selresp-limite hidden';
@@ -4329,8 +4337,16 @@ var SeletorResponsaveis = (function() {
       var u = infoUnidade(r.id);
       return u ? u.sigla + ' — ' + u.nome : r.nome;
     }
+    // "N escolhidos" (ou "N de L" com limite; colaborador não conta no limite), como no SeletorLista: a mesma legenda nos dois seletores
+    function atualizarContador() {
+      if (!contador) return;
+      var l = limiteAtual(), n = estado.lista.length, nLim = estado.lista.filter(function(r) { return !r.colaborador; }).length;
+      contador.textContent = l !== null ? nLim + ' de ' + l : (n ? n + (n === 1 ? ' escolhido' : ' escolhidos') : '');
+      contador.className = 'ds-seletor__contador js-selresp-contador' + (l !== null && nLim > l ? ' ds-seletor__contador--alerta' : (l !== null && nLim === l ? ' ds-seletor__contador--forte' : ''));
+    }
     function renderChips() {
       atualizarLimite();
+      atualizarContador();
       if (cfg.unico) {
         if (!estado.aberto) input.value = estado.lista[0] ? rotuloEscolhido(estado.lista[0]) : '';
         if (limpar) limpar.classList.toggle('hidden', !estado.lista.length || estado.disabled);
@@ -11221,6 +11237,13 @@ function uiResumoCarregando(secao, carregando, faixa) {
   if (carregando && faixa) faixa.querySelector(':scope > span').innerHTML = '<span class="ds-esqueleto__linha ds-esqueleto__linha--media"></span>';
 }
 
+// Área de resumo sem itens: a estrutura continua à vista, sem dados (as linhas zeradas que a tela desenhou), apagada e sem clique; o resumo nunca some só por
+// não haver itens. A tela desenha os cartões com zero e chama uiResumoVazio(secao, true); com itens, uiResumoVazio(secao, false).
+function uiResumoVazio(secao, vazio) {
+  secao.classList.toggle('is-vazio', !!vazio);
+  secao.setAttribute('aria-disabled', vazio ? 'true' : 'false');
+}
+
 /** Revisão item a item no painel de detalhes (docs/especificacoes/revisao_item_a_item.md): a seção "Revisão", no topo do painel, com a decisão
  *  (ou Aprovar/Recusar), quem e quando, o motivo e, no plano devolvido, Corrigir. Devolve '' quando não há o que mostrar.
  *  o = { id (do menu ⋮), estado: { st, p: { motivo, campos, quem, q } }, emAnalise, campoRotulo(k), botoesPend, corrigir (HTML ou ''),
@@ -11724,6 +11747,34 @@ function uiCascata(linhas) {
     tr.classList.remove('is-cascata'); void tr.offsetWidth; tr.classList.add('is-cascata');
     var fim = function () { tr.classList.remove('is-cascata'); tr.style.removeProperty('--ds-cascata-i'); tr.removeEventListener('animationend', fim); };
     tr.addEventListener('animationend', fim);
+  });
+}
+// Selos que brotam: um selo (elemento com data-selo="<tipo>") que aparece numa linha que JÁ estava na lista brota (.is-brotando, com pequeno atraso).
+// Item que nasce já com o selo não anima. Uso: var antes = uiSelosAntes(tbody); …redesenha…; uiSelosBrotar(tbody, antes).
+function uiSelosAntes(corpo) {
+  var mapa = {};
+  if (!corpo) return mapa;
+  Array.prototype.forEach.call(corpo.querySelectorAll('tr[data-id]'), function (tr) {
+    mapa[tr.dataset.id] = Array.prototype.map.call(tr.querySelectorAll('[data-selo]'), function (el) { return el.dataset.selo; });
+  });
+  return mapa;
+}
+function uiSelosBrotar(corpo, antes) {
+  if (!corpo || !antes || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var i = 0;
+  Array.prototype.forEach.call(corpo.querySelectorAll('tr[data-id]'), function (tr) {
+    var tinha = antes[tr.dataset.id];
+    if (!tinha) return;   // linha nova: o item nasce com os seus selos
+    var vistos = {};
+    Array.prototype.forEach.call(tr.querySelectorAll('[data-selo]'), function (el) {
+      var tipo = el.dataset.selo;
+      if (tinha.indexOf(tipo) > -1) return;
+      if (!(tipo in vistos)) vistos[tipo] = i++;   // o mesmo selo na web e na 3ª linha do celular brota junto
+      el.style.setProperty('--ds-brotar-i', String(Math.min(vistos[tipo], 8)));
+      el.classList.add('is-brotando');
+      var fim = function () { el.classList.remove('is-brotando'); el.style.removeProperty('--ds-brotar-i'); el.removeEventListener('animationend', fim); };
+      el.addEventListener('animationend', fim);
+    });
   });
 }
 // Move as linhas no DOM e avisa quem chamou
@@ -12570,7 +12621,7 @@ function uiMetaObservar(meta, dica) {
 function uiRespHTML(nome, tipo, adicionais) {
   var completo = nome || 'Não definido', exib = nomeRespExibicao(completo, tipo), mais = (adicionais || []).length;
   var dica = mais ? 'Principal: ' + completo + ' | Adicionais: ' + adicionais.join(', ') : (exib !== completo ? completo : '');
-  return '<span class="ds-resp"' + (dica ? ' data-title="' + escapeHtml(dica) + '"' : '') + '>'
+  return '<span class="ds-resp" data-selo="resp"' + (dica ? ' data-title="' + escapeHtml(dica) + '"' : '') + '>'
     + '<span class="material-symbols-outlined" aria-hidden="true">' + (tipo === 'USER' ? 'person' : 'apartment') + '</span>'
     + escapeHtml(exib) + (mais ? ' <span class="ds-resp-mais">+' + mais + '</span>' : '') + '</span>';
 }
@@ -12746,13 +12797,13 @@ function uiSelosHTML(selos, max) {
   if (!selos.length) return '';
   max = max || 3;
   var selo = function (s) {
-    return '<span class="ds-badge ' + UI_SELO_TOM[s.tom] + '" tabindex="0" role="img" data-title="' + escapeHtml(s.dica || '') + '" aria-label="' + escapeHtml(s.dica || s.texto) + '">'
+    return '<span class="ds-badge ' + UI_SELO_TOM[s.tom] + '" data-selo="' + escapeHtml(s.selo || s.icone) + '" tabindex="0" role="img" data-title="' + escapeHtml(s.dica || '') + '" aria-label="' + escapeHtml(s.dica || s.texto) + '">'
       + '<span class="material-symbols-outlined" aria-hidden="true">' + s.icone + '</span><span aria-hidden="true">' + escapeHtml(s.texto) + '</span></span>';
   };
   var html = selos.slice(0, max).map(selo), resto = selos.slice(max);
   if (resto.length) {
     var grave = ['perigo', 'pendente', 'vinculo'].map(function (t) { return resto.filter(function (s) { return s.tom === t; })[0]; }).filter(Boolean)[0];
-    html.push(selo({ icone: grave.icone, tom: grave.tom, texto: '+' + resto.length, dica: resto.map(function (s) { return s.dica; }).join('  |  ') }));
+    html.push(selo({ icone: grave.icone, tom: grave.tom, selo: 'mais', texto: '+' + resto.length, dica: resto.map(function (s) { return s.dica; }).join('  |  ') }));
   }
   return '<span class="ds-selos">' + html.join('') + '</span>';
 }
@@ -16670,7 +16721,7 @@ function _mdlDados() {
   for (var i = 1; i <= 27; i++) {
     var r = resp[i % resp.length];
     lista.push({ id: String(i), nome: 'Item de exemplo número ' + i + (i % 5 === 0 ? ' com um nome bem longo para testar as reticências na coluna principal' : ''), codigo: i % 3 ? 'IT-' + (100 + i) : '',
-      tipo: MDL_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDL_STATUS[i % MDL_STATUS.length], resp: r[0], respTipo: r[1], progresso: (i * 13) % 101, exercicio: String(ano - 1 + i % 3), prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/' + (ano - 1 + i % 3),
+      tipo: MDL_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDL_STATUS[i % MDL_STATUS.length], resp: i % 10 === 7 ? '' : r[0], respTipo: r[1], progresso: (i * 13) % 101, exercicio: String(ano - 1 + i % 3), prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/' + (ano - 1 + i % 3),
       atrasado: i % 4 === 0, extra: 'x' + (1 + i % 8), avisos: i === 6 || i === 9 ? { nome: { tom: 'warning', texto: 'Aviso de exemplo' } } : {}, alerta: i === 2 ? { tom: 'danger', texto: 'Prazo vencido sem registro', acao: 'Registrar', icone: 'edit_note' } : i === 3 ? { tom: 'warning', texto: 'Aguardando sua análise', acao: 'Analisar', icone: 'fact_check' } : i === 5 ? { tom: 'info', texto: 'Novo comentário', acao: 'Ver', icone: 'visibility' } : null, aba: i % 3 === 0 ? 'meus' : (i % 3 === 1 ? 'unidade' : '') });
   }
   return lista;
@@ -16984,10 +17035,12 @@ function mdlRender(anexar) {
     mdlExpandirUI();   // [bloco:expandir-tudo]
     return;
   }
+  var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar)
   tbody.innerHTML = '';
   _mdlAnexarLinhas(tbody, pag, 0, colunas);
   e._renderQtd = pag.length;
   _mdlDepoisDeDesenhar();
+  uiSelosBrotar(tbody, selosAntes);
 }
 function _mdlDepoisDeDesenhar() {
   mdlSel.atualizar();   // [bloco:selecao]
@@ -17032,7 +17085,7 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
     var rec = mdlRevCamposRecusados(i.id);   // [bloco:revisao-recusa-campo]   (campos que o revisor recusou: riscados; o título já é riscado em todo item recusado)
     var progresso = uiProgressoHTML(i.progresso, 'Média do % de conclusão');   // [bloco:progresso]
     // [bloco:responsavel]
-    var resp = uiRespHTML(i.resp, i.respTipo, i.id % 7 === 0 ? ['Ana Beatriz Costa'] : []);
+    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.id % 7 === 0 ? ['Ana Beatriz Costa'] : []) : '<span class="ds-texto-leve">—</span>';   // campo vazio: "—" na web; no celular a 3ª linha não o mostra
     resp = mdlRiscar(rec, 'Responsaveis', resp);   // [bloco:revisao-recusa-campo]
     // [/bloco]
     var stBadge = uiBadgeHTML(i.status, uiStatusPlanoTom(i.status));   // [bloco:situacao-item]   (situação de outro item: o tom da própria tela no lugar de uiStatusPlanoTom)
@@ -17124,7 +17177,7 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
     metaItens.push(stBadge);   // [bloco:situacao-item]
     metaItens.push(escapeHtml(i.coluna));   // [bloco:coluna-extra]
     metaItens.push('<span class="ds-badge ds-badge--neutral">Categoria</span>', '<span class="ds-badge ds-badge--success">Aprovado</span>');   // [bloco:badges-extras]
-    metaItens.push(resp);   // [bloco:responsavel]
+    if (i.resp) metaItens.push(resp);   // [bloco:responsavel]
     if (mdlRev && mdlRev.status !== 'Em Execução') metaItens = mdlRevMeta(i.id, metaItens);   // [bloco:revisao]
     uiMetaPreencher(tr, metaItens);
   });
@@ -17536,17 +17589,17 @@ function _mdlResumoLinhas(campo, opcoes, tom) {
   var e = estadoModelo, max = 1, cont = {};
   e.itens.forEach(function(i) { cont[i[campo]] = (cont[i[campo]] || 0) + 1; });
   opcoes.forEach(function(o) { max = Math.max(max, cont[o] || 0); });
-  return opcoes.filter(function(o) { return cont[o]; }).map(function(o) {
+  return opcoes.filter(function(o) { return cont[o] || !e.itens.length; }).map(function(o) {   // sem itens: todas as linhas, zeradas (a estrutura sem dados)
     var sel = e[campo] === o;
     return '<button type="button" class="ds-resumo__linha' + (sel ? ' is-selecionada' : '') + '" aria-pressed="' + sel + '" data-on-click="pages_modelo.38" data-acampo="' + campo + '" data-avalor="' + escapeHtml(o) + '">'
       + '<span>' + escapeHtml(o) + '</span>'
-      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + tom + '" style="width:' + Math.round(cont[o] / max * 100) + '%"></div></div>'
-      + '<span class="ds-resumo__n">' + cont[o] + '</span></button>';
+      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + tom + '" style="width:' + Math.round((cont[o] || 0) / max * 100) + '%"></div></div>'
+      + '<span class="ds-resumo__n">' + (cont[o] || 0) + '</span></button>';
   }).join('');
 }
 function mdlResumoRender() {
   var e = estadoModelo;
-  document.getElementById('mdl-resumo').classList.toggle('hidden', !e.itens.length);   // nada cadastrado: sem resumo
+  uiResumoVazio(document.getElementById('mdl-resumo'), !e.itens.length);   // nada cadastrado: a estrutura à vista, sem dados (as linhas zeradas); a lista mostra o estado vazio abaixo
   document.getElementById('mdl-resumo-status').innerHTML = _mdlResumoLinhas('status', MDL_STATUS, 'ds-tone-info');
   document.getElementById('mdl-resumo-tipo').innerHTML = _mdlResumoLinhas('tipo', MDL_TIPOS, 'ds-tone-success');
   // faixa do celular: o resumo em uma linha (o essencial; o resto está nos cartões)
@@ -18415,7 +18468,7 @@ function _mdaDados() {
   for (var i = 1; i <= 27; i++) {
     var r = resp[i % resp.length];
     lista.push({ id: String(i), nome: 'Item de exemplo número ' + i + (i % 5 === 0 ? ' com um nome bem longo para testar as reticências na coluna principal' : ''), codigo: i % 3 ? 'IT-' + (100 + i) : '',
-      tipo: MDA_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDA_STATUS[i % MDA_STATUS.length], resp: r[0], respTipo: r[1], progresso: (i * 13) % 101, exercicio: String(ano - 1 + i % 3), prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/' + (ano - 1 + i % 3),
+      tipo: MDA_TIPOS[i % 3], coluna: 'Valor ' + (1 + i % 3), status: MDA_STATUS[i % MDA_STATUS.length], resp: i % 10 === 7 ? '' : r[0], respTipo: r[1], progresso: (i * 13) % 101, exercicio: String(ano - 1 + i % 3), prazo: String(1 + (i * 3) % 28).padStart(2, '0') + '/12/' + (ano - 1 + i % 3),
       atrasado: i % 4 === 0, extra: 'x' + (1 + i % 8), avisos: i === 6 || i === 9 ? { nome: { tom: 'warning', texto: 'Aviso de exemplo' } } : {}, alerta: i === 2 ? { tom: 'danger', texto: 'Prazo vencido sem registro', acao: 'Registrar', icone: 'edit_note' } : i === 3 ? { tom: 'warning', texto: 'Aguardando sua análise', acao: 'Analisar', icone: 'fact_check' } : i === 5 ? { tom: 'info', texto: 'Novo comentário', acao: 'Ver', icone: 'visibility' } : null, aba: i % 3 === 0 ? 'meus' : (i % 3 === 1 ? 'unidade' : '') });
   }
   // Selos ao lado do nome: o tom diz o estado (vinculo, pendente, perigo); passando de 3, "+N"
@@ -18712,10 +18765,12 @@ function mdaRender(anexar) {
     mdaExpandirUI();   // [bloco:expandir-tudo]
     return;
   }
+  var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar)
   tbody.innerHTML = '';
   _mdaAnexarLinhas(tbody, pag, 0, colunas);
   e._renderQtd = pag.length;
   _mdaDepoisDeDesenhar();
+  uiSelosBrotar(tbody, selosAntes);
 }
 function _mdaDepoisDeDesenhar() {
   mdaSel.atualizar();   // [bloco:selecao]
@@ -18761,7 +18816,7 @@ function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
     var rec = mdaRevCamposRecusados(i.id);   // [bloco:revisao-recusa-campo]   (campos que o revisor recusou: riscados; o título já é riscado em todo item recusado)
     var progresso = uiProgressoHTML(i.progresso, 'Média do % de conclusão');   // [bloco:progresso]
     // [bloco:responsavel]
-    var resp = uiRespHTML(i.resp, i.respTipo, i.id % 7 === 0 ? ['Ana Beatriz Costa'] : []);
+    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.id % 7 === 0 ? ['Ana Beatriz Costa'] : []) : '<span class="ds-texto-leve">—</span>';   // campo vazio: "—" na web; no celular a 3ª linha não o mostra
     resp = mdaRiscar(rec, 'Responsaveis', resp);   // [bloco:revisao-recusa-campo]
     // [/bloco]
     var stBadge = uiBadgeHTML(i.status, uiStatusPlanoTom(i.status));   // [bloco:situacao-item]   (situação de outro item: o tom da própria tela no lugar de uiStatusPlanoTom)
@@ -18863,7 +18918,7 @@ function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
     metaItens.push(stBadge);   // [bloco:situacao-item]
     metaItens.push(escapeHtml(i.coluna));   // [bloco:coluna-extra]
     metaItens.push('<span class="ds-badge ds-badge--neutral">Categoria</span>', '<span class="ds-badge ds-badge--success">Aprovado</span>');   // [bloco:badges-extras]
-    metaItens.push(resp);   // [bloco:responsavel]
+    if (i.resp) metaItens.push(resp);   // [bloco:responsavel]
     if (i.selos.length) metaItens.push(uiSelosHTML(i.selos));   // [bloco:selos-nome]
     if (mdaRev) metaItens = mdaRevMeta(i.id, metaItens);   // [bloco:revisao]
     uiMetaPreencher(tr, metaItens);
@@ -19274,18 +19329,18 @@ function _mdaResumoLinhas(campo, opcoes, tom) {
   var e = estadoModeloAba, max = 1, cont = {};
   e.itens.forEach(function(i) { cont[i[campo]] = (cont[i[campo]] || 0) + 1; });
   opcoes.forEach(function(o) { max = Math.max(max, cont[o] || 0); });
-  return opcoes.filter(function(o) { return cont[o]; }).map(function(o) {
+  return opcoes.filter(function(o) { return cont[o] || !e.itens.length; }).map(function(o) {   // sem itens: todas as linhas, zeradas (a estrutura sem dados)
     var sel = e[campo] === o;
     return '<button type="button" class="ds-resumo__linha' + (sel ? ' is-selecionada' : '') + '" aria-pressed="' + sel + '" data-on-click="pages_modelo_aba.38" data-acampo="' + campo + '" data-avalor="' + escapeHtml(o) + '">'
       + '<span>' + escapeHtml(o) + '</span>'
-      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + tom + '" style="width:' + Math.round(cont[o] / max * 100) + '%"></div></div>'
-      + '<span class="ds-resumo__n">' + cont[o] + '</span></button>';
+      + '<div class="ds-kpi-track"><div class="ds-kpi-fill ' + tom + '" style="width:' + Math.round((cont[o] || 0) / max * 100) + '%"></div></div>'
+      + '<span class="ds-resumo__n">' + (cont[o] || 0) + '</span></button>';
   }).join('');
 }
 function mdaResumoRender() {
   var e = estadoModeloAba, secao = document.getElementById('mda-resumo');
   // 1ª carga: esqueleto no lugar do resumo (na tela real, também não se mostra quando a casca já sabe que não há itens: contexto.total() === 0)
-  secao.classList.toggle('hidden', !e.carregando && !e.itens.length);   // nada cadastrado: sem resumo
+  uiResumoVazio(secao, !e.carregando && !e.itens.length);   // nada cadastrado: a estrutura à vista, sem dados (as linhas zeradas); a lista mostra o estado vazio abaixo
   uiResumoCarregando(secao, e.carregando, document.getElementById('mda-resumo-faixa'));
   if (e.carregando) return;
   document.getElementById('mda-resumo-status').innerHTML = _mdaResumoLinhas('status', MDA_STATUS, 'ds-tone-info');
@@ -24930,9 +24985,10 @@ function _appMontarGenerico(pageParam, plano, permissoes) {
       if (typeof sdk.aoContagem === 'function') sdk.aoContagem(function(v) { detContagem(pageParam, v || null); });
       if (typeof sdk.aoAlerta === 'function') sdk.aoAlerta(function(v, titulo) { detAlerta(pageParam, v, titulo); });
       // Convenção: reportarDados({ plano: { campo: valor } }) atualiza campos do plano que o
-      // app calcula e o cabeçalho exibe (ex.: Vínculos -> planosSuperiores).
+      // app calcula e o cabeçalho exibe (ex.: Vínculos -> planosSuperiores); reportarDados({ riscos }) recontam o selo do escudo na lista de elementos.
       if (typeof sdk.aoDados === 'function') {
         sdk.aoDados(function(dados) {
+          if (dados && dados.riscos && typeof window.elAtualizarQtdRiscos === 'function') window.elAtualizarQtdRiscos(dados.riscos);
           if (!dados || !dados.plano || !dadosDetalhados || !dadosDetalhados.plano) return;
           Object.assign(dadosDetalhados.plano, dados.plano);
           if (typeof _detpRenderDetalhes === 'function') _detpRenderDetalhes();

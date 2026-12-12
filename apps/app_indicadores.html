@@ -1342,15 +1342,27 @@ function _inaMapear() {
     var versaoNova = _indVersaoMaisNova(p);
     if (versaoNova && !avisos.nome) avisos.nome = { tom: 'info', texto: 'Versão ' + versaoNova.numero + ' disponível' };
     var elemRotulo = p.elemento ? ((p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo) : 'Sem elemento';
+    var resps = _inaResponsaveis(p);
     return {
       id: String(p.id), nome: p.nome || '', formula: p.formula || '', tipo: _indFreqCurta(p), info: p.unidade || '',
-      resp: p.responsavel || '', respTipo: p.tipoResponsavel,
+      resp: resps[0] ? resps[0].nome : '', respTipo: resps[0] ? resps[0].tipo : '', respAdic: resps.slice(1).map(function(x) { return x.nome; }),
+      respNomes: resps.map(function(x) { return x.nome; }), respTipos: resps.reduce(function(m, x) { m[x.nome] = x.tipo; return m; }, {}),
       elem: p.elemento ? String(p.elemento.id) : '—', elemRotulo: elemRotulo, elemCodigo: p.elemento ? p.elemento.codigo : '',
       selos: _indSelosVinculo(p), cobertura: _indCobertura(p, anos), coberturaQtd: p.metas.length,
       prioridade: INA_PRIO_CASO[caso] * 10 + _indPrioridadePeso(p, anos),
       alerta: alerta, avisos: avisos, versaoNova: versaoNova ? versaoNova.numero : 0, derivavel: !!p.definicao && !p.definicao.ehDono && !p.definicao.consolidado, podeMetas: _indPermiteMetas(p), semVinc: semVinc, rever: rever
     };
   });
+}
+// Pastilha do responsável no painel: o 1º e "+N" (a lista inteira na dica)
+function _inaRespPainelHTML(p) {
+  var r = _inaResponsaveis(p);
+  return uiRespHTML(r[0].nome, r[0].tipo, r.slice(1).map(function(x) { return x.nome; }));
+}
+// Responsáveis do indicador, em ordem (o 1º é o que a pastilha mostra; os demais viram "+N")
+function _inaResponsaveis(p) {
+  if (p.responsaveis && p.responsaveis.length) return p.responsaveis.map(function(r) { return { nome: r.nome, tipo: r.tipo }; });
+  return p.responsavel ? [{ nome: p.responsavel, tipo: p.tipoResponsavel }] : [];
 }
 // Ações do indicador (linha, gaveta e célula de decisão). Na célula de decisão a ação do alerta sai do menu (já é o botão).
 function _inaAcoes(i, semDestaque) {
@@ -1451,7 +1463,7 @@ function _inaPassa(i) {
   var termo = e.busca.trim().toLowerCase();
   return [
     !termo || i.nome.toLowerCase().indexOf(termo) > -1 || i.formula.toLowerCase().indexOf(termo) > -1,
-    !e.resp || i.resp === e.resp, !e.elem || i.elem === e.elem,
+    !e.resp || i.respNomes.indexOf(e.resp) > -1, !e.elem || i.elem === e.elem,
     inaRevPassa(i)
   ].every(Boolean);
 }
@@ -1501,7 +1513,7 @@ function inaRender(anexar) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
   document.getElementById('ina-limpar-filtros').classList.toggle('hidden', !_inaFiltrando());
-  var rotResp = e.resp ? nomeRespExibicao(e.resp, (e.itens.filter(function(i) { return i.resp === e.resp; })[0] || {}).respTipo) : '';
+  var rotResp = e.resp ? nomeRespExibicao(e.resp, (e.itens.filter(function(i) { return i.respNomes.indexOf(e.resp) > -1; })[0] || { respTipos: {} }).respTipos[e.resp]) : '';
   var rotElem = e.elem ? (e.elem === '—' ? 'Sem elemento' : ((e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemCodigo || (e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemRotulo || '')) : '';
   var rotDec = (INA_REV_DECISOES.filter(function(d) { return d[0] === e.decisao; })[0] || [])[1] || '';
   [['resp', rotResp, 'Responsável'], ['elem', rotElem, 'Elemento'], ['decisao', rotDec, 'Decisão']].forEach(function(f) {
@@ -1535,10 +1547,12 @@ function inaRender(anexar) {
     inaExpandirUI();
     return;
   }
+  var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar)
   tbody.innerHTML = '';
   _inaAnexarLinhas(tbody, pag, 0, colunas);
   e._renderQtd = pag.length;
   _inaDepoisDeDesenhar();
+  uiSelosBrotar(tbody, selosAntes);
 }
 function _inaDepoisDeDesenhar() {
   inaSel.atualizar();
@@ -1559,7 +1573,7 @@ function _inaAnexarLinhas(tbody, pag, inicio, colunas) {
     vigMob = '<span class="ds-texto-leve">' + escapeHtml(i.info) + '</span>';   // sem data na última coluna: uma informação curta no lugar dela
     if (avisoMob) vigMob = '<span class="ds-aviso-item ' + INA_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
     var rec = inaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o título já é riscado em todo item recusado
-    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo) : '—';
+    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : '<span class="ds-texto-leve">—</span>';
     resp = inaRiscar(rec, 'Responsaveis', resp);
     var tipoHtml = i.tipo ? '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>' : '';
     tipoHtml = inaRiscar(rec, 'Frequencia', tipoHtml);
@@ -1734,9 +1748,9 @@ function inaMenuFiltro(gatilho, campo, titulo) {
   e[campo] = salvo;
   var mapa = {};
   base.forEach(function(i) {
-    if (campo === 'resp' && !i.resp) return;
+    if (campo === 'resp') { i.respNomes.forEach(function(n) { if (!mapa[n]) mapa[n] = { v: n, label: nomeRespExibicao(n, i.respTipos[n]) }; }); return; }   // cada responsável é uma opção (principal ou adicional)
     var v = i[campo];
-    if (!mapa[v]) mapa[v] = { v: v, label: campo === 'resp' ? nomeRespExibicao(i.resp, i.respTipo) : i.elemRotulo, cod: i.elemCodigo || 'zzz' };
+    if (!mapa[v]) mapa[v] = { v: v, label: i.elemRotulo, cod: i.elemCodigo || 'zzz' };
   });
   var opcoes = Object.keys(mapa).map(function(k) { return mapa[k]; });
   opcoes.sort(campo === 'elem' ? function(a, b) { return typeof compararCodigos === 'function' ? compararCodigos(a.cod, b.cod) : String(a.cod).localeCompare(String(b.cod)); }
@@ -1855,7 +1869,7 @@ function _inaDetalhesHTML(p) {
       linha('Nome', p.nome, '', true)
       + linha('Elemento', elemento || 'Sem elemento', '', 'IdElementoVinculado')
       + linha('Também aferido em', (p.elementosAdicionaisNomes || []).join('; '), '', 'ElementosAdicionais')
-      + linha('Responsável', p.responsavel, p.responsavel ? uiRespHTML(p.responsavel, p.tipoResponsavel) : '', 'Responsaveis')
+      + linha('Responsável', p.responsavel, p.responsavel ? _inaRespPainelHTML(p) : '', 'Responsaveis')
       + linha('Indicador superior', (p.indicadoresSuperioresNomes || []).join('; '), '', 'IndicadoresSuperiores'))
     + secao('Medida',
       texto('Fórmula', p.formula, 'Formula')

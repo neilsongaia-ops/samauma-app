@@ -1445,10 +1445,12 @@ function _rsaRender(anexar) {
     rsaExpandirUI();
     return;
   }
+  var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar)
   tbody.innerHTML = '';
   _rsaAnexarLinhas(tbody, pag, 0, colunas);
   e._renderQtd = pag.length;
   _rsaDepoisDeDesenhar();
+  uiSelosBrotar(tbody, selosAntes);
 }
 function _rsaDepoisDeDesenhar() {
   rsaSel.atualizar();
@@ -1460,7 +1462,7 @@ function _rsaDepoisDeDesenhar() {
 function _rsaSelos(elementos, superiores) {
   var selo = function(classe, icone, n, singular, plural) {
     var dica = n + ' ' + (n === 1 ? singular : plural);
-    return '<span class="ds-badge ' + classe + '" tabindex="0" role="img" data-title="' + dica + '" aria-label="' + dica + '"><span class="material-symbols-outlined" aria-hidden="true">' + icone + '</span><span aria-hidden="true">' + n + '</span></span>';
+    return '<span class="ds-badge ' + classe + '" data-selo="' + icone + '" tabindex="0" role="img" data-title="' + dica + '" aria-label="' + dica + '"><span class="material-symbols-outlined" aria-hidden="true">' + icone + '</span><span aria-hidden="true">' + n + '</span></span>';
   };
   var html = '';
   if (elementos) html += selo('ds-badge--ico-elemento', 'category', elementos, 'elemento', 'elementos');
@@ -1543,7 +1545,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     // 3ª linha do celular: alerta (só o de fato), responsável e naturezas (o nível está na 1ª linha)
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + RSA_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
-    metaItens.push(resp);
+    if (i.resp) metaItens.push(resp);   // campo vazio: "—" na web; no celular a 3ª linha não o mostra
     if (elemSelos) metaItens.push(elemSelos);
     i.naturezas.forEach(function(n) { metaItens.push(rsaRiscar(rec, 'NaturezasRisco', '<span class="ds-badge ds-badge--neutral">' + escapeHtml(n) + '</span>')); });
     if (rsaRev) metaItens = rsaRevMeta(i.id, metaItens);
@@ -1744,9 +1746,9 @@ function _rsaNiveisHTML(lista) {
 }
 function rsaResumoRender() {
   var e = estadoAbaRiscos, secao = document.getElementById('rsa-resumo');
-  // 1ª carga: esqueleto no lugar do resumo, salvo quando a casca já sabe que o plano não tem riscos
-  var carregando = !_rscCarregado && !_rscFalhou && _rscCtx.total() !== 0;
-  secao.classList.toggle('hidden', !carregando && !e.itens.length);   // nada cadastrado: sem resumo
+  // 1ª carga: esqueleto no lugar do resumo, também sem riscos (a matriz vazia precisa da escala, que vem na carga)
+  var carregando = !_rscCarregado && !_rscFalhou;
+  uiResumoVazio(secao, !carregando && !e.itens.length);   // nada cadastrado: a estrutura à vista, sem dados (a matriz sem números, os níveis zerados)
   uiResumoCarregando(secao, carregando, document.getElementById('rsa-resumo-faixa'));
   if (carregando) return;
   if (_rscFalhou && !_rscCarregado) { document.querySelector('#rsa-resumo-faixa > span').textContent = 'Resumo indisponível'; return; }
@@ -2396,6 +2398,7 @@ function carregarRiscos(aoFim) {
     _rscParaAlinhar = (res && res.riscosParaAlinhar) || [];
     _rscAlinhamentoEditavel = !res || res.alinhamentoEditavel !== false;
     _rscAtualizarContador();
+    _riscosSDK.reportarDados({ riscos: _riscosCache });   // a lista de elementos reconta o selo do escudo
     rsaAtualizar();
     var fila = _rscAoCarregar; _rscAoCarregar = [];
     fila.forEach(function(f) { f(); });

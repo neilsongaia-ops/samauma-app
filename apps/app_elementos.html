@@ -2291,6 +2291,19 @@ function elAtualizarQtdIndicadores(indicadores) {
   if (mudou) _elReRenderizarModoAtivo();
 }
 
+// A aba Riscos releu os riscos (criou, editou, excluiu, inclusive pelo "Adicionar risco" desta lista): a contagem por elemento
+// (riscos fora da lixeira ligados ao elemento, como em apiGetAbaElementos) sai da lista nova e a tabela se redesenha só se alguma mudou
+function elAtualizarQtdRiscos(riscos) {
+  if (!_elCarregado) return;
+  var qtd = {}, mudou = false;
+  (riscos || []).forEach(function(r) { (r.idsElementos || []).forEach(function(idEl) { qtd[String(idEl)] = (qtd[String(idEl)] || 0) + 1; }); });
+  _elElementos.forEach(function(e) {
+    var n = qtd[String(e.id)] || 0;
+    if (Number(e.qtdRiscos || 0) !== n) { e.qtdRiscos = n; mudou = true; }
+  });
+  if (mudou) _elReRenderizarModoAtivo();
+}
+
 function _elIniciar() {
   // "Novo elemento": visibilidade conforme permissão — antes era o host
   // (cabeçalho do plano) quem decidia isso diretamente no DOM do botão; agora
@@ -2586,12 +2599,17 @@ function toggleExpandirTudo() {
 
 // app_elementos_reorganizar — modo Reorganizar da lista (arrastar linhas, salvar/cancelar ordem)
 // A faixa de ações do modo ocupa o lugar dos filtros (a barra de seleção faz o mesmo): nada na tabela desce nem sobe
+// Qual faixa ocupa a barra de filtros — uma só decide, pelo estado: reorganizando > itens selecionados > filtros.
+// (Cada faixa decidir por si deixava duas à vista: redesenhar a lista com um item selecionado reabria os filtros ao lado da seleção.)
+function elFaixaFiltros() {
+  var normal = document.getElementById('el-filtros-normal'), selecao = document.getElementById('el-filtros-selecao'), reorg = document.getElementById('el-filtros-reorganizar');
+  if (!normal || !selecao || !reorg) return;
+  var faixa = _modoReorganizar ? reorg : (_elSelecionados.size > 0 ? selecao : normal);
+  [normal, selecao, reorg].forEach(function(f) { f.classList.toggle('hidden', f !== faixa); });
+}
 function _atualizarCabecalhoReorganizar(salvando) {
-  var faixa = document.getElementById('el-filtros-reorganizar');
-  var normal = document.getElementById('el-filtros-normal');
-  if (!faixa || !normal) return;
-  faixa.classList.toggle('hidden', !_modoReorganizar);
-  normal.classList.toggle('hidden', _modoReorganizar);
+  if (!document.getElementById('el-filtros-reorganizar')) return;
+  elFaixaFiltros();
   if (!_modoReorganizar) return;
   var msg = salvando ? 'Salvando reorganização...' : (_reorgAlterado ? 'Ordem alterada' : 'Arraste os elementos para reorganizar');
   document.getElementById('el-reorg-texto').textContent = msg;
@@ -3817,12 +3835,12 @@ function achatarArvoreEl(noRaiz, nivelInicial) {
 
 // --- TIPO DE ELEMENTO: texto livre com tags do próprio plano ---
 // Autocomplete: enquanto digita, sugere as categorias já cadastradas no plano
-function _chipVinculoUnicoHTML(qtd, semEfeito, tip, rotulo, pendente) {
+function _chipVinculoUnicoHTML(qtd, semEfeito, tip, rotulo, pendente, selo) {
   // O ícone único do badge diz o estado: clipe = vínculo válido; relógio roxo = aguardando aprovação; clipe cortado vermelho = desvinculado
   var desv = semEfeito && !pendente, pend = semEfeito && pendente;
   var ico = desv ? 'link_off' : (pend ? 'schedule' : 'link');
   var aria = desv ? ' aria-label="Plano desvinculado: vínculo sem efeito"' : (pend ? ' aria-label="Aguardando aprovação do vínculo entre os planos"' : '');
-  return '<span class="ds-badge ' + (desv ? 'ds-badge--ico-perigo' : (pend ? 'ds-badge--ico-pendente' : 'ds-badge--ico-vinculo')) + '" data-title="' + escapeHtml(tip) + '"><span class="material-symbols-outlined"' + aria + '>' + ico + '</span>'
+  return '<span class="ds-badge ' + (desv ? 'ds-badge--ico-perigo' : (pend ? 'ds-badge--ico-pendente' : 'ds-badge--ico-vinculo')) + '" data-selo="' + escapeHtml(selo || 'vinculo') + '" data-title="' + escapeHtml(tip) + '"><span class="material-symbols-outlined"' + aria + '>' + ico + '</span>'
     + '<span>' + escapeHtml(rotulo != null ? rotulo : String(qtd)) + '</span></span>';
 }
 function chipsVinculoElementoHTML(el, supInfo) {
@@ -3830,11 +3848,11 @@ function chipsVinculoElementoHTML(el, supInfo) {
   if (!grupos) {  // dado antigo, sem agrupamento por plano
     return supInfo ? _chipVinculoUnicoHTML(supInfo.total, false, 'Contribui para: ' + supInfo.tituloCompleto, supInfo.rotulo) : '';
   }
-  var html = grupos.slice(0, EL_CHIPS_VINCULO_MAX).map(function (g) { return _chipVinculoUnicoHTML(g.qtd, g.semEfeito, _tipVinculoPlanoEl(g), null, g.pendente); }).join('');
+  var html = grupos.slice(0, EL_CHIPS_VINCULO_MAX).map(function (g) { return _chipVinculoUnicoHTML(g.qtd, g.semEfeito, _tipVinculoPlanoEl(g), null, g.pendente, 'vinculo-' + g.idPlano); }).join('');
   var resto = grupos.slice(EL_CHIPS_VINCULO_MAX);
   if (resto.length) {
     html += _chipVinculoUnicoHTML(0, resto.some(function (g) { return g.semEfeito; }), resto.map(_tipVinculoPlanoEl).join('  |  '), '+' + resto.length,
-      resto.every(function (g) { return !g.semEfeito || g.pendente; }) && resto.some(function (g) { return g.pendente; }));
+      resto.every(function (g) { return !g.semEfeito || g.pendente; }) && resto.some(function (g) { return g.pendente; }), 'vinculo-mais');
   }
   return html;
 }
@@ -3844,8 +3862,17 @@ function chipContribuiParaHTML(el) {
   if (!n) return '';
   var itens = rel.slice(0, EL_REL_TIP_MAX).map(function (r) { return ((r.codigo || '') + ' ' + (r.titulo || '')).trim(); });
   var tip = (n === 1 ? 'Contribui para: ' : 'Contribui para ' + n + ' elementos: ') + itens.join('; ') + (n > EL_REL_TIP_MAX ? '; e mais ' + (n - EL_REL_TIP_MAX) : '');
-  return '<span class="ds-badge ds-badge--ico-relacao" data-title="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '"><span class="material-symbols-outlined">hub</span><span>' + n + '</span></span>';
+  return '<span class="ds-badge ds-badge--ico-relacao" data-selo="contribui" data-title="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '"><span class="material-symbols-outlined">hub</span><span>' + n + '</span></span>';
 }
+// Selos de contagem do elemento: indicadores (speed) e riscos (escudo), o número ao lado e o texto no tooltip
+function _elChipIndicadoresHTML(n) {
+  return '<span class="ds-badge ds-badge--ico-indicador" data-selo="indicador" data-title="' + n + (n === 1 ? ' indicador vinculado' : ' indicadores vinculados') + '"><span class="material-symbols-outlined">speed</span><span>' + n + '</span></span>';
+}
+function _elChipRiscosHTML(n) {
+  return '<span class="ds-badge ds-badge--ico-risco" data-selo="risco" data-title="' + n + (n === 1 ? ' risco vinculado' : ' riscos vinculados') + '"><span class="material-symbols-outlined">shield</span><span>' + n + '</span></span>';
+}
+// Campo vazio numa coluna da lista (web): o traço leve; no celular o campo vazio não aparece
+var EL_VAZIO_HTML = '<span class="ds-texto-leve">—</span>';
 // Ícone de alerta "acima do limite" (VINCULO_ELEMENTO_LIMITE reduzido com vínculos já existentes): informativo,
 // nunca bloqueia. Igual ao alerta do indicador sem meta: ícone solto ao lado do título, sem chip.
 
@@ -4020,6 +4047,15 @@ function elCliqueLinha(ev, id) {
     return;
   }
 
+  // Lista e tabela 5W2H (regra do design system, "Clique na linha"): o clique nunca seleciona — selecionar é pela caixa ou Ctrl+A;
+  // na lista, o item com filhos expande/recolhe; a folha abre os detalhes
+  if (_elModoTabular()) {
+    if (_elLinhaExpansivel(idStr)) { elToggleFilhos(null, idStr); return; }
+    abrirDetalhesElementoPainel(idStr);
+    return;
+  }
+
+  // Diagramas (organograma, Gantt): o clique marca o item (o organograma realça o caminho dele); Shift marca o intervalo, Ctrl/Cmd soma
   if (ev.shiftKey && _elUltimoClicado) {
     _elSelecionarIntervalo(_elUltimoClicado, idStr);
     return;
@@ -4031,17 +4067,6 @@ function elCliqueLinha(ev, id) {
     return;
   }
 
-  // No modo árvore (lista hierárquica), se o elemento tiver filhos, o clique simples expande/colapsa
-  var modoAtivo = document.querySelector('.elementos-modo:not(.hidden)');
-  if (!modoAtivo || modoAtivo.id === 'modo-arvore') {
-    var tr = document.querySelector('#el-tbody tr[data-id="' + idStr + '"]');
-    var btnToggle = tr ? tr.querySelector('.ds-item-seta') : null;
-    if (btnToggle) {
-      elToggleFilhos(null, idStr);
-      return;
-    }
-  }
-
   _elSelecionados.clear();
   _elSelecionados.add(idStr);
   _elUltimoClicado = idStr;
@@ -4051,7 +4076,20 @@ function elDuploCliqueLinha(ev, id) {
   var vp = document.getElementById('gantt-viewport');
   if (vp && vp._isDragging) return;
   if (ev.target.tagName === 'INPUT' || ev.target.closest('.acoes-linha, button, [role="button"], .ds-icon-action')) return;
+  if (_elModoTabular() && !_elLinhaExpansivel(String(id))) return;   // a folha já abriu no clique simples
   abrirDetalhesElementoPainel(id);
+}
+// Lista (árvore) ou tabela 5W2H à vista: as listas, onde o clique não seleciona
+function _elModoTabular() {
+  var modoAtivo = document.querySelector('.elementos-modo:not(.hidden)');
+  return !modoAtivo || modoAtivo.id === 'modo-arvore' || modoAtivo.id === 'modo-tabela';
+}
+// A linha da lista tem filhos (o clique expande/recolhe em vez de abrir)
+function _elLinhaExpansivel(idStr) {
+  var modoAtivo = document.querySelector('.elementos-modo:not(.hidden)');
+  if (modoAtivo && modoAtivo.id !== 'modo-arvore') return false;
+  var tr = document.querySelector('#el-tbody tr[data-id="' + idStr + '"]');
+  return !!(tr && tr.querySelector('.ds-item-seta'));
 }
 function elToggleSelectItem(id, checked) {
   var idStr = String(id);
@@ -4128,13 +4166,7 @@ function _elAtualizarSelecaoVisual() {
     var selCountW5 = Array.from(rowsW5).filter(function(r) { return _elSelecionados.has(r.dataset.id); }).length;
     uiCaixaTodos(chkAllW5, selCountW5, totalW5);
   }
-  // Mostrar/ocultar barra de seleção
-  var normal = document.getElementById('el-filtros-normal');
-  var selBar = document.getElementById('el-filtros-selecao');
-  if (normal && selBar) {
-    normal.classList.toggle('hidden', _elSelecionados.size > 0);
-    selBar.classList.toggle('hidden', _elSelecionados.size === 0);
-  }
+  elFaixaFiltros();
   var texto = document.getElementById('el-selecao-texto');
   if (texto) {
     var qtd = _elSelecionados.size;
@@ -4587,6 +4619,7 @@ function renderizarTabelaEstrutura() {
   var tbody = document.getElementById('el-tbody');
   var maisWrap = document.getElementById('el-carregar-mais-wrap');
   if (!tbody) return;
+  var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar, abaixo)
   tbody.innerHTML = '';
   if (maisWrap) maisWrap.innerHTML = '';
 
@@ -4670,19 +4703,18 @@ function renderizarTabelaEstrutura() {
     // Chips de informações adicionais (estilo anexos do Gmail: pills médias com ícones)
     var custoFmt = formatarCustoElemento(no.custo);
     var supInfo = obterInfoSuperioresElemento(no);
-    var qtdInd = Number(no.qtdIndicadores || 0);
+    var qtdInd = Number(no.qtdIndicadores || 0), qtdRisco = Number(no.qtdRiscos || 0);
 
     var chipsList = [];
     if (custoFmt) {
-      chipsList.push(elRevRiscar(rec, 'CustoEstimado', '<span class="ds-badge ds-badge--ico-custo" data-title="Custo estimado: ' + escapeHtml(custoFmt) + '"><span class="material-symbols-outlined">payments</span><span>' + escapeHtml(custoFmt) + '</span></span>'));
+      chipsList.push(elRevRiscar(rec, 'CustoEstimado', '<span class="ds-badge ds-badge--ico-custo" data-selo="custo" data-title="Custo estimado: ' + escapeHtml(custoFmt) + '"><span class="material-symbols-outlined">payments</span><span>' + escapeHtml(custoFmt) + '</span></span>'));
     }
     var chipVinc = chipsVinculoElementoHTML(no, supInfo);
     if (chipVinc) chipsList.push(chipVinc);
     var chipRel = elRevRiscar(rec, 'ContribuiPara', chipContribuiParaHTML(no));
     if (chipRel) chipsList.push(chipRel);
-    if (qtdInd > 0) {
-      chipsList.push('<span class="ds-badge ds-badge--ico-indicador" data-title="' + qtdInd + (qtdInd === 1 ? ' indicador vinculado' : ' indicadores vinculados') + '"><span class="material-symbols-outlined">speed</span><span>' + qtdInd + '</span></span>');
-    }
+    if (qtdInd > 0) chipsList.push(_elChipIndicadoresHTML(qtdInd));
+    if (qtdRisco > 0) chipsList.push(_elChipRiscosHTML(qtdRisco));
     var chipsHtml = chipsList.length > 0 ? '<div class="ds-selos">' + chipsList.join('') + '</div>' : '';
 
     var tdElem = '<td class="ds-tabela__principal"><div class="ds-tabela__id">' +
@@ -4704,7 +4736,7 @@ function renderizarTabelaEstrutura() {
         : (no.quem[0].idResp !== primeiro ? no.quem[0].idResp : '');
       var ico = no.quem[0].tipo === 'USER' ? 'person' : 'apartment';
 
-      respHtml = '<span class="ds-resp"' +
+      respHtml = '<span class="ds-resp" data-selo="resp"' +
         (respTitle ? ' data-title="' + escapeHtml(respTitle) + '"' : '') +
         '><span class="material-symbols-outlined">' + ico + '</span>' +
         '<span>' + escapeHtml(primeiro) + '</span>' +
@@ -4712,7 +4744,8 @@ function renderizarTabelaEstrutura() {
         '</span>';
     }
     respHtml = elRevRiscar(rec, 'Responsaveis', respHtml);
-    var tdResp = '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + respHtml + '</td>';
+    // campo vazio: "—" na web; no celular a 3ª linha simplesmente não o mostra
+    var tdResp = '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + (respHtml || EL_VAZIO_HTML) + '</td>';
 
     // Ações
     var tbId = 'el-tb-' + id;
@@ -4727,7 +4760,7 @@ function renderizarTabelaEstrutura() {
     var acoes = acoesLinhaHTML(tbId, acoesItem, { maxDireto: 2 });
     var prazoTxt = escapeHtml(no.prazo || no.fim || '');
     var tdVig = elRevRiscar(rec, 'Prazo', '<td class="ds-tabela__vig">' + prazoTxt + '</td>');
-    var tdAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + elRevRiscar(rec, 'Prazo', '<span class="ds-texto-leve ds-tabela__so-desktop">' + prazoTxt + '</span>') + '</div>' +
+    var tdAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + elRevRiscar(rec, 'Prazo', '<span class="ds-texto-leve ds-tabela__so-desktop">' + (prazoTxt || '—') + '</span>') + '</div>' +
       '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td>';
     if (elRev) tdAcoes = elRevCelula(no, acoesItem) || tdAcoes;   // revisão: Aprovar/Recusar (ou a decisão) no lugar do prazo
     var linha4 = elRevLinha4(id);   // celular, só na revisão: a ação que o item pede
@@ -4749,6 +4782,7 @@ function renderizarTabelaEstrutura() {
 
   visiveis.forEach(function(no) { achatarNo(no, 0, false); });
   elAtualizarGruposArvore();
+  uiSelosBrotar(tbody, selosAntes);
   if (!tbody._elAtalhos) {
     tbody._elAtalhos = true;
     uiAtalhosLista({ pagina: document.getElementById('modo-arvore'), corpo: tbody,
@@ -4916,7 +4950,7 @@ function renderizarOrganograma() {
       var nomes = el.quem.map(function(q) { return nomeRespExibicao(q.idResp, q.tipo); }).filter(Boolean);
       var nAdic = nomes.length - 1;
       var tit = nAdic > 0 ? 'Principal: ' + nomes[0] + ' | Adicionais: ' + nomes.slice(1).join(', ') : (el.quem[0].idResp !== nomes[0] ? el.quem[0].idResp : '');
-      respHtml = '<span class="ds-resp"' + (tit ? ' data-title="' + escapeHtml(tit) + '"' : '') + '>'
+      respHtml = '<span class="ds-resp" data-selo="resp"' + (tit ? ' data-title="' + escapeHtml(tit) + '"' : '') + '>'
         + '<span class="material-symbols-outlined">' + (el.quem[0].tipo === 'USER' ? 'person' : 'apartment') + '</span>'
         + '<span>' + escapeHtml(nomes[0] || 'Não definido') + '</span>'
         + (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') + '</span>';
@@ -5051,9 +5085,8 @@ function renderizarTabelaDetalhes() {
     if (chipVinc) chipsList.push(chipVinc);
     var chipRel = chipContribuiParaHTML(item);
     if (chipRel) chipsList.push(chipRel);
-    if (qtdInd > 0) {
-      chipsList.push('<span class="ds-badge ds-badge--ico-indicador" data-title="' + qtdInd + (qtdInd === 1 ? ' indicador vinculado' : ' indicadores vinculados') + '"><span class="material-symbols-outlined">speed</span><span>' + qtdInd + '</span></span>');
-    }
+    if (qtdInd > 0) chipsList.push(_elChipIndicadoresHTML(qtdInd));
+    if (Number(item.qtdRiscos || 0) > 0) chipsList.push(_elChipRiscosHTML(Number(item.qtdRiscos)));
     var chipsHtml = chipsList.length > 0 ? '<div class="ds-selos">' + chipsList.join('') + '</div>' : '';
 
     var tdItem = '<td class="w5-col-item"><div class="el-elem-content">' +
@@ -5075,7 +5108,7 @@ function renderizarTabelaDetalhes() {
         : (item.quem[0].idResp !== primeiro ? item.quem[0].idResp : '');
       var ico = item.quem[0].tipo === 'USER' ? 'person' : 'apartment';
 
-      respHtml = '<span class="ds-resp"' +
+      respHtml = '<span class="ds-resp" data-selo="resp"' +
         (respTitle ? ' data-title="' + escapeHtml(respTitle) + '"' : '') +
         '><span class="material-symbols-outlined">' + ico + '</span>' +
         '<span>' + escapeHtml(primeiro) + '</span>' +
