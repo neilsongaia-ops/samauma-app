@@ -166,7 +166,7 @@ function rsmIniciarSeletores() {
 function rsmOpcoesSuperiores() {
   var proprio = rsmEdicao ? String(rsmEdicao.id) : '';
   return (_rscParaAlinhar || []).filter(function(r) { return String(r.id) !== proprio; }).map(function(r) {
-    return { id: r.id, titulo: r.risco, meta: r.nivelRotulo || '', idPlanoOrigem: r.idPlano, nomePlanoOrigem: r.nomePlano, nomeCurtoPlanoOrigem: r.nomePlano, planoPrincipal: !!r.mesmoPlano };
+    return { id: r.id, titulo: r.risco, meta: r.nivelRotulo || '', idPlanoOrigem: r.idPlano, nomePlanoOrigem: r.nomePlano, nomeCurtoPlanoOrigem: r.nomeCurtoPlano, planoPrincipal: !!r.mesmoPlano };
   });
 }
 // O campo só aparece quando há risco para alinhar (ou o risco já tem alinhamento); editar o alinhamento só vale na janela estrutural do plano
@@ -228,7 +228,7 @@ function rsmAbrir(op) {
   rsmSel.elem.setLista(_opcoesElementosRisco().filter(function(o) { return idsElementos.indexOf(String(o.id)) > -1; }));
   rsmSel.sup.limpar();
   var opcoesSup = rsmOpcoesSuperiores();
-  rsmSel.sup.setLista(((risco && risco.contribuiPara) || []).map(function(c) { return opcoesSup.filter(function(o) { return String(o.id) === String(c.id); })[0] || { id: c.id, titulo: c.risco, meta: '', idPlanoOrigem: c.idPlano, nomePlanoOrigem: c.nomePlano, nomeCurtoPlanoOrigem: c.nomePlano, planoPrincipal: String(c.idPlano) === String(_rscObterIdPlano()) }; }));
+  rsmSel.sup.setLista(((risco && risco.contribuiPara) || []).map(function(c) { return opcoesSup.filter(function(o) { return String(o.id) === String(c.id); })[0] || { id: c.id, titulo: c.risco, meta: '', idPlanoOrigem: c.idPlano, nomePlanoOrigem: c.nomePlano, nomeCurtoPlanoOrigem: c.nomeCurtoPlano, planoPrincipal: String(c.idPlano) === String(_rscObterIdPlano()) }; }));
   var travarSup = !!risco && !_rscAlinhamentoEditavel;   // o alinhamento só muda na elaboração, na análise ou em revisão (o servidor confere igual)
   rsmSel.sup.setDesabilitado(travarSup, travarSup ? 'O alinhamento com outros riscos só pode ser alterado durante a elaboração, a análise ou em revisão do plano.' : '');
   rsmAtualizarSuperiores();
@@ -1179,7 +1179,8 @@ var estadoAbaRiscos = {
   decisao: '',
   ordem: 'prioridade', dir: 'asc',
   paginaAtual: 1, itensPorPagina: 10,
-  qtdMobile: 20
+  qtdMobile: 20,
+  congelados: {}   // id → o item como estava antes de uma gravação: a ordem usa esse, e o risco fica onde estava até a lista ser atualizada (carregarRiscos)
 };
 var rsaAbertos = {};
 var rsaSel = null;   // seleção de itens: comportamento único do design system (uiSelecaoLista)
@@ -1248,7 +1249,7 @@ function _rsaAreaNaGaveta() {
 // Outro plano: a aba volta ao estado inicial (filtros, ordem, seleção, abertos e painel)
 function rsaReiniciar() {
   var e = estadoAbaRiscos;
-  e.itens = []; e.busca = ''; e.tipo = ''; e.status = ''; e.resp = ''; e.pi = ''; e.decisao = ''; e.ordem = 'prioridade'; e.dir = 'asc'; e.itensPorPagina = 10;
+  e.itens = []; e.busca = ''; e.tipo = ''; e.status = ''; e.resp = ''; e.pi = ''; e.decisao = ''; e.ordem = 'prioridade'; e.dir = 'asc'; e.itensPorPagina = 10; e.congelados = {};
   _rsaVoltarAoInicio();
   rsaAbertos = {};
   if (rsaSel) rsaSel.limpar();
@@ -1355,10 +1356,11 @@ function _rsaPassa(i) {
 var RSA_CHAVE_ORDEM = { prioridade: 'ordPrioridade', status: 'ordNivel', prazo: 'ordPi' };
 function _rsaFiltrados() {
   var e = estadoAbaRiscos;
-  var k = RSA_CHAVE_ORDEM[e.ordem] || e.ordem, f = e.dir === 'asc' ? 1 : -1;
+  var k = RSA_CHAVE_ORDEM[e.ordem] || e.ordem, f = e.dir === 'asc' ? 1 : -1, cg = e.congelados;
   return e.itens.filter(_rsaPassa).sort(function(a, b) {
-    var x = a[k], y = b[k], c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR');
-    return (c || a.nome.localeCompare(b.nome, 'pt-BR')) * f;   // empate: pelo nome
+    var pa = cg[a.id] || a, pb = cg[b.id] || b;
+    var x = pa[k], y = pb[k], c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR');
+    return (c || pa.nome.localeCompare(pb.nome, 'pt-BR')) * f;   // empate: pelo nome
   });
 }
 // há busca ou filtro aplicado (decide a mensagem do vazio, "Limpar filtros" e o Reorganizar)
@@ -1866,7 +1868,7 @@ function _rsaDetalhesHTML(r) {
   var acoes = trats.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('')
     || '<div class="ds-painel-lateral__item ds-painel-lateral__item--vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span>Sem ação de tratamento</div>';
   var nova = podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="riscosNovaAcaoTratamento(\'' + idj + '\')"><span class="material-symbols-outlined">add</span>Ação de tratamento</button></div>' : '';
-  var superiores = (r.contribuiPara || []).map(function(c) { return c.risco + (c.nomePlano ? ' (' + c.nomePlano + ')' : '') + (c.semEfeito ? ' · sem efeito' : ''); }).join('; ');
+  var superiores = (r.contribuiPara || []).map(function(c) { return c.risco + (c.nomeCurtoPlano ? ' (' + c.nomeCurtoPlano + ')' : '') + (c.semEfeito ? ' · sem efeito' : ''); }).join('; ');
   var q = "'" + idj + "'";
   var revisao = !rsaRev ? '' : uiRevisaoPainelHTML({ id: 'rsa-rev-' + idRisco, estado: rsaRevEstado(idRisco), emAnalise: rsaRevEmAnalise(), campoRotulo: rsaCampoRotulo,
     botoesPend: rsaRevBotoesPend(q), corrigir: rsaRevPodeCorrigir(idRisco) ? rsaRevBotaoCorrigir(q) : '',
@@ -2377,9 +2379,14 @@ function carregarUsuariosTrat() {
 // ================================================================
 // Lê os riscos do plano e redesenha a aba (e o painel de detalhes aberto). Serve à 1ª carga e a toda releitura depois de gravar.
 // aoFim (opcional): roda quando a carga termina (ex.: abrir o modal a partir de outra aba, que precisa dos dados do plano).
-function carregarRiscos(aoFim) {
+// Releitura depois de gravar não muda o lugar dos riscos que já estavam na lista (ganhar uma ação de tratamento tirava o risco do topo): só reordenar = true
+// (Atualizar) reordena; risco novo entra pela própria ordem.
+function carregarRiscos(aoFim, reordenar) {
   var idPlano = _rscObterIdPlano();
   if (!idPlano) { if (aoFim) showMessage('error', 'Riscos', 'Os dados do plano ainda não foram carregados. Tente de novo em instantes.'); return; }
+  var e = estadoAbaRiscos;
+  if (reordenar) e.congelados = {};
+  else e.itens.forEach(function(i) { if (!e.congelados[i.id]) e.congelados[i.id] = i; });
   if (aoFim) _rscAoCarregar.push(aoFim);
   if (_rscCarregando) return;
   _rscCarregando = true;
@@ -2557,7 +2564,7 @@ function _usuariosExclusivosContextoTrat() {
   return _responsaveisHerdadosTrat().filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { return String(r.id); });
 }
 
-function atualizarRiscos() { carregarRiscos(); }
+function atualizarRiscos() { carregarRiscos(null, true); }   // Atualizar: a lista volta à ordem escolhida
 function imprimirRiscos() { window.print(); }
 
 // Risco que exige tratamento (fora do apetite) e ainda não tem nenhuma ação: pinta a linha e põe o botão "Definir tratamento".
