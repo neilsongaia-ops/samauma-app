@@ -1947,6 +1947,7 @@ var _elElementos = [];                   // via apiGetAbaElementos / _elementosS
 var _elElementosSuperiores = [];
 var _elPlanosSemVinculo = []; // planos superiores que NÃO permitem vincular elementos (config do plano superior)
 var _elCarregado = false;
+var _elFalhou = '';                      // mensagem da última carga que falhou (enquanto _elCarregado é falso)
 
 // Caches de unidades e servidores (escopo de responsáveis do modal de elemento, app_elementos_modal)
 let cacheUnidadesEl = [];
@@ -2041,6 +2042,7 @@ _elementosSDK.aoContexto(function(ctx) {
   if (!_elCtx || String(_elCtx.idPlano) !== String(ctx.idPlano)) _elAbertos.clear();
   _elCtx = ctx;
   _elCarregado = false;
+  _elFalhou = '';
   // O app é injetado uma única vez por sessão: sem zerar, o plano novo herdaria elementos/superiores/limites do anterior até a resposta chegar.
   _elElementos = [];
   _elElementosSuperiores = [];
@@ -2261,21 +2263,33 @@ function atualizarConteudoPlano() {
     _orgMostrarCarregando('Atualizando organograma…');
   }
 
-  _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(function(res) {
-    _elElementos = res.elementos || [];
-    _elElementosSuperiores = res.elementosSuperiores || [];
-    _elPlanosSemVinculo = res.planosSuperioresSemPermissao || [];
-    _elPosDiagrama = res.posicoesDiagrama || {}; _orgEst.relCache = null;
-    if (dadosDetalhados) dadosDetalhados.coresTipo = res.coresTipo || {};
-    if (res.configElementos) { _elConfigElementos = res.configElementos; if (typeof elmSel !== 'undefined' && elmSel) { elmSel.sup.atualizar(); if (elmSel.resp.atualizarLimite) elmSel.resp.atualizarLimite(); } }
-    renderizarTabelaEstrutura();
-    renderizarGantt();
-    renderizarTabelaDetalhes();
-    _elementosSDK.reportarDados({ elementos: _elElementos, elementosSuperiores: _elElementosSuperiores });
-  }, function(err) {
+  _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(_elAplicarDados, function(err) {
     showMessage('error', 'Erro ao atualizar', escapeHtml(err.message));
-    renderizarTabelaEstrutura();
+    _elFalhouCarga(err);
   });
+}
+
+// Resposta de apiGetAbaElementos (carga inicial e "Atualizar"): guarda os dados e redesenha as visualizações.
+function _elAplicarDados(res) {
+  _elCarregado = true;
+  _elFalhou = '';
+  _elElementos = res.elementos || [];
+  _elElementosSuperiores = res.elementosSuperiores || [];
+  _elPlanosSemVinculo = res.planosSuperioresSemPermissao || [];
+  _elPosDiagrama = res.posicoesDiagrama || {}; _orgEst.relCache = null;
+  if (dadosDetalhados) dadosDetalhados.coresTipo = res.coresTipo || {};
+  if (res.configElementos) { _elConfigElementos = res.configElementos; if (typeof elmSel !== 'undefined' && elmSel) { elmSel.sup.atualizar(); if (elmSel.resp.atualizarLimite) elmSel.resp.atualizarLimite(); } }
+  renderizarTabelaEstrutura();
+  renderizarGantt();
+  renderizarTabelaDetalhes();
+  _elementosSDK.reportarDados({ elementos: _elElementos, elementosSuperiores: _elElementosSuperiores });
+}
+
+// Carga que falhou: com dados já carregados, eles continuam à vista; sem eles, a visualização ativa mostra o erro (_elSemDadosHTML).
+function _elFalhouCarga(err) {
+  if (_elCarregado) { _elReRenderizarModoAtivo(); return; }
+  _elFalhou = (err && err.message) || String(err);
+  _elReRenderizarModoAtivo();
 }
 
 // A aba Indicadores releu os indicadores (criou, editou, excluiu): a contagem por elemento (elemento principal,
@@ -2313,20 +2327,9 @@ function _elIniciar() {
 
   var tbody = document.getElementById('el-tbody');
   if (tbody) tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5">' + esqueletoListaHTML() + '</td></tr>';
-  _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(function(res) {
-    _elCarregado = true;
-    _elElementos = res.elementos || [];
-    _elElementosSuperiores = res.elementosSuperiores || [];
-    _elPlanosSemVinculo = res.planosSuperioresSemPermissao || [];
-    _elPosDiagrama = res.posicoesDiagrama || {}; _orgEst.relCache = null;
-    if (dadosDetalhados) dadosDetalhados.coresTipo = res.coresTipo || {};
-    if (res.configElementos) { _elConfigElementos = res.configElementos; if (typeof elmSel !== 'undefined' && elmSel) { elmSel.sup.atualizar(); if (elmSel.resp.atualizarLimite) elmSel.resp.atualizarLimite(); } }
-    renderizarTabelaEstrutura();
-    renderizarGantt();
-    renderizarTabelaDetalhes();
-    _elementosSDK.reportarDados({ elementos: _elElementos, elementosSuperiores: _elElementosSuperiores });
-  }, function(err) {
+  _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(_elAplicarDados, function(err) {
     showMessage('error', 'Erro ao carregar elementos', escapeHtml(err.message));
+    _elFalhouCarga(err);
   });
 }
 
@@ -4308,12 +4311,20 @@ function _recalcularCodigosTabela() {
   return ordens;
 }
 
+// Antes de apiGetAbaElementos responder, nenhuma visualização afirma "Nenhum elemento cadastrado" (a casca pode pedir um redesenho antes,
+// ex.: o estado da revisão, elRevReceber): mostra o carregando ou, se a carga falhou, o erro (_elFalhouCarga).
+function _elSemDadosHTML() {
+  if (!_elFalhou) return esqueletoListaHTML();
+  return '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">error</span><p class="ds-vazio__titulo">Não foi possível carregar os elementos</p><p class="ds-vazio__texto">' + escapeHtml(_elFalhou) + '</p></div>';
+}
+
 function renderizarGantt() {
   var container = document.getElementById('gantt-chart-container');
   if (!container) return;
   container.innerHTML = '';
 
   if (!dadosDetalhados || !_elElementos) return;
+  if (!_elCarregado) { container.innerHTML = _elSemDadosHTML(); return; }
 
   if (_elElementos.length === 0) {
     container.innerHTML = '<div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar.</p></div>';
@@ -4628,6 +4639,7 @@ function renderizarTabelaEstrutura() {
   var btnExp = document.getElementById('btn-exportar-elem');
   if (btnExp) btnExp.classList.toggle('hidden', !temElems);
 
+  if (!_elCarregado) { tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5">' + _elSemDadosHTML() + '</td></tr>'; return; }
   if (!temElems) {
     tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar a estruturar o plano.</p></div></td></tr>';
     return;
@@ -4865,6 +4877,11 @@ function renderizarOrganograma() {
     }
     return;
   }
+  if (!_elCarregado) {
+    _orgMostrarCarregando();
+    if (_elFalhou && vazio) vazio.innerHTML = _elSemDadosHTML();
+    return;
+  }
   _orgIniciarEventos();
 
   // Atualiza título do plano e contador total na tela cheia
@@ -5033,6 +5050,7 @@ function renderizarTabelaDetalhes() {
   const btnExp = document.getElementById('btn-exportar-w5');
   if (btnExp) btnExp.classList.toggle('hidden', !temElems);
 
+  if (!_elCarregado) { tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="6">' + _elSemDadosHTML() + '</td></tr>'; return; }
   if (!temElems) {
     tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="6"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar.</p></div></td></tr>';
     return;
