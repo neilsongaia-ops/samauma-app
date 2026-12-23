@@ -2606,7 +2606,9 @@ var SeletorTema = (function () {
         if (ok) ok(res.dados === undefined ? null : res.dados, objeto); return;
       }
       if (res && res.codigo === 'SESSAO_INVALIDA') { gravarToken(''); pedirLogin('Sua sessão expirou. Entre novamente.'); return; }
-      if (falha) falha(new Error((res && res.erro) || 'Erro desconhecido.'), objeto);
+      // outra pessoa mudou ou excluiu o que se tentou gravar: a casca do plano relê o que está à vista; o que a pessoa digitou fica no modal aberto
+      if (res && res.codigo === 'CONFLITO' && typeof detAposConflito === 'function' && !document.getElementById('page-plano-detalhe').classList.contains('hidden')) detAposConflito();
+      if (falha) falha(Object.assign(new Error((res && res.erro) || 'Erro desconhecido.'), { codigo: (res && res.codigo) || '' }), objeto);
     }, function (err) { if (falha) falha(err, objeto); });
   }
 
@@ -23816,6 +23818,8 @@ function detRevCarregar() {
 function detRevisaoRegistrar(id, fn) { DET_REVISAO_ABA[id] = fn; if (detRevLido) setTimeout(function() { if (DET_REVISAO_ABA[id] === fn) fn(detRev); }, 0); }
 // a casca relê a revisão depois de qualquer gravação (o shim das rotas chama este ponto)
 function detAposGravacao() { clearTimeout(_detRevTimer); _detRevTimer = setTimeout(detRevCarregar, 400); }   // várias gravações seguidas = uma releitura
+// gravação recusada porque outra pessoa mudou o item: o shim das rotas chama este ponto
+function detAposConflito() { detAtualizarAba(); detAposGravacao(); }
 function detRevAplicar() {
   detRevFaixa();
   detPublicarAcoes();
@@ -23878,7 +23882,8 @@ function initPlanoDetalhe() {
   detRevCarregar();
 }
 // Puxar para atualizar (celular): atualiza a aba aberta
-uiPuxarParaAtualizar('page-plano-detalhe', function() { var fn = DET_ATUALIZAR_ABA[estadoPlanoDetalhe.ativa]; if (fn) fn(); });
+function detAtualizarAba() { var fn = DET_ATUALIZAR_ABA[estadoPlanoDetalhe.ativa]; if (fn) fn(); }
+uiPuxarParaAtualizar('page-plano-detalhe', detAtualizarAba);
 
 </script>
 
@@ -24810,6 +24815,7 @@ function tramitarPlano(acao, opcoes) {
       })
       .withFailureHandler(function(err) {
         esconderLoader();
+        if (err.codigo === 'CONFLITO') carregarDetalhesPlano(dadosDetalhados.plano.id, _metaOtimistaDoAtual());   // outra pessoa já moveu o plano: a tela passa à situação atual
         showMessage('error', 'Erro', escapeHtml(err.message));
       })
       .apiTramitarPlano(dadosDetalhados.plano.id, acao, justificativa, dadosDetalhados.plano.ultimaAlteracao);
@@ -24838,6 +24844,7 @@ function confirmarProrrogacao() {
     })
     .withFailureHandler(function(err) {
       esconderLoader();
+      if (err.codigo === 'CONFLITO') carregarDetalhesPlano(dadosDetalhados.plano.id, _metaOtimistaDoAtual());
       showMessage('error', 'Erro', escapeHtml(err.message));
     })
     .apiProrrogarPlano(dadosDetalhados.plano.id, novaData, motivo, dadosDetalhados.plano.ultimaAlteracao);

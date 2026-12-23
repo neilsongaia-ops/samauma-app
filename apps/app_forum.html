@@ -629,9 +629,8 @@ function _forumVerificarNovidades() {
   if (!_forumPollAtivo()) { _forumPararPolling(); return; }
   _forumSDK.chamar('apiGetForumRev', _ctx.idPlano).then(function(rev) {
     if (!_forumPollAtivo()) return;
-    if (rev && !_forumRev) {
-      _forumRev = rev;
-    } else if (rev && rev !== _forumRev) {
+    // Só aqui a versão avança, e sempre atualizando a lista e a conversa: nada do que outra pessoa fez entre a carga e esta consulta se perde.
+    if (rev && rev !== _forumRev) {
       _forumRev = rev;
       _forumPollDelay = _FORUM_POLL_MIN;
       if (_forumTopicoAtualId) _forumSincronizar();
@@ -663,7 +662,6 @@ function _forumSincronizar() {
 
     _forumMsgs = novas.concat(pendentes);
     _forumTemMais = !!res.temMais;
-    _forumRev = res.rev || _forumRev;
     if (res.usuarioAtual) _forumUsuario = res.usuarioAtual;
     _forumRenderFeed();
     if (noFundo) _forumRolarFim();
@@ -702,7 +700,6 @@ function forumTopicoAbrir(idTopico, forcar) {
     _forumMsgs = res.mensagens || [];
     _forumTemMais = !!res.temMais;
     _forumUsuario = res.usuarioAtual || _forumUsuario;
-    _forumRev = res.rev || _forumRev;
     _forumRenderFeed();
     _forumRolarFim();
     _forumMarcarTopicoAtualLido();
@@ -908,6 +905,7 @@ function _forumRotuloData(dataHora) {
 
 // Ponto de entrada: chamado quando o contexto (idPlano/permissões) chega do host.
 function _forumIniciar() {
+  _forumRev = '';
   forumSidebarRenderizarSecao();
   _forumTopicosCarregados = false;
   if (_vis.aba && _vis.pagina) {
