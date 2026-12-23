@@ -16,7 +16,7 @@
     <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="rsm-titulo">
 
       <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="rsmCancelar()" data-title="Fechar" aria-label="Fechar">
-        <span class="material-symbols-outlined">close</span>
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
       </button>
 
       <div class="ds-wizard">
@@ -80,7 +80,7 @@
               </div>
               <!-- Aviso de contexto (.ds-aviso: até 2 linhas; --alerta = amarelo): aqui, o apetite ao risco do nível calculado -->
               <div class="ds-aviso ds-wizard__largo hidden" id="rsm-apetite">
-                <span class="material-symbols-outlined" id="rsm-apetite-icone">info</span>
+                <span class="material-symbols-outlined" aria-hidden="true" id="rsm-apetite-icone">info</span>
                 <span id="rsm-apetite-texto"></span>
               </div>
             </section>
@@ -95,9 +95,9 @@
           <div class="ds-wizard__rodape">
             <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="rsmCancelar()">Cancelar</button>
             <div class="ds-wizard__rodape-dir">
-              <button type="button" class="ds-btn ds-btn--ghost hidden" id="rsm-voltar" data-on-click="ui.chamar" data-chamada-click="rsmIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
-              <button type="button" class="ds-btn ds-btn--primary" id="rsm-continuar" data-on-click="ui.chamar" data-chamada-click="rsmAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
-              <button type="button" class="ds-btn ds-btn--primary hidden" id="rsm-salvar" data-on-click="ui.chamar" data-chamada-click="rsmSalvar()"><span class="material-symbols-outlined">save</span>Salvar</button>
+              <button type="button" class="ds-btn ds-btn--ghost hidden" id="rsm-voltar" data-on-click="ui.chamar" data-chamada-click="rsmIr(-1)"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Voltar</button>
+              <button type="button" class="ds-btn ds-btn--primary" id="rsm-continuar" data-on-click="ui.chamar" data-chamada-click="rsmAvancar()">Continuar<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+              <button type="button" class="ds-btn ds-btn--primary hidden" id="rsm-salvar" data-on-click="ui.chamar" data-chamada-click="rsmSalvar()"><span class="material-symbols-outlined" aria-hidden="true">save</span>Salvar</button>
             </div>
           </div>
         </div>
@@ -148,6 +148,7 @@ function rsmIniciarSeletores() {
   });
   rsmSel.resp = SeletorResponsaveis.criar({
     containerId: 'rsm-selresp', label: 'Responsáveis pelo risco', getObrigatorio: function() { return _rscRespObrigatorio; },
+    copiarDe: { rotulo: 'Os do elemento', dica: 'Acrescentar os responsáveis do elemento', getLista: function() { return uiRespDosElementos(dadosDetalhados && dadosDetalhados.elementos, rsmSel.elem.getIds()); } },
     getUnidades: function() { return cacheUnidadesRisco; }, getUsuarios: function() { return cacheUsuariosRisco; },
     filtroUnidades: function(lista) { return _unidadesContextoPermitidoRisco(lista); }, filtroUsuarios: function(lista) { return _filtroUsuariosPorContexto(cacheUnidadesRisco, lista); }, onChange: rsmMudou
   });
@@ -262,7 +263,7 @@ function rscAbrirModalDoElemento(idElemento) {
   if (noCache) rsmAbrir({ idElemento: idElemento });
   else carregarRiscos(function() { rsmAbrir({ idElemento: idElemento }); });   // elemento criado depois da última carga: relê o plano
 }
-function rsmEditar(id) { rsmAbrir({ id: id }); }
+function rsmEditar(id) { if (rsaRevPodeCorrigir(id)) rsaRevCorrigir(id); else rsmAbrir({ id: id }); }   // recusado: editar já mostra o motivo
 function rsmFechar() { clearTimeout(rsmTimer); rsmEl('rsm-modal').classList.add('hidden'); desbloquearFundo(); }
 // Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
 function rsmMudou() { rsmAlterado = true; rsmTrilha(); }
@@ -298,12 +299,12 @@ function rsmConcluida(k) { return !!rsmSaiu[k] && rsmCompleta(k); }
 
 function rsmTrilha() {
   if (!rsmSel) return;
-  rsmEl('rsm-etapas').innerHTML = rsmPassos().map(function(k, i) {
+  uiWizardTrilha(rsmEl('rsm-etapas'), rsmPassos().map(function(k, i) {
     var ativa = k === rsmEtapa, ok = !ativa && rsmConcluida(k);
     return '<button type="button" class="ds-wizard__etapa' + (ativa ? ' is-ativa' : ok ? ' is-concluida' : '') + '"' + (ativa ? ' aria-current="step"' : '') + ' data-on-click="ui.chamar" data-chamada-click="rsmIrPara(' + k + ')">'
-      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined">check</span>' : String(i + 1)) + '</span>'
+      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined" aria-hidden="true">check</span>' : String(i + 1)) + '</span>'
       + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(RSM_ETAPAS[k]) + '</span></span></button>';
-  }).join('');
+  }).join(''));
   uiWizardContexto(rsmEl('rsm-contexto'), rsmEtapa === rsmPassos()[0] ? '' : rsmEl('rsm-descricao').value);
   rsmRodape();
 }
@@ -329,6 +330,7 @@ function rsmRender(sentido) {
   rsmEl('rsm-voltar').classList.toggle('hidden', pos === 0);
   rsmEl('rsm-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
   rsmEl('rsm-rolagem').scrollTop = 0;
+  rsmSel.resp.atualizarCopiar();
   rsmTrilha();
   setTimeout(rsmFocarPrimeiro, 60);
 }
@@ -357,7 +359,7 @@ function rsmErro(el, texto) {
   var e = rod.querySelector('.ds-help--error');
   if (!texto) { if (e) e.remove(); return; }
   if (!e) { e = document.createElement('small'); e.className = 'ds-help ds-help--error'; e.setAttribute('role', 'alert'); rod.insertBefore(e, rod.firstChild); }
-  e.innerHTML = '<span class="material-symbols-outlined">error</span>' + escapeHtml(texto);
+  e.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">error</span>' + escapeHtml(texto);
 }
 function rsmMarcar(c, erro) {
   if (c.sel || c.cartao) return;
@@ -427,7 +429,7 @@ function rsmSalvar() {
     esconderLoader();
     var s = document.createElement('div');
     s.className = 'ds-wizard__sucesso'; s.setAttribute('role', 'status');
-    s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone">check</span><h3 class="ds-wizard__titulo">Risco salvo</h3><p class="ds-help">' + escapeHtml(dados.risco) + '</p>';
+    s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone" aria-hidden="true">check</span><h3 class="ds-wizard__titulo">Risco salvo</h3><p class="ds-help">' + escapeHtml(dados.risco) + '</p>';
     rsmEl('rsm-modal').querySelector('.modal-card').appendChild(s);
     carregarRiscos();
     setTimeout(rsmFechar, 1400);
@@ -457,7 +459,7 @@ function rsmTeclado(e) {
     <div class="modal-card modal-card--lg" role="dialog" aria-modal="true" aria-labelledby="rtm-titulo">
 
       <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="rtmCancelar()" data-title="Fechar" aria-label="Fechar">
-        <span class="material-symbols-outlined">close</span>
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
       </button>
 
       <div class="ds-wizard">
@@ -551,9 +553,9 @@ function rsmTeclado(e) {
           <div class="ds-wizard__rodape">
             <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="rtmCancelar()">Cancelar</button>
             <div class="ds-wizard__rodape-dir">
-              <button type="button" class="ds-btn ds-btn--ghost hidden" id="rtm-voltar" data-on-click="ui.chamar" data-chamada-click="rtmIr(-1)"><span class="material-symbols-outlined">arrow_back</span>Voltar</button>
-              <button type="button" class="ds-btn ds-btn--primary" id="rtm-continuar" data-on-click="ui.chamar" data-chamada-click="rtmAvancar()">Continuar<span class="material-symbols-outlined">arrow_forward</span></button>
-              <button type="button" class="ds-btn ds-btn--primary hidden" id="rtm-salvar" data-on-click="ui.chamar" data-chamada-click="rtmSalvar()"><span class="material-symbols-outlined">save</span>Salvar</button>
+              <button type="button" class="ds-btn ds-btn--ghost hidden" id="rtm-voltar" data-on-click="ui.chamar" data-chamada-click="rtmIr(-1)"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Voltar</button>
+              <button type="button" class="ds-btn ds-btn--primary" id="rtm-continuar" data-on-click="ui.chamar" data-chamada-click="rtmAvancar()">Continuar<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+              <button type="button" class="ds-btn ds-btn--primary hidden" id="rtm-salvar" data-on-click="ui.chamar" data-chamada-click="rtmSalvar()"><span class="material-symbols-outlined" aria-hidden="true">save</span>Salvar</button>
             </div>
           </div>
         </div>
@@ -634,6 +636,7 @@ function rtmIniciarSeletores() {
   });
   rtmSel.resp = SeletorResponsaveis.criar({
     containerId: 'rtm-selresp', label: 'Responsáveis', getObrigatorio: function() { return _rscRespObrigatorio; },
+    copiarDe: { rotulo: 'Os do risco', dica: 'Acrescentar os responsáveis do risco', getLista: function() { return uiJuntarResponsaveis(rtmRiscosEscolhidos().map(function(r) { return r.responsaveis; })); } },
     getUnidades: function() { return cacheUnidadesTrat; }, getUsuarios: function() { return cacheUsuariosTrat; },
     filtroUnidades: function(lista) { return _unidadesContextoPermitidoTrat(lista); }, filtroUsuarios: function(lista) { return _filtroUsuariosPorContextoTrat(cacheUnidadesTrat, lista); }, onChange: rtmMudou
   });
@@ -690,8 +693,7 @@ function rtmAbrir(op) {
   prepararDadosTratResp(function() {
     var alterado = rtmAlterado;
     rtmSel.resp.atualizarObrigatorio();
-    var herdados = trat ? trat.responsaveis : (rtmRiscosEscolhidos()[0] || {}).responsaveis;   // ação nova nasce com os responsáveis do 1º risco
-    if (herdados && herdados.length) rtmSel.resp.setLista(herdados.map(function(r) { return { id: r.id, tipo: r.tipo, nome: r.nome }; }));
+    if (trat && trat.responsaveis.length) rtmSel.resp.setLista(trat.responsaveis.map(function(r) { return { id: r.id, tipo: r.tipo, nome: r.nome }; }));
     rtmAlterado = alterado;
   });
   bloquearFundo();
@@ -761,12 +763,12 @@ function rtmConcluida(k) { return !!rtmSaiu[k] && rtmCompleta(k); }
 
 function rtmTrilha() {
   if (!rtmSel) return;
-  rtmEl('rtm-etapas').innerHTML = rtmPassos().map(function(k, i) {
+  uiWizardTrilha(rtmEl('rtm-etapas'), rtmPassos().map(function(k, i) {
     var ativa = k === rtmEtapa, ok = !ativa && rtmConcluida(k);
     return '<button type="button" class="ds-wizard__etapa' + (ativa ? ' is-ativa' : ok ? ' is-concluida' : '') + '"' + (ativa ? ' aria-current="step"' : '') + ' data-on-click="ui.chamar" data-chamada-click="rtmIrPara(' + k + ')">'
-      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined">check</span>' : String(i + 1)) + '</span>'
+      + '<span class="ds-wizard__num">' + (ok ? '<span class="material-symbols-outlined" aria-hidden="true">check</span>' : String(i + 1)) + '</span>'
       + '<span class="ds-wizard__texto"><span class="ds-wizard__rotulo">' + escapeHtml(RTM_ETAPAS[k]) + '</span></span></button>';
-  }).join('');
+  }).join(''));
   uiWizardContexto(rtmEl('rtm-contexto'), rtmEtapa === rtmPassos()[0] ? '' : rtmEl('rtm-acao').value);
   rtmRodape();
 }
@@ -793,6 +795,7 @@ function rtmRender(sentido) {
   rtmEl('rtm-barra').style.width = ((pos + 1) / passos.length * 100) + '%';
   rtmEl('rtm-rolagem').scrollTop = 0;
   rtmCartoesRender();
+  rtmSel.resp.atualizarCopiar();
   rtmTrilha();
   setTimeout(rtmFocarPrimeiro, 60);
 }
@@ -821,7 +824,7 @@ function rtmErro(el, texto) {
   var e = rod.querySelector('.ds-help--error');
   if (!texto) { if (e) e.remove(); return; }
   if (!e) { e = document.createElement('small'); e.className = 'ds-help ds-help--error'; e.setAttribute('role', 'alert'); rod.insertBefore(e, rod.firstChild); }
-  e.innerHTML = '<span class="material-symbols-outlined">error</span>' + escapeHtml(texto);
+  e.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">error</span>' + escapeHtml(texto);
 }
 function rtmMarcar(c, erro) {
   if (c.sel || c.cartao) return;
@@ -918,7 +921,7 @@ function rtmSalvar() {
     esconderLoader();
     var s = document.createElement('div');
     s.className = 'ds-wizard__sucesso'; s.setAttribute('role', 'status');
-    s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone">check</span><h3 class="ds-wizard__titulo">Ação salva</h3><p class="ds-help">' + escapeHtml(dados.acao) + '</p>';
+    s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone" aria-hidden="true">check</span><h3 class="ds-wizard__titulo">Ação salva</h3><p class="ds-help">' + escapeHtml(dados.acao) + '</p>';
     rtmEl('rtm-modal').querySelector('.modal-card').appendChild(s);
     carregarRiscos();
     setTimeout(rtmFechar, 1400);
@@ -1018,13 +1021,13 @@ function rtmTeclado(e) {
     <div class="ds-filtros__normal" id="rsa-filtros-normal">
       <div class="ds-busca" id="rsa-search-wrap">
         <button type="button" class="ds-icon-action" data-on-click="app_riscos_aba.3" data-title="Buscar" aria-label="Buscar">
-          <span class="material-symbols-outlined">search</span>
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
         </button>
         <div class="ds-busca__caixa hidden" id="rsa-search-caixa">
           <span class="material-symbols-outlined ds-busca__icone" aria-hidden="true">search</span>
           <input type="text" id="rsa-busca" class="ds-input ds-busca__input" placeholder="Buscar risco ou causa…" data-on-input="app_riscos_aba.4" aria-label="Buscar risco ou causa">
           <button type="button" id="rsa-busca-limpar" class="ds-busca__limpar hidden" data-on-click="app_riscos_aba.5" data-title="Limpar busca" aria-label="Limpar busca">
-            <span class="material-symbols-outlined">close</span>
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
       </div>
@@ -1032,34 +1035,34 @@ function rtmTeclado(e) {
       <!-- Filtros em lista suspensa: rótulo + seta; ativo vira o valor escolhido + "x" colado. Um .ds-filtro por critério -->
       <div class="ds-filtro" data-filtro="tipo">
         <button type="button" class="ds-filtro__btn" id="rsa-filtro-btn-tipo" data-on-click="app_riscos_aba.6" aria-haspopup="menu" aria-expanded="false">
-          <span id="rsa-filtro-label-tipo">Natureza</span><span class="material-symbols-outlined">expand_more</span>
+          <span id="rsa-filtro-label-tipo">Natureza</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
         </button>
         <button type="button" class="ds-filtro__x hidden" id="rsa-filtro-x-tipo" data-on-click="app_riscos_aba.7" data-title="Remover filtro de natureza" aria-label="Remover filtro de natureza">
-          <span class="material-symbols-outlined">close</span>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
       <div class="ds-filtro" data-filtro="status">
         <button type="button" class="ds-filtro__btn" id="rsa-filtro-btn-status" data-on-click="app_riscos_aba.8" aria-haspopup="menu" aria-expanded="false">
-          <span id="rsa-filtro-label-status">Nível</span><span class="material-symbols-outlined">expand_more</span>
+          <span id="rsa-filtro-label-status">Nível</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
         </button>
         <button type="button" class="ds-filtro__x hidden" id="rsa-filtro-x-status" data-on-click="app_riscos_aba.9" data-title="Remover filtro de nível" aria-label="Remover filtro de nível">
-          <span class="material-symbols-outlined">close</span>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
       <div class="ds-filtro" data-filtro="resp">
         <button type="button" class="ds-filtro__btn" id="rsa-filtro-btn-resp" data-on-click="app_riscos_aba.40" aria-haspopup="menu" aria-expanded="false">
-          <span id="rsa-filtro-label-resp">Responsável</span><span class="material-symbols-outlined">expand_more</span>
+          <span id="rsa-filtro-label-resp">Responsável</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
         </button>
         <button type="button" class="ds-filtro__x hidden" id="rsa-filtro-x-resp" data-on-click="app_riscos_aba.41" data-title="Remover filtro de responsável" aria-label="Remover filtro de responsável">
-          <span class="material-symbols-outlined">close</span>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
       <div class="ds-filtro" data-filtro="pi">
         <button type="button" class="ds-filtro__btn" id="rsa-filtro-btn-pi" data-on-click="app_riscos_aba.42" aria-haspopup="menu" aria-expanded="false">
-          <span id="rsa-filtro-label-pi">Prob. × Impacto</span><span class="material-symbols-outlined">expand_more</span>
+          <span id="rsa-filtro-label-pi">Prob. × Impacto</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
         </button>
         <button type="button" class="ds-filtro__x hidden" id="rsa-filtro-x-pi" data-on-click="app_riscos_aba.43" data-title="Remover filtro de probabilidade e impacto" aria-label="Remover filtro de probabilidade e impacto">
-          <span class="material-symbols-outlined">close</span>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
 
@@ -1068,13 +1071,13 @@ function rtmTeclado(e) {
 
     <!-- Seleção em lote: substitui os filtros; as ações são as da linha (uma) ou só as que valem para todos (várias) -->
     <div class="ds-filtros__selecao hidden" id="rsa-filtros-selecao">
-      <button type="button" class="ds-icon-action" data-on-click="app_riscos_aba.11" data-title="Cancelar seleção" aria-label="Cancelar seleção"><span class="material-symbols-outlined">close</span></button>
+      <button type="button" class="ds-icon-action" data-on-click="app_riscos_aba.11" data-title="Cancelar seleção" aria-label="Cancelar seleção"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       <span class="ds-filtros__selecao-texto" id="rsa-selecao-texto">0</span>
       <div class="ds-filtros__divisor"></div>
       <!-- Revisão item a item: decisão sobre os selecionados; só aparecem na análise, para quem revisa -->
-      <button type="button" class="ds-icon-action js-rsa-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="rsaRevAprovarSelecionados()" data-title="Aprovar selecionados" aria-label="Aprovar selecionados"><span class="material-symbols-outlined">check</span></button>
-      <button type="button" class="ds-icon-action js-rsa-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="rsaRevRecusarSelecionados()" data-title="Recusar selecionados" aria-label="Recusar selecionados"><span class="material-symbols-outlined">cancel</span></button>
-      <button type="button" class="ds-icon-action ds-icon-action--perigo" data-on-click="app_riscos_aba.12" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined">delete</span></button>
+      <button type="button" class="ds-icon-action js-rsa-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="rsaRevAprovarSelecionados()" data-title="Aprovar selecionados" aria-label="Aprovar selecionados"><span class="material-symbols-outlined" aria-hidden="true">check</span></button>
+      <button type="button" class="ds-icon-action js-rsa-rev-sel hidden" data-on-click="ui.chamar" data-chamada-click="rsaRevRecusarSelecionados()" data-title="Recusar selecionados" aria-label="Recusar selecionados"><span class="material-symbols-outlined" aria-hidden="true">cancel</span></button>
+      <button type="button" class="ds-icon-action ds-icon-action--perigo" data-on-click="app_riscos_aba.12" data-title="Excluir selecionados" aria-label="Excluir selecionados"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
     </div>
 
     <!-- À direita (some no celular): modos de visualização, exercício e o botão da aba (dividido: ação + seta com as opções; no celular as ações vão para o botão flutuante da página) -->
@@ -1100,7 +1103,7 @@ function rtmTeclado(e) {
           </th>
           <!-- Celular: modo de visualização (botão circular que abre os modos; mostra o ícone do modo atual) e ⋮ das opções da lista -->
           <th class="ds-tabela__cab-acoes">
-            <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="rsaListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined">more_vert</span></button>
+            <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="rsaListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
           </th>
           <th class="ds-tabela__check">
             <input type="checkbox" id="rsa-chk-todos" data-on-change="app_riscos_aba.16" aria-label="Selecionar todos">
@@ -1115,13 +1118,13 @@ function rtmTeclado(e) {
             <div class="ds-th-ferramentas">
               <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="app_riscos_aba.17" data-achave="prazo">Prob. × Impacto<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button>
               <span class="ds-th-ferramentas__extras">
-                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined">sort</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined">refresh</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" id="rsa-btn-expandir" data-on-click="app_riscos_aba.33" data-title="Expandir tudo" aria-label="Expandir tudo"><span class="material-symbols-outlined">unfold_more</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Baixar"><span class="material-symbols-outlined">download</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.44" data-title="Imprimir" aria-label="Imprimir"><span class="material-symbols-outlined">print</span></button>
+                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined" aria-hidden="true">sort</span></button>
+                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
+                <button type="button" class="ds-icon-action ds-icon-action--sm" id="rsa-btn-expandir" data-on-click="app_riscos_aba.33" data-title="Expandir tudo" aria-label="Expandir tudo"><span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button>
+                <button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Baixar"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
+                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.44" data-title="Imprimir" aria-label="Imprimir"><span class="material-symbols-outlined" aria-hidden="true">print</span></button>
               </span>
-              <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.28" data-title="Opções da lista" aria-label="Opções da lista" aria-haspopup="true"><span class="material-symbols-outlined">more_vert</span></button>
+              <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.28" data-title="Opções da lista" aria-label="Opções da lista" aria-haspopup="true"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
             </div>
           </th>
         </tr>
@@ -1150,7 +1153,7 @@ function rtmTeclado(e) {
   <aside class="ds-painel-lateral" id="rsa-painel" role="dialog" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do risco">
     <div class="ds-tabs-painel">
       <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
-      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined">close</span></button>
+      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
     <div class="ds-painel-lateral__corpo" id="rsa-painel-corpo"></div>
   </aside>
@@ -1441,7 +1444,7 @@ function _rsaRender(anexar) {
     tbody._rsaContornos = {};
     if (_rscFalhou && !_rscCarregado) vz = { icone: 'error', titulo: 'Não foi possível carregar os riscos', texto: 'Use "Atualizar" para tentar de novo.' };
     else if (!_rscCarregado) { tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '">' + esqueletoListaHTML() + '</td></tr>'; e._renderQtd = 0; rsaSel.atualizar(); rsaExpandirUI(); return; }
-    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
     e._renderQtd = 0;
     rsaSel.atualizar();
     rsaExpandirUI();
@@ -1507,7 +1510,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
       + '</div></td>';
     // Item que pede uma ação: a última coluna vira célula de decisão (botão de pendência sempre visível + ⋮); o motivo vai no tooltip do botão
     var TOM_BTN = { danger: 'ds-btn--pendencia-re', warning: 'ds-btn--pendencia', info: 'ds-btn--ghost', success: 'ds-btn--pendencia-rb', pending: 'ds-btn--glass-secondary' };
-    if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="app_riscos_aba.27" data-aclick0="' + escapeHtml(i.id) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('rsa-' + i.id, _rsaAcoes(i, true), { maxDireto: 0 }) + '</div>'
+    if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop"><button type="button" class="ds-btn ' + TOM_BTN[i.alerta.tom] + ' ds-btn--sm" data-on-click="app_riscos_aba.27" data-aclick0="' + escapeHtml(i.id) + '" aria-label="' + escapeHtml(i.alerta.acao) + '"><span class="material-symbols-outlined" aria-hidden="true">' + i.alerta.icone + '</span><span>' + escapeHtml(i.alerta.acao) + '</span></button>' + acoesLinhaHTML('rsa-' + i.id, _rsaAcoes(i, true), { maxDireto: 0 }) + '</div>'
       + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('rsa-m-' + i.id, [{ icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "rsaAcaoAlerta('" + escapeJsAttr(i.id) + "')", principal: true }].concat(_rsaAcoes(i, true)), { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
     if (rsaRev) celulaAcoes = rsaRevCelula(i) || celulaAcoes;   // Aprovar/Recusar no lugar do destaque
     var tr = document.createElement('tr');
@@ -1758,8 +1761,8 @@ function rsaResumoRender() {
   var niveis = _rsaResumoBase('status'), fora = niveis.filter(function(i) { return i.foraApetite; }).length;
   document.getElementById('rsa-resumo-status').innerHTML = _rsaNiveisHTML(niveis);
   document.getElementById('rsa-resumo-apetite').innerHTML = !niveis.length ? ''
-    : fora ? '<div class="rsc-alerta"><span class="material-symbols-outlined">info</span><span><strong>' + fora + '</strong> fora do apetite ao risco</span></div>'
-      : '<div class="rsc-alerta rsc-alerta--ok"><span class="material-symbols-outlined">check_circle</span><span>Todos dentro do apetite ao risco</span></div>';
+    : fora ? '<div class="rsc-alerta"><span class="material-symbols-outlined" aria-hidden="true">info</span><span><strong>' + fora + '</strong> fora do apetite ao risco</span></div>'
+      : '<div class="rsc-alerta rsc-alerta--ok"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Todos dentro do apetite ao risco</span></div>';
   // faixa do celular: o resumo em uma linha (o essencial; o resto está nos cartões)
   var foraTodos = e.itens.filter(function(i) { return i.foraApetite; }).length;
   document.querySelector('#rsa-resumo-faixa > span').textContent = e.itens.length + (e.itens.length === 1 ? ' risco' : ' riscos') + ' · ' + foraTodos + ' fora do apetite';
@@ -1868,7 +1871,7 @@ function _rsaDetalhesHTML(r) {
   var trats = r.tratamentos || [], resps = (r.responsaveis || []);
   var acoes = trats.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('')
     || '<div class="ds-painel-lateral__item ds-painel-lateral__item--vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span>Sem ação de tratamento</div>';
-  var nova = podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="riscosNovaAcaoTratamento(\'' + idj + '\')"><span class="material-symbols-outlined">add</span>Ação de tratamento</button></div>' : '';
+  var nova = podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="riscosNovaAcaoTratamento(\'' + idj + '\')"><span class="material-symbols-outlined" aria-hidden="true">add</span>Ação de tratamento</button></div>' : '';
   var superiores = (r.contribuiPara || []).map(function(c) { return c.risco + (c.nomeCurtoPlano ? ' (' + c.nomeCurtoPlano + ')' : '') + (c.semEfeito ? ' · sem efeito' : ''); }).join('; ');
   var q = "'" + idj + "'";
   var revisao = !rsaRev ? '' : uiRevisaoPainelHTML({ id: 'rsa-rev-' + idRisco, estado: rsaRevEstado(idRisco), emAnalise: rsaRevEmAnalise(), campoRotulo: rsaCampoRotulo,
@@ -2130,10 +2133,10 @@ function rsaRevParecer(id) {
 }
 // botões da ação necessária: o mesmo desenho no desktop (célula de decisão) e no celular (4.ª linha do item, no lugar do progresso)
 function rsaRevBotoesPend(q) {
-  return '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevAprovar(' + q + ')"><span class="material-symbols-outlined">check</span><span>Aprovar</span></button>'
-    + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevRecusar(' + q + ')"><span class="material-symbols-outlined">cancel</span><span>Recusar</span></button>';
+  return '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevAprovar(' + q + ')"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Aprovar</span></button>'
+    + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevRecusar(' + q + ')"><span class="material-symbols-outlined" aria-hidden="true">cancel</span><span>Recusar</span></button>';
 }
-function rsaRevBotaoCorrigir(q) { return '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevCorrigir(' + q + ')"><span class="material-symbols-outlined">edit</span><span>Corrigir</span></button>'; }
+function rsaRevBotaoCorrigir(q) { return '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevCorrigir(' + q + ')"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Corrigir</span></button>'; }
 // 4.ª linha do celular na revisão: a ação que o item pede (pendente → Aprovar/Recusar; recusado a corrigir → Corrigir); vazio = segue o progresso
 function rsaRevLinha4(i) {
   if (!rsaRev) return '';
