@@ -2025,12 +2025,15 @@ function rsaRevDecidir(ids, dec, motivo, campos) {
 }
 // inverter ou reescrever uma decisão exige motivo; a primeira recusa só quando a configuração exigir (o servidor confere de novo)
 function rsaRevExige() { var m = rsaRev.motivo; return !!m && ((m.dec === 'RECUSOU' && rsaRev.obrigatorio) || m.ids.some(rsaRevDecidido)); }
+function rsaRevSemAprovacao(ids) { return ids.filter(function(id) { return rsaRevEstado(id).st !== 'APROVADO'; }); }
 // aprovar/recusar aceitam um id (botão do item, que só passa argumentos simples) ou uma lista (lote)
 function rsaRevAprovar(ids) {
   ids = [].concat(ids).map(String);
   if (!ids.length) return;
-  if (ids.some(rsaRevDecidido)) { rsaRevPedirMotivo(ids, 'APROVOU'); return; }
-  if (ids.length > 1) showConfirm('Aprovar ' + ids.length + ' itens?', 'Os ' + ids.length + ' itens serão aprovados nesta análise.', function() { rsaRevDecidir(ids, 'APROVOU'); });   // lote: confirma com a contagem
+  // o já aprovado não é decidido de novo, mas vai no pedido: o servidor o ignora e aprova junto o que mudou nele, conforme as chaves do plano
+  var falta = rsaRevSemAprovacao(ids);
+  if (falta.some(rsaRevDecidido)) { rsaRevPedirMotivo(ids, 'APROVOU'); return; }
+  if (falta.length > 1) showConfirm('Aprovar ' + falta.length + ' itens?', 'Os ' + falta.length + ' itens serão aprovados nesta análise.', function() { rsaRevDecidir(ids, 'APROVOU'); });   // lote: confirma com a contagem
   else rsaRevDecidir(ids, 'APROVOU');
 }
 function rsaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) rsaRevPedirMotivo(ids, 'RECUSOU'); }
@@ -2046,9 +2049,10 @@ function rsaRevJanela(titulo, corpo, rodape) {
 }
 function rsaRevPedirMotivo(ids, dec) {
   rsaRev.motivo = { ids: ids, dec: dec };
-  var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' ' + RSA_REV_NOME[rsaRevTipo(ids[0])];
+  var n = (dec === 'APROVOU' ? rsaRevSemAprovacao(ids) : ids).length;
+  var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = n > 1 ? v + ' ' + n + ' itens' : v + ' ' + RSA_REV_NOME[rsaRevTipo(ids[0])];
   var campo = '<label class="ds-label" for="rsa-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (rsaRevExige() ? ' *' : '') + '</label>'
-    + '<textarea id="rsa-rev-motivo" class="ds-textarea" rows="4" maxlength="' + RSA_REV_MOTIVO_MAX + '"' + (rsaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="Indique o que precisa mudar" data-on-input="ui.chamar" data-chamada-input="rsaRevValidar()"></textarea>';
+    + '<textarea id="rsa-rev-motivo" class="ds-textarea" rows="4" maxlength="' + RSA_REV_MOTIVO_MAX + '"' + (rsaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="' + (dec === 'APROVOU' ? 'Explique por que a decisão mudou' : 'Indique o que precisa mudar') + '" data-on-input="ui.chamar" data-chamada-input="rsaRevValidar()"></textarea>';
   if (dec === 'RECUSOU' && ids.length === 1 && rsaRevCamposHTML(ids[0])) campo = '<div class="ds-stack ds-stack--3">' + rsaRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
   var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="rsaRevFecharMotivo()">Cancelar</button>'
     + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="rsa-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="rsaRevConfirmar()">' + v + '</button>';

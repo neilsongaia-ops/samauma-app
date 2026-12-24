@@ -1932,8 +1932,8 @@ function inaRevDecidir(ids, dec, motivo, campos) {
 function inaRevExige() { var m = inaRev.motivo; return !!m && ((m.dec === 'RECUSOU' && inaRev.obrigatorio) || m.ids.some(inaRevDecidido)); }
 // aprovar/recusar aceitam um id (botão do item, que só passa argumentos simples) ou uma lista (lote)
 function inaRevAprovar(ids) {
-  ids = [].concat(ids).map(String);
-  if (!ids.length) return;
+  ids = [].concat(ids).map(String).filter(function(id) { return inaRevEstado(id).st !== 'APROVADO'; });   // o já aprovado não é decidido de novo (o servidor também ignora)
+  if (!ids.length) { inaSel.limpar(); return; }
   if (ids.some(inaRevDecidido)) { inaRevPedirMotivo(ids, 'APROVOU'); return; }
   if (ids.length > 1) showConfirm('Aprovar ' + ids.length + ' itens?', 'Os ' + ids.length + ' itens serão aprovados nesta análise.', function() { inaRevDecidir(ids, 'APROVOU'); });   // lote: confirma com a contagem
   else inaRevDecidir(ids, 'APROVOU');
@@ -1953,7 +1953,7 @@ function inaRevPedirMotivo(ids, dec) {
   inaRev.motivo = { ids: ids, dec: dec };
   var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' item';
   var campo = '<label class="ds-label" for="ina-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (inaRevExige() ? ' *' : '') + '</label>'
-    + '<textarea id="ina-rev-motivo" class="ds-textarea" rows="4" maxlength="' + INA_REV_MOTIVO_MAX + '"' + (inaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="Indique o que precisa mudar" data-on-input="ui.chamar" data-chamada-input="inaRevValidar()"></textarea>';
+    + '<textarea id="ina-rev-motivo" class="ds-textarea" rows="4" maxlength="' + INA_REV_MOTIVO_MAX + '"' + (inaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="' + (dec === 'APROVOU' ? 'Explique por que a decisão mudou' : 'Indique o que precisa mudar') + '" data-on-input="ui.chamar" data-chamada-input="inaRevValidar()"></textarea>';
   if (dec === 'RECUSOU' && ids.length === 1) campo = '<div class="ds-stack ds-stack--3">' + inaRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
   var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo()">Cancelar</button>'
     + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="ina-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="inaRevConfirmar()">' + v + '</button>';

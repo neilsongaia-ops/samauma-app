@@ -8847,9 +8847,7 @@ function _mdiRenderTabela(ind) {
   cont.innerHTML = '<table class="av-el-tabela"><thead><tr><th>Data</th><th>Valor</th><th>Status</th><th>Análise</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
-// Reaproveita o mesmo carregador de Google Charts já disparado globalmente por
-// pages_plano_detalhe.html (variável `chartsLoaded`, compartilhada — todas as
-// páginas do SPA rodam no mesmo escopo JS) — não recarrega a biblioteca de novo.
+// Desenha quando o Google Charts (pedido acima) estiver pronto; já pronto, desenha na hora.
 function _mdiDesenharGrafico(ind) {
   const apuracoes = (ind && ind.apuracoes) || [];
   const box = document.getElementById('mdi-grafico');
@@ -8875,8 +8873,7 @@ function _mdiDesenharGrafico(ind) {
       chartArea: { width: '85%', height: '65%' }, vAxis: { minValue: 0 } };
     new google.visualization.LineChart(box).draw(dt, opts);
   };
-  if (typeof chartsLoaded !== 'undefined' && chartsLoaded) setTimeout(desenhar, 50);
-  else if (typeof google !== 'undefined' && google.charts) google.charts.setOnLoadCallback(desenhar);
+  if (typeof google !== 'undefined' && google.charts) google.charts.setOnLoadCallback(desenhar);
   else box.innerHTML = '<p style="color:var(--ds-color-text-muted);font-size:0.85rem">Gráfico indisponível no momento.</p>';
 }
 
@@ -25980,14 +25977,15 @@ function _exlDaAba(i, key) {
   return key === 'todos' || i.aba === key;
 }
 
-// Pendência que pede ação de quem registra (a mais grave): linha em alerta, botão de ação rápida e, no celular, chip na 3ª linha. Textos curtos (número + estado).
+// Pendência que pede ação do usuário, de registro ou de validação (a mais grave): linha em alerta, botão de ação rápida e, no celular, chip na 3ª linha. Textos curtos (número + estado).
 function _exlPendencia(p) {
   var n;
   if ((n = p.tarefasAtrasadas || 0)) return { tom: 'danger', texto: n + (n === 1 ? ' vencida' : ' vencidas'), acao: 'Registrar', icone: 'edit_note', ordem: 0 };
   if ((n = p.lancamentosRecusados || 0)) return { tom: 'danger', texto: n + (n === 1 ? ' recusada' : ' recusadas'), acao: 'Relançar', icone: 'replay', ordem: 1 };
+  if ((n = p.aValidar || 0)) return { tom: 'pending', texto: n + ' a validar', acao: 'Validar', icone: 'task_alt', ordem: 2 };   // lançamento de outra pessoa que espera a decisão do usuário
   return null;
 }
-// Aviso sem ação: o lançamento espera a validação de outra pessoa (tom pending); no celular toma o lugar da vigência na 1ª linha
+// Aviso sem ação: o lançamento espera a validação de outra pessoa (tom pending; some quando é o próprio usuário quem valida); no celular toma o lugar da vigência na 1ª linha
 function _exlEspera(p) {
   var n = p.aguardandoValidacao || 0;
   return n ? { tom: 'pending', texto: n + ' em validação' } : null;
@@ -25995,20 +25993,20 @@ function _exlEspera(p) {
 function _exlAno(iso) { return iso ? iso.slice(0, 4) : ''; }
 // Plano da rota apiGetPlanosExecutaveis → item da lista
 function _exlItem(p) {
-  var pend = _exlPendencia(p), espera = _exlEspera(p), total = p.totalTarefas || 0, feitas = p.tarefasConcluidas || 0;
+  var pend = _exlPendencia(p), espera = pend && pend.acao === 'Validar' ? null : _exlEspera(p), total = p.totalTarefas || 0, feitas = p.tarefasConcluidas || 0;
   var fim = _exlAno(p.vigenciaEfetiva) || String(p.anoFim || ''), fimOriginal = String(p.anoFim || '');
   var vig = function(a) { return a && a !== String(p.anoInicio) ? p.anoInicio + '–' + a : String(p.anoInicio || a || '—'); };
   return {
     id: String(p.id), nome: p.nome || '', codigo: p.sigla || '', tipo: p.tipo || '',
     resp: p.nomeResponsavel || '', respTipo: p.tipoResponsavel || '',
-    tarefas: feitas + ' de ' + total, tarefasOrdem: total ? feitas / total : 0,   // concluídas de quantas são do usuário
+    tarefas: total ? feitas + ' de ' + total : '', tarefasOrdem: total ? feitas / total : 0,   // concluídas de quantas são do usuário; vazio para quem só valida
     prazo: vig(fim), prazoOrdem: p.vigenciaEfetiva || p.dataFim || '',
     prazoDica: fim !== fimOriginal ? 'Prorrogado. Vigência original: ' + vig(fimOriginal) : '',
     exercicios: (p.exercicios || []).filter(function(a) { return Number(a) <= new Date().getFullYear(); }), favorito: !!p.favorito,   // nunca se lança em ano que não começou: o exercício futuro não é oferecido
-    aba: p.origemAcesso === 'DIRETO' ? 'meus' : (p.origemAcesso === 'UNIDADE' ? 'unidade' : 'colaboracoes'),
-    // prioridade (ordem padrão): vencido, recusado, em validação, o resto
+    aba: { DIRETO: 'meus', UNIDADE: 'unidade', COLABORADOR: 'colaboracoes' }[p.origemAcesso] || '',   // quem só valida não responde por elemento: o plano fica em Todos
+    // prioridade (ordem padrão): vencido, recusado, a validar, em validação, o resto
     // web: o aviso sob o badge de Tarefas é o da pendência, se houver, senão o da espera; celular: a pendência vai no chip e só a espera troca a vigência
-    ordPrioridade: pend ? pend.ordem : (espera ? 2 : 3),
+    ordPrioridade: pend ? pend.ordem : (espera ? 3 : 4),
     alerta: pend, espera: espera, avisos: (pend || espera) ? { tarefas: { tom: (pend || espera).tom, texto: (pend || espera).texto } } : {}
   };
 }
@@ -26162,7 +26160,7 @@ function exlRender(anexar) {
   if (nada || !pag.length) {
     // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
     // nada cadastrado / aba sem itens / busca ou filtro sem resultado
-    var vz = { icone: 'checklist', titulo: 'Nenhum plano para registrar execução', texto: 'Aqui aparecem os planos em execução ou prorrogados com elementos sob sua responsabilidade.' };
+    var vz = { icone: 'checklist', titulo: 'Nenhum plano para registrar execução', texto: 'Aqui aparecem os planos em execução ou prorrogados em que você tem algo a registrar ou a validar.' };
     if (!nada) {
       var aba = EXL_ABAS.filter(function(x) { return x.key === e.aba; })[0];
       vz = { icone: 'checklist', titulo: 'Nenhum plano em ' + aba.label, texto: aba.criterio || 'Nenhum plano neste exercício.' };
@@ -26238,7 +26236,7 @@ function _exlAnexarLinhas(tbody, pag, inicio, colunas) {
       + '</div></div></td>'
       + tdVig
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + resp + '</td>'
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="tarefas">' + uiBadgeHTML(i.tarefas, 'neutral') + exlAvisoCelula(i, 'tarefas') + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="tarefas">' + (i.tarefas ? uiBadgeHTML(i.tarefas, 'neutral') : '') + exlAvisoCelula(i, 'tarefas') + '</td>'
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
       + '</td>';
@@ -26246,7 +26244,7 @@ function _exlAnexarLinhas(tbody, pag, inicio, colunas) {
     // 3ª linha do celular: o chip do que pede ação, o badge de Tarefas e o responsável
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + EXL_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
-    metaItens.push(uiBadgeHTML(i.tarefas, 'neutral'));
+    if (i.tarefas) metaItens.push(uiBadgeHTML(i.tarefas, 'neutral'));
     if (i.resp) metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
   });

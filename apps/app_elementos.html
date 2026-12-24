@@ -5358,8 +5358,8 @@ function elRevDecidir(ids, dec, motivo, campos) {
 function elRevExige() { var m = elRev.motivo; return !!m && ((m.dec === 'RECUSOU' && elRev.obrigatorio) || m.ids.some(elRevDecidido)); }
 // aprovar/recusar aceitam um id (botão do item) ou uma lista (lote)
 function elRevAprovar(ids) {
-  ids = [].concat(ids).map(String);
-  if (!ids.length) return;
+  ids = [].concat(ids).map(String).filter(function(id) { return elRevEstado(id).st !== 'APROVADO'; });   // o já aprovado não é decidido de novo (o servidor também ignora)
+  if (!ids.length) { elCancelarSelecao(); return; }
   if (ids.some(elRevDecidido)) { elRevPedirMotivo(ids, 'APROVOU'); return; }
   if (ids.length > 1) showConfirm('Aprovar ' + ids.length + ' itens?', 'Os ' + ids.length + ' itens serão aprovados nesta análise.', function() { elRevDecidir(ids, 'APROVOU'); });
   else elRevDecidir(ids, 'APROVOU');
@@ -5383,7 +5383,7 @@ function elRevPedirMotivo(ids, dec) {
   elRev.motivo = { ids: ids, dec: dec };
   var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' item';
   var campo = '<label class="ds-label" for="el-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (elRevExige() ? ' *' : '') + '</label>'
-    + '<textarea id="el-rev-motivo" class="ds-textarea" rows="4" maxlength="' + EL_REV_MOTIVO_MAX + '"' + (elRevExige() ? ' required aria-required="true"' : '') + ' placeholder="Indique o que precisa mudar" data-on-input="ui.chamar" data-chamada-input="elRevValidar()"></textarea>';
+    + '<textarea id="el-rev-motivo" class="ds-textarea" rows="4" maxlength="' + EL_REV_MOTIVO_MAX + '"' + (elRevExige() ? ' required aria-required="true"' : '') + ' placeholder="' + (dec === 'APROVOU' ? 'Explique por que a decisão mudou' : 'Indique o que precisa mudar') + '" data-on-input="ui.chamar" data-chamada-input="elRevValidar()"></textarea>';
   if (dec === 'RECUSOU' && ids.length === 1) campo = '<div class="ds-stack ds-stack--3">' + elRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
   var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="elRevFecharMotivo()">Cancelar</button>'
     + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="el-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="elRevConfirmar()">' + v + '</button>';
