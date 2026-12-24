@@ -2147,6 +2147,7 @@ var _indicadoresSDK = criarSamaumaSDK();
 
 var _indCtx = null;
 var _indCarregado = false;
+var _indDefasado = false;   // plano reaberto com dados já lidos: relê sem esconder o que está à vista
 var _indCarregando = false;       // há uma chamada a apiGetAbaIndicadores em andamento
 var _indFilaAposCarga = [];       // callbacks de quem precisa dos dados carregados (indGarantirCarregado)
 var _indVis = { pagina: false, aba: false }; // via _indicadoresSDK.aoVisibilidade — a aba só carrega quando visível
@@ -2172,14 +2173,14 @@ var _indGradeAbertos = {}; // idIndicador → { início do período: valor digit
 var _indGradeEdit = {};   // idIndicador → início do período da meta aberta para alteração
 _indicadoresSDK.aoVisibilidade(function(v) {
   _indVis = v;
-  if (v.aba && v.pagina && _indCtx && !_indCarregado && !_indCarregando) {
-    _indIniciar();
+  if (v.aba && v.pagina && _indCtx && (!_indCarregado || _indDefasado) && !_indCarregando) {
+    _indIniciar(_indDefasado);
   }
 });
 
 _indicadoresSDK.aoContexto(function(ctx) {
   if (_indCtx && String(_indCtx.idPlano) === String(ctx.idPlano)) {
-    // Mesmo plano reaberto (ou trâmite): atualiza contexto e re-renderiza se já carregado
+    // Mesmo plano reaberto (ou trâmite): atualiza contexto, re-renderiza se já carregado e relê por trás (outra pessoa pode ter mudado os dados)
     _indCtx = ctx;
     if (_indCarregado) {
       estadoAbaIndicadores.itens = _inaMapear();
@@ -2188,11 +2189,14 @@ _indicadoresSDK.aoContexto(function(ctx) {
       _indicadoresSDK.reportarDados({ indicadores: _indIndicadores, indicadoresSuperiores: _indIndicadoresSuperiores, metas: _indMetas });
       _indicadoresSDK.reportarContagem(_indIndicadores.length);
       _indReportarAlerta();
+      _indDefasado = true;
+      if (_indVis.aba && _indVis.pagina && !_indCarregando) _indIniciar(true);
     }
     return;
   }
   _indCtx = ctx;
   _indCarregado = false;
+  _indDefasado = false;
   _indIndicadores = [];
   _indIndicadoresSuperiores = [];
   _indMetas = [];
@@ -2637,13 +2641,15 @@ function _indSincronizar(id) {
   });
 }
 
-function _indIniciar() {
+// silencioso: a lista já lida continua à vista até a resposta chegar
+function _indIniciar(silencioso) {
   if (!_indCtx || !_indCtx.idPlano) return;
   _indCarregando = true;
+  _indDefasado = false;
   estadoAbaIndicadores.congelados = {};
   initAbaIndicadores();
   var tbody = document.getElementById('ina-tbody');
-  if (tbody) tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + document.querySelectorAll('#ina-tabela thead th').length + '">' + esqueletoListaHTML(_indCarregado ? 'Atualizando indicadores…' : '') + '</td></tr>';
+  if (tbody && !silencioso) tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + document.querySelectorAll('#ina-tabela thead th').length + '">' + esqueletoListaHTML(_indCarregado ? 'Atualizando indicadores…' : '') + '</td></tr>';
 
   var idPlano = String(_indCtx.idPlano);
   _indicadoresSDK.chamar('apiGetAbaIndicadores', idPlano).then(function(res) {
@@ -2661,6 +2667,7 @@ function _indIniciar() {
   }, function(err) {
     _indCarregando = false;
     _indFilaAposCarga = [];
+    if (silencioso) { showMessage('error', 'Indicadores', escapeHtml(err.message || String(err))); return; }
     var tbodyErr = document.getElementById('ina-tbody');
     if (tbodyErr) tbodyErr.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + document.querySelectorAll('#ina-tabela thead th').length + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">error</span>'
       + '<p class="ds-vazio__titulo">Não foi possível carregar os indicadores</p><p class="ds-vazio__texto">' + escapeHtml(err.message || String(err)) + '</p></div></td></tr>';

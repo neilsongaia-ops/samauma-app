@@ -8479,8 +8479,8 @@ uiRegistrarAcoes('components_modal_usuario', {
         <input type="date" id="responder-solicitacao-data" class="form-control">
       </div>
       <div class="form-group">
-        <label>Observação (opcional)</label>
-        <textarea id="responder-solicitacao-obs" class="form-control" rows="3" placeholder="Comentário sobre sua decisão..."></textarea>
+        <label id="responder-solicitacao-obs-rotulo" for="responder-solicitacao-obs">Observação</label>
+        <textarea id="responder-solicitacao-obs" class="form-control" rows="3"></textarea>
       </div>
     </div>
     <div class="modal-footer">
@@ -14738,16 +14738,14 @@ function _pllIniciar() {
   pllExercicioUI();
   _pllMobilePreparar();
   _pllPrepararListenersTabela();
-  if (estadoPlanos.dadosBrutos.length > 0) {
-    _renderizarAbas();
-    aplicarFiltros();
-    return;
-  }
-  // Estrutura primeiro (§4 dos princípios): hero/abas/filtros já estão na tela; só a
-  // tabela mostra spinner local enquanto os dados chegam — sem overlay de tela cheia.
-  _pllMostrarCarregando();
+  // Estrutura primeiro (§4 dos princípios): a lista já vista aparece na hora e a atual vem por trás (o que outra pessoa fez, como
+  // enviar um plano para a minha análise, precisa aparecer); sem lista ainda, só a tabela mostra spinner.
+  var jaVista = estadoPlanos.dadosBrutos.length > 0, pedido = estadoPlanos._pedido = (estadoPlanos._pedido || 0) + 1;
+  if (jaVista) { _renderizarAbas(); aplicarFiltros(); } else _pllMostrarCarregando();
   google.script.run
     .withSuccessHandler(function(dados) {
+      if (pedido !== estadoPlanos._pedido) return;   // já há um pedido mais novo
+      if (JSON.stringify(dados || []) === JSON.stringify(estadoPlanos.dadosBrutos) && jaVista) return;
       estadoPlanos.dadosBrutos = dados || [];
       _pllMostrarPlanoNoExercicio();
       _montarAbas();
@@ -14756,6 +14754,7 @@ function _pllIniciar() {
       aplicarFiltros();
     })
     .withFailureHandler(function(err) {
+      if (pedido !== estadoPlanos._pedido || estadoPlanos.dadosBrutos.length) return;   // fica a lista já vista
       document.getElementById('tbody-planos').innerHTML =
         `<tr class="ds-tabela__msg"><td colspan="7"><div class="ds-vazio">
            <span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">error</span>
@@ -14787,8 +14786,7 @@ function atualizarListaPlanos(idPlano) {
 // detRenderCabecalho() do detalhe do plano. Inclui 'status' — a lista
 // já o tem — para evitar o placeholder "--" no primeiro instante; mesmo
 // assim carregarDetalhesPlano() sempre consulta o servidor e sobrescreve
-// esse valor com o real assim que a resposta chega (a lista tem cache de
-// 120s no backend, então pode estar desatualizada por alguns segundos).
+// esse valor com o real assim que a resposta chega.
 function _montarMetaOtimistaPlano(p) {
   return {
     id: p.id,
@@ -24522,7 +24520,7 @@ const DETP_STATUS_SLUG = {
   'Em Avaliação': 'avaliacao', 'Prorrogado': 'prorrogado', 'Em Revisão': 'revisao',
   'Finalizado': 'finalizado', 'Cancelado': 'cancelado', 'Excluído': 'cancelado'
 };
-const DETP_CATEGORIA_LABEL = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado' };
+const DETP_CATEGORIA_LABEL = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado', COOPERACAO: 'Cooperação' };
 
 // dd/MM/yyyy a partir de "yyyy-MM-dd" (formatarDataISO do backend). Retorna '' quando
 // a coluna de origem não é um objeto Date de verdade — ver _detpVigencia abaixo.
@@ -24708,15 +24706,17 @@ function confirmarRespostaSolicitacao() {
     showMessage('error', 'Atenção', 'Informe até quando a revisão fica aberta.');
     return;
   }
+  if (_detRecusaExigeMotivo(sol) && !obs.trim()) { showMessage('error', 'Atenção', 'Informe o motivo da recusa.'); return; }
 
   mostrarLoader();
   google.script.run
-    .withSuccessHandler(function() {
+    .withSuccessHandler(function(res) {
       esconderLoader();
       fecharModalResponderSolicitacao();
       invalidarCacheListaPlanos();
       carregarDetalhesPlano(dadosDetalhados.plano.id, _metaOtimistaDoAtual());
-      showMessage('success', 'Sucesso', respostaSolicitacaoAtual === 'CONFIRMAR' ? 'Solicitação confirmada.' : 'Solicitação recusada.');
+      if (res && res.status === 'pendente') showMessage('success', 'Aceite registrado', 'Seu aceite foi registrado. O pedido vale quando todas as partes aceitarem.');
+      else showMessage('success', 'Sucesso', respostaSolicitacaoAtual === 'CONFIRMAR' ? 'Solicitação confirmada.' : 'Solicitação recusada.');
     })
     .withFailureHandler(function(err) {
       esconderLoader();
@@ -25758,6 +25758,7 @@ function abrirModalResponderSolicitacao(resposta) {
     ? `Confirmar a solicitação de ${acaoLabel} feita por ${sol.solicitadoPorNome} em ${sol.criadoEm}?`
     : `Recusar a solicitação de ${acaoLabel} feita por ${sol.solicitadoPorNome} em ${sol.criadoEm}?`) + detalhe;
   document.getElementById('responder-solicitacao-obs').value = '';
+  document.getElementById('responder-solicitacao-obs-rotulo').innerText = _detRecusaExigeMotivo(sol) ? 'Motivo *' : 'Observação';
 
   const btn = document.getElementById('btn-responder-solicitacao-confirmar');
   btn.innerText = resposta === 'CONFIRMAR' ? 'Confirmar' : 'Recusar';
@@ -25768,6 +25769,9 @@ function abrirModalResponderSolicitacao(resposta) {
   document.getElementById('modal-responder-solicitacao').classList.remove('hidden');
   if (typeof bloquearFundo === 'function') bloquearFundo();
 }
+
+// Recusar o pedido da outra parte exige o motivo (o servidor também exige); no pedido de revisão ele é livre
+function _detRecusaExigeMotivo(sol) { return respostaSolicitacaoAtual === 'RECUSAR' && sol.acao !== 'REVISAO'; }
 
 function fecharModalResponderSolicitacao() {
   document.getElementById('modal-responder-solicitacao').classList.add('hidden');
@@ -28339,8 +28343,8 @@ body.high-contrast #page-avaliacao-planos .avl-tabela tbody tr.avl-linha.selecio
 <script>
 // ===================== MÓDULO AVALIAÇÃO DE PLANOS (lista) =====================
 
-const AV_CATEGORIA_LABEL = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado' };
-const AV_CATEGORIA_ICONE = { DE_UNIDADE: 'apartment', PESSOAL: 'person', NEGOCIADO: 'handshake' };
+const AV_CATEGORIA_LABEL = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado', COOPERACAO: 'Cooperação' };
+const AV_CATEGORIA_ICONE = { DE_UNIDADE: 'apartment', PESSOAL: 'person', NEGOCIADO: 'handshake', COOPERACAO: 'groups' };
 
 var ABAS_AV = [
   { key: 'aguardando', label: 'Aguardando avaliação', icon: 'pending_actions' },
@@ -28363,11 +28367,6 @@ let estadoAvaliacao = {
 };
 
 function initAvaliacaoPlanos() {
-  if (estadoAvaliacao.carregado) {
-    _avRenderizarAbas();
-    avAplicarFiltros();
-    return;
-  }
   _avCarregar();
 }
 
@@ -28376,17 +28375,22 @@ function atualizarAvaliacaoPlanos() {
   _avCarregar();
 }
 
-// §4 (performance percebida): abas, filtros e cabeçalho aparecem na hora; só o corpo
-// da tabela mostra spinner local enquanto os dados chegam.
+// §4 (performance percebida): a lista já vista aparece na hora e a atual vem por trás (o que outra pessoa fez precisa aparecer);
+// sem lista ainda, só o corpo da tabela mostra spinner.
 function _avCarregar() {
+  var pedido = estadoAvaliacao._pedido = (estadoAvaliacao._pedido || 0) + 1;
   _avRenderizarAbas();
   document.getElementById('av-thead').innerHTML = _avCabecalho();
-  document.getElementById('av-tbody').innerHTML =
+  if (estadoAvaliacao.carregado) avAplicarFiltros();
+  else document.getElementById('av-tbody').innerHTML =
     '<tr class="avl-linha-msg"><td colspan="' + (_avColunas().length + 2) + '">' + spinnerListaHTML('Carregando planos…') + '</td></tr>';
   uiPaginaMedir(document.getElementById('page-avaliacao-planos'));
 
   google.script.run
     .withSuccessHandler(function(res) {
+      if (pedido !== estadoAvaliacao._pedido) return;   // já há um pedido mais novo
+      var iguais = estadoAvaliacao.carregado && JSON.stringify((res && res.planos) || []) === JSON.stringify(estadoAvaliacao.dados);
+      if (iguais) return;
       estadoAvaliacao.dados = (res && res.planos) || [];
       estadoAvaliacao.config = (res && res.config) || null;
       estadoAvaliacao.carregado = true;
@@ -28394,6 +28398,7 @@ function _avCarregar() {
       avAplicarFiltros();
     })
     .withFailureHandler(function(err) {
+      if (pedido !== estadoAvaliacao._pedido || estadoAvaliacao.carregado) return;   // fica a lista já vista
       document.getElementById('av-tbody').innerHTML =
         '<tr class="avl-linha-msg"><td colspan="' + (_avColunas().length + 2) + '"><div class="el-empty-state">' +
         '<span class="material-symbols-outlined el-esi" aria-hidden="true">error</span>' +
@@ -29310,7 +29315,8 @@ body.high-contrast #page-avaliacao-executar .ax-kpis { border-color: #fff; }
 // ===================== PÁGINA DE AVALIAÇÃO =====================
 // Três instâncias por plano — sempre por elemento: 'AUTOAVALIACAO' e 'PARES' (multi-autor;
 // não mudam o status do plano) e 'SUPERIOR' ("Avaliação gerencial" — finaliza o plano; só
-// libera depois de existir ao menos 1 autoavaliação — Pares NUNCA é pré-requisito). Cada
+// libera depois de existir ao menos 1 autoavaliação — Pares NUNCA é pré-requisito). O plano
+// Pessoal não tem gerencial: a autoavaliação da própria pessoa o finaliza (d.instanciaFinal). Cada
 // instância tem seu "formulário" em memória (notas/justificativas), independente.
 // Contextos: 'avaliar' | 'ver' | 'responder' (recurso — só instância SUPERIOR).
 function _axFormularioVazio() { return { carregado: false, notasElementos: {}, justEl: {} }; }
@@ -29385,7 +29391,7 @@ function _axRender() {
   const d = estadoAxAval.dados;
   _axRenderHeader(d);
   document.getElementById('ax-kpis').innerHTML = _avSubsidiosHTML(d);
-  _axAtualizarVisibilidadeAbaPares(d);
+  _axAtualizarVisibilidadeAbas(d);
   document.getElementById('ax-tabs-row').classList.toggle('hidden', estadoAxAval.contexto === 'responder');
   uiAbasNavAtualizar(document.getElementById('ax-tabs-row'));
   uiPaginaMedir(document.getElementById('page-avaliacao-executar'));
@@ -29394,11 +29400,11 @@ function _axRender() {
   _axRenderPainel(); // decide a instância ativa e renderiza ações do hero
 }
 
-function _axAtualizarVisibilidadeAbaPares(d) {
-  const tp = document.getElementById('ax-tab-pares');
-  if (!tp) return;
-  const habilitada = !!(d && d.configInstancias && d.configInstancias.PARES && d.configInstancias.PARES.habilitada);
-  tp.classList.toggle('hidden', !habilitada);
+// Pares some quando desligada nas Configurações; a gerencial, no plano que não a tem (Pessoal)
+function _axAtualizarVisibilidadeAbas(d) {
+  const pares = !!(d.configInstancias && d.configInstancias.PARES && d.configInstancias.PARES.habilitada);
+  document.getElementById('ax-tab-pares').classList.toggle('hidden', !pares);
+  document.getElementById('ax-tab-superior').classList.toggle('hidden', d.instanciaFinal !== 'SUPERIOR');
 }
 
 // ---- Hero: só título + status (demais metadados vivem no painel lateral) ----
@@ -29510,6 +29516,7 @@ function _avSubsidiosHTML(subs) {
   const av = subs.avaliacaoVigente;
   const finalizado = !!(av && subs.status === 'Finalizado');
   const np = subs.notaPonderada;
+  const nomeFinal = subs.instanciaFinal === 'SUPERIOR' ? 'avaliação gerencial' : 'autoavaliação';
 
   const legMetas = [{ cor: 'var(--ds-color-success)', txt: ating + ' atingida' + (ating === 1 ? '' : 's') }];
   if (naoAt) legMetas.push({ cor: 'var(--ds-color-border-strong)', txt: naoAt + ' não atingida' + (naoAt === 1 ? '' : 's') });
@@ -29523,8 +29530,8 @@ function _avSubsidiosHTML(subs) {
       segs: totMetas ? [{ frac: ating / totMetas, cor: 'var(--ds-color-success)' }, { frac: naoAt / totMetas, cor: 'var(--ds-color-border-strong)' }, { frac: pend / totMetas, cor: 'var(--ds-color-warning)' }] : [],
       sub: aval ? 'de ' + aval + ' metas avaliáveis' : 'Nenhuma meta avaliável', legenda: totMetas ? legMetas : [] }) +
     (finalizado
-      ? _axKpiCardHTML({ label: 'Nota final', centro: _axFmtNota(av.nota), corCentro: av.cor, segs: [{ frac: Number(av.nota) / 5, cor: av.cor }], chip: av.conceito, chipCor: av.cor, sub: 'Avaliação gerencial vigente' })
-      : _axKpiCardHTML({ label: 'Nota final', centro: '—', segs: [], sub: 'Aguardando avaliação gerencial' })) +
+      ? _axKpiCardHTML({ label: 'Nota final', centro: _axFmtNota(av.nota), corCentro: av.cor, segs: [{ frac: Number(av.nota) / 5, cor: av.cor }], chip: av.conceito, chipCor: av.cor, sub: nomeFinal.charAt(0).toUpperCase() + nomeFinal.slice(1) + ' vigente' })
+      : _axKpiCardHTML({ label: 'Nota final', centro: '—', segs: [], sub: 'Aguardando ' + nomeFinal })) +
     (np && np.qtdInstancias > 1
       ? _axKpiCardHTML({ label: 'Nota ponderada', centro: _axFmtNota(np.nota), corCentro: np.cor, segs: [{ frac: Number(np.nota) / 5, cor: np.cor }], chip: np.conceito, chipCor: np.cor, sub: 'Média ponderada das instâncias' })
       : '');
@@ -29567,7 +29574,7 @@ function _axEscolherInstanciaInicial() {
     if (d.permissoes && d.permissoes.avaliar) { estadoAxAval.instancia = 'SUPERIOR'; return; }
     estadoAxAval.instancia = 'AUTOAVALIACAO'; return;
   } else {
-    if (d.avaliacaoVigente) { estadoAxAval.instancia = 'SUPERIOR'; return; }
+    if (d.avaliacaoVigente) { estadoAxAval.instancia = d.instanciaFinal; return; }
     if (d.autoavaliacao && d.autoavaliacao.qtd) { estadoAxAval.instancia = 'AUTOAVALIACAO'; return; }
     if (d.pares && d.pares.qtd) { estadoAxAval.instancia = 'PARES'; return; }
   }
@@ -29626,7 +29633,7 @@ function _axRenderChipsAbas() {
   };
   multi('autoavaliacao', 'AUTOAVALIACAO', d.autoavaliacao, d.autoavaliacaoPropria);
   multi('pares', 'PARES', d.pares, d.paresPropria);
-  if (d.avaliacaoVigente) set('superior', d.avaliacaoVigente.conceito, 'sucesso', 'check');
+  if (d.instanciaFinal === 'SUPERIOR' && d.avaliacaoVigente) set('superior', d.avaliacaoVigente.conceito, 'sucesso', 'check');
   else if (avaliar && _axPodeEditarInstancia('SUPERIOR')) set('superior', 'Sua vez', 'info');
   else if (_axSuperiorBloqueada()) set('superior', 'Bloqueada', '', 'lock');
   else set('superior', '');
@@ -29752,7 +29759,7 @@ function _axHtmlLeituraAutoavaliacao() {
 function _axHtmlLeituraPares() {
   const d = estadoAxAval.dados;
   return _axHtmlLeituraMultiAutor(d.pares, d.paresPropria,
-    'groups', 'Ainda sem avaliação de pares', 'Nenhum par indicado avaliou este plano ainda. A avaliação por pares não é pré-requisito da avaliação gerencial.');
+    'groups', 'Ainda sem avaliação de pares', 'Nenhum par indicado avaliou este plano ainda. A avaliação por pares não é obrigatória.');
 }
 function _axRecursoHTML(av) {
   if (!av.recurso) return '';
@@ -30090,11 +30097,15 @@ function _axSubmeter(notaMinima) {
         .withFailureHandler(_axFalha).apiAvaliarPlano(payload);
     });
   } else {
-    const auto = payload.tipo === 'AUTOAVALIACAO';
-    showConfirm(auto ? 'Enviar sua autoavaliação?' : 'Enviar sua avaliação?', 'Nota ponderada: ' + resumo + '. Depois do envio não é possível editar.' + (auto ? ' A autoavaliação libera a avaliação gerencial do plano.' : ''), function() {
+    const auto = payload.tipo === 'AUTOAVALIACAO', d = estadoAxAval.dados;
+    const depois = !auto ? '' : d.autoavaliacaoFinaliza ? ' Esta nota finaliza o plano.' : d.instanciaFinal === 'SUPERIOR' ? ' A autoavaliação libera a avaliação gerencial do plano.' : '';
+    showConfirm(auto ? 'Enviar sua autoavaliação?' : 'Enviar sua avaliação?', 'Nota ponderada: ' + resumo + '. Depois do envio não é possível editar.' + depois, function() {
       mostrarLoader();
       google.script.run
-        .withSuccessHandler(function(res) { _axSucessoMultiAutor(res, auto ? 'Autoavaliação registrada' : 'Avaliação registrada'); })
+        .withSuccessHandler(function(res) {
+          if (res.finalizou) return _axSucesso('Autoavaliação registrada', 'Nota registrada: ' + res.conceito + ' (' + res.nota + '). O plano foi finalizado.');
+          _axSucessoMultiAutor(res, auto ? 'Autoavaliação registrada' : 'Avaliação registrada');
+        })
         .withFailureHandler(_axFalha).apiAvaliarPlano(payload);
     });
   }
@@ -30237,7 +30248,7 @@ function _axpRenderDetalhes() {
   const c = document.getElementById('axp-view-detalhes');
   const d = estadoAxAval.dados;
   if (!c || !d) return;
-  const cat = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado' }[d.categoria] || d.categoria || '';
+  const cat = { DE_UNIDADE: 'Plano de Unidade', PESSOAL: 'Pessoal', NEGOCIADO: 'Negociado', COOPERACAO: 'Cooperação' }[d.categoria] || d.categoria || '';
   const vig = d.vigencia || ((d.anoInicio || d.anoFim) ? (d.anoInicio || '') + (d.anoFim && d.anoFim !== d.anoInicio ? '–' + d.anoFim : '') : '');
   const av = d.avaliacaoVigente;
   const htmlSobre =
@@ -30278,7 +30289,7 @@ function _axpRenderAtividade() {
   const av = d.avaliacaoVigente;
   if (av && av.recursoResultado) push('gavel', escapeHtml(av.recursoRespPorNome || '') + ' respondeu o recurso: ' + escapeHtml(av.recursoResultado), av.recursoRespEm);
   if (av && av.recurso) push('flag', escapeHtml(av.recursoPorNome || '') + ' apresentou recurso', av.recursoEm);
-  if (av) push('supervisor_account', escapeHtml(av.avaliadoPorNome || '') + ' concluiu a avaliação gerencial (' + _axFmtNota(av.nota) + ' ' + escapeHtml(av.conceito) + ')', av.criadoEm);
+  if (av && d.instanciaFinal === 'SUPERIOR') push('supervisor_account', escapeHtml(av.avaliadoPorNome || '') + ' concluiu a avaliação gerencial (' + _axFmtNota(av.nota) + ' ' + escapeHtml(av.conceito) + ')', av.criadoEm);
   ((d.pares && d.pares.lista) || []).forEach(function(p) { push('groups', escapeHtml(p.avaliadoPorNome || '') + ' enviou avaliação de par', p.criadoEm); });
   ((d.autoavaliacao && d.autoavaliacao.lista) || []).forEach(function(a) { push('person', escapeHtml(a.avaliadoPorNome || '') + ' enviou a autoavaliação', a.criadoEm); });
   c.innerHTML = itens.length ? itens.join('') : _axVazioHTML('history', 'Sem atividade de avaliação', 'Os envios e respostas aparecerão aqui.');

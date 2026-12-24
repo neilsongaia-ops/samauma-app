@@ -2253,6 +2253,7 @@ var _riscosSDK = criarSamaumaSDK();
 var _rscCtx = null;
 var _rscVis = { pagina: true, aba: true };
 var _rscCarregado = false;
+var _rscDefasado = false;   // plano reaberto com dados já lidos: relê sem esconder o que está à vista
 var _rscCarregando = false;
 var _rscFalhou = false;   // a 1ª carga do plano falhou (a lista diz, em vez de seguir carregando)
 var _riscosCache = [];
@@ -2281,23 +2282,26 @@ var cacheUsuariosTrat = [];
 
 _riscosSDK.aoVisibilidade(function(v) {
   _rscVis = v;
-  if (v.aba && v.pagina && _rscCtx && !_rscCarregado && !_rscCarregando) {
+  if (v.aba && v.pagina && _rscCtx && (!_rscCarregado || _rscDefasado) && !_rscCarregando) {
     carregarRiscos();
   }
 });
 
 _riscosSDK.aoContexto(function(ctx) {
   if (_rscCtx && String(_rscCtx.idPlano) === String(ctx.idPlano)) {
-    // Mesmo plano reaberto (ou trâmite): as permissões podem ter mudado, a aba se redesenha com elas
+    // Mesmo plano reaberto (ou trâmite): as permissões podem ter mudado, a aba se redesenha com elas e relê por trás (outra pessoa pode ter mudado os dados)
     _rscCtx = ctx;
     if (_rscCarregado) {
       rsaAtualizar();
       _rscAtualizarContador();
+      _rscDefasado = true;
+      if (_rscVis.aba && _rscVis.pagina) carregarRiscos();
     }
     return;
   }
   _rscCtx = ctx;
   _rscCarregado = false;
+  _rscDefasado = false;
   _rscCarregando = false;
   _rscFalhou = false;
   _rscAoCarregar = [];
@@ -2394,6 +2398,7 @@ function carregarRiscos(aoFim, reordenar) {
   if (aoFim) _rscAoCarregar.push(aoFim);
   if (_rscCarregando) return;
   _rscCarregando = true;
+  _rscDefasado = false;
   if (_rscFalhou) { _rscFalhou = false; rsaRender(); }   // nova tentativa: volta o esqueleto
 
   _riscosSDK.chamar('apiGetAbaRiscos', idPlano).then(function(res) {

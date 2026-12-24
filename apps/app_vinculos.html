@@ -209,6 +209,7 @@ var _vinculosSDK = criarSamaumaSDK();
 var _vincCtx = null;
 var _vincVis = { pagina: true, aba: true };
 var _vincCarregado = false;
+var _vincDefasado = false;   // plano reaberto com dados já lidos: relê sem esconder o que está à vista
 var _vincCarregando = false;
 
 var _vincDadosCache = {
@@ -299,22 +300,26 @@ var _VINC_TXT_LOTE = {
 };
 _vinculosSDK.aoVisibilidade(function(v) {
   _vincVis = v;
-  if (v.aba && v.pagina && _vincCtx && !_vincCarregado && !_vincCarregando) {
-    carregarAbaVinculos();
+  if (v.aba && v.pagina && _vincCtx && (!_vincCarregado || _vincDefasado) && !_vincCarregando) {
+    carregarAbaVinculos(_vincDefasado);
   }
 });
 
 _vinculosSDK.aoContexto(function(ctx) {
   if (_vincCtx && String(_vincCtx.idPlano) === String(ctx.idPlano)) {
+    // mesmo plano reaberto (ou trâmite): redesenha com o contexto novo e relê por trás, porque outra pessoa pode ter mudado os dados
     _vincCtx = ctx;
     if (_vincCarregado) {
       renderizarTabelaVinculos();
       _vincAtualizarContadorAba();
+      _vincDefasado = true;
+      if (_vincVis.aba && _vincVis.pagina && !_vincCarregando) carregarAbaVinculos(true);
     }
     return;
   }
   _vincCtx = ctx;
   _vincCarregado = false;
+  _vincDefasado = false;
   _vincCarregando = false;
   _vincDadosCache = { planosVinculados: [], propostasEnviadas: [], propostasRecebidas: [], planosSuperiores: [], desvinculados: [], recusadas: [] };
   estadoVinculos.busca = '';
@@ -566,14 +571,14 @@ function vpVincularSuperior(idAlvo, nomeAlvo) {
   if (!idPlanoAtual) return;
   showConfirm(
     'Vincular Plano?',
-    'Deseja vincular este plano a <strong>' + escapeHtml(nomeAlvo) + '</strong> como plano superior?',
+    'Deseja vincular este plano a <strong>' + escapeHtml(nomeAlvo) + '</strong> como plano superior? A outra parte precisa aprovar antes do vínculo valer.',
     function() {
       mostrarLoader();
       google.script.run
         .withSuccessHandler(function() {
           esconderLoader();
           fecharModalVincularPlano();
-          showMessage('success', 'Vinculado', 'Plano superior definido.');
+          showMessage('success', 'Pedido enviado', 'Aguardando aprovação do responsável do plano.');
           carregarAbaVinculos();
         })
         .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); })
@@ -606,14 +611,16 @@ function vpSolicitarSubordinado(idAlvo, nomeAlvo) {
 // ================================================================
 // CARREGAMENTO DOS DADOS DO APP
 // ================================================================
-function carregarAbaVinculos() {
+// silencioso: a lista já lida continua à vista até a resposta chegar
+function carregarAbaVinculos(silencioso) {
   var idPlano = _vincCtx && _vincCtx.idPlano;
   if (!idPlano) return;
   _vincCarregando = true;
+  _vincDefasado = false;
 
-  renderizarTabelaVinculos();
+  if (!silencioso) renderizarTabelaVinculos();
   var tbodyVinc = document.getElementById('vinc-tbody');
-  if (tbodyVinc) tbodyVinc.innerHTML = '<tr class="el-linha-msg"><td colspan="8" style="padding:0">' + spinnerListaHTML() + '</td></tr>';
+  if (tbodyVinc && !silencioso) tbodyVinc.innerHTML = '<tr class="el-linha-msg"><td colspan="8" style="padding:0">' + spinnerListaHTML() + '</td></tr>';
 
   _vinculosSDK.chamar('apiGetAbaVinculos', idPlano).then(function(res) {
     if (!_vincCtx || String(_vincCtx.idPlano) !== String(idPlano)) return; // resposta de um plano já abandonado
@@ -634,6 +641,7 @@ function carregarAbaVinculos() {
   }, function(err) {
     if (!_vincCtx || String(_vincCtx.idPlano) !== String(idPlano)) return;
     _vincCarregando = false;
+    if (silencioso) { showMessage('error', 'Vínculos', escapeHtml(err.message)); return; }
     var el = document.getElementById('vinc-tbody');
     if (el) el.innerHTML = '<tr class="el-linha-msg"><td colspan="8" style="text-align:center;padding:20px;color:var(--ds-color-danger)">' + escapeHtml(err.message) + '</td></tr>';
   });

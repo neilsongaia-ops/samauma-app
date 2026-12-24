@@ -2035,10 +2035,11 @@ _elementosSDK.aoVisibilidade(function(v) {
 _elementosSDK.aoContexto(function(ctx) {
   if (_elCtx && String(_elCtx.idPlano) === String(ctx.idPlano)) {
     // Mesmo plano reaberto (ex.: voltou à lista e entrou de novo ou atualizou status de trâmite):
-    // atualiza ctx (permissões podem ter mudado) e re-renderiza se já carregado.
+    // atualiza ctx (permissões podem ter mudado), re-renderiza se já carregado e relê por trás (outra pessoa pode ter mudado os dados).
     _elCtx = ctx;
     if (_elCarregado) _elReRenderizarModoAtivo();
     _elementosSDK.reportarDados({ elementos: _elElementos, elementosSuperiores: _elElementosSuperiores });
+    if (_elCarregado) _elCarregar('Erro ao atualizar', true);
     return;
   }
   if (!_elCtx || String(_elCtx.idPlano) !== String(ctx.idPlano)) _elAbertos.clear();
@@ -2265,8 +2266,18 @@ function atualizarConteudoPlano() {
     _orgMostrarCarregando('Atualizando organograma…');
   }
 
-  _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(_elAplicarDados, function(err) {
-    showMessage('error', 'Erro ao atualizar', escapeHtml(err.message));
+  _elCarregar('Erro ao atualizar');
+}
+
+// Lê os elementos do plano aberto. Descarta a resposta de um plano já trocado e, se silencioso (plano reaberto), a que chega durante a
+// reorganização: o rascunho dela vale mais.
+function _elCarregar(tituloErro, silencioso) {
+  var idPlano = String(_elCtx.idPlano);
+  _elementosSDK.chamar('apiGetAbaElementos', idPlano).then(function(res) {
+    if (String(_elCtx.idPlano) === idPlano && !(silencioso && _modoReorganizar)) _elAplicarDados(res);
+  }, function(err) {
+    if (String(_elCtx.idPlano) !== idPlano) return;
+    showMessage('error', tituloErro, escapeHtml(err.message));
     _elFalhouCarga(err);
   });
 }
@@ -2330,10 +2341,7 @@ function _elIniciar() {
 
   var tbody = document.getElementById('el-tbody');
   if (tbody) tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5">' + esqueletoListaHTML() + '</td></tr>';
-  _elementosSDK.chamar('apiGetAbaElementos', _elCtx.idPlano).then(_elAplicarDados, function(err) {
-    showMessage('error', 'Erro ao carregar elementos', escapeHtml(err.message));
-    _elFalhouCarga(err);
-  });
+  _elCarregar('Erro ao carregar elementos');
 }
 
 // ================================================================
