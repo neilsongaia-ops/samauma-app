@@ -143,11 +143,6 @@ tr.is-open .mon-seta { transform: rotate(90deg); }
 .mon-val-tabela .mon-val-col-ev { width: 96px; text-align: center; }
 .mon-val-tabela .mon-val-col-card { display: none; }
 .mon-val-tabela tr.selected td { background: var(--ds-color-primary-bg, var(--ds-color-surface-2)); }
-.mon-val-campo { display: flex; flex-direction: column; gap: 4px; }
-.mon-val-cab { display: flex; align-items: center; }
-.mon-val-cont { margin-left: auto; font-size: 11px; color: var(--ds-color-text-muted); }
-.mon-val-erro { font-size: 12px; color: var(--ds-color-danger-fg); }
-.mon-val-erro:empty { display: none; }
 @media (max-width: 768px) {
   .mon-val-tabela thead { display: none; }
   .mon-val-tabela tr { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-bottom: 1px solid var(--ds-color-border); }
@@ -588,7 +583,7 @@ function _monitOptHistorico(ind) {
     grid: { left: 8, right: 16, top: 24, bottom: 4, containLabel: true },
     tooltip: Object.assign({
       trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: t.borda } },
-      valueFormatter: function(v) { return v == null ? '—' : _fmtNumBR(v) + un; }
+      valueFormatter: function(v) { return v == null ? 'Sem resultado' : _fmtNumBR(v) + un; }
     }, _monitTooltip(t)),
     legend: { show: series.length > 1, top: 0, right: 0, itemWidth: 14, itemHeight: 8, textStyle: { color: t.muted, fontSize: 12, fontFamily: t.fonte } },
     xAxis: {
@@ -906,7 +901,7 @@ function _monitMarcarSeMudou(assinaturaAtual, assinaturaMonit) {
 // app_monitoramento_lista — render de lista/tabela/árvore, filtros, ordenação, paginação, menus
 function _monitElementosIndHTML(ind) {
   var rot = _monitRotulosElementosInd(ind);
-  if (!rot.length) return '—';
+  if (!rot.length) return uiVazioHTML();
   var vis = rot.length > 3 ? rot.slice(0, 2) : rot;
   var h = '<span class="mon-det-elems" style="display:flex;flex-direction:column;gap:2px">' + vis.map(function(r) {
     return '<span data-title="' + escapeHtml(r) + '">' + escapeHtml(r) + '</span>';
@@ -1448,7 +1443,7 @@ function _monitRecorteTipoHTML() {
   var corpo = (r.linhas || []).map(function(l) {
     return '<tr><td>' + escapeHtml((l.codigo ? l.codigo + ' ' : '') + l.titulo) + '</td>'
       + '<td>' + uiProgressoHTML(l.qtdFolhas ? l.progresso : 0) + '</td>'
-      + '<td>' + (l.ieg === null || l.ieg === undefined ? '—' : 'IEG ' + Math.round(l.ieg) + '%') + '</td>'
+      + '<td>' + (l.ieg === null || l.ieg === undefined ? '' : 'IEG ' + Math.round(l.ieg) + '%') + '</td>'
       + '<td>' + l.qtdElementos + (l.qtdElementos === 1 ? ' elemento' : ' elementos') + '</td></tr>';
   }).join('');
   return '<div class="el-table-wrap"><table class="el-tabela mon-tabela"><thead><tr>'
@@ -1579,19 +1574,19 @@ function _monitRenderCorpo() {
           + '<span>' + escapeHtml(nomesTodos[0] || 'Não definido') + '</span>'
           + (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '')
           + '</span>'
-        : '—';
+        : uiVazioHTML();
       var acoes = (typeof acoesLinhaHTML === 'function') ? acoesLinhaHTML('mon-el-' + l.id, [
         { icone: 'right_panel_open', rotulo: 'Detalhes do elemento', onclick: "abrirDetalhesElementoPainel('" + escapeHtml(l.id) + "')", principal: true }
       ]) : '';
       return '<tr data-on-dblclick="mon.20" data-adblclick0="' + escapeHtml(l.id) + '">'
-        + '<td><div class="mon-elem"><span class="el-codigo">' + escapeHtml(l.codigo || '—') + '</span>'
+        + '<td><div class="mon-elem"><span class="el-codigo">' + escapeHtml(l.codigo || '') + '</span>'
         +   '<span class="mon-elem-titulo' + (raiz ? ' is-raiz' : '') + '" data-title="' + escapeHtml(l.titulo) + '">' + escapeHtml(l.titulo) + '</span></div></td>'
         + '<td class="mon-col-status"><span class="mon-status" style="background:' + c.bg + ';color:' + c.cor + '"><span class="mon-status-dot"></span>' + escapeHtml(l.status) + '</span></td>'
         + '<td class="mon-col-prog"><div class="mon-barra-wrap"><span class="mon-barra"><span class="mon-barra-fill" style="width:' + Math.min(pct, 100) + '%;background:'
         +   (concl ? 'var(--ds-color-success)' : cancel ? 'var(--ds-color-border-strong)' : 'var(--ds-color-action)') + '"></span></span>'
-        +   '<span class="mon-barra-val">' + (cancel ? '—' : pct.toFixed(0) + '%') + '</span></div></td>'
+        +   '<span class="mon-barra-val">' + (cancel ? '' : pct.toFixed(0) + '%') + '</span></div></td>'
         + '<td class="mon-col-prazo"><span class="mon-prazo' + (vencido ? ' is-vencido' : '') + '"' + (vencido ? ' data-title="Prazo vencido"' : '') + '>'
-        +   (vencido ? '<span class="material-symbols-outlined" aria-hidden="true">schedule</span>' : '') + escapeHtml(l.prazo || '—') + '</span></td>'
+        +   (vencido ? '<span class="material-symbols-outlined" aria-hidden="true">schedule</span>' : '') + (l.prazo ? escapeHtml(l.prazo) : uiVazioHTML()) + '</span></td>'
         + '<td class="mon-col-resp">' + resp + '</td>'
         + '<td class="mon-col-acoes">' + acoes + '</td>'
         + '</tr>';
@@ -1618,12 +1613,12 @@ function _monitRenderCorpo() {
           : '<div class="mon-barra-wrap" data-title="' + (tem ? 'Alcance ' + _fmtNumBR(ind.alcance) + '% da meta (traço = 100%)' : (ind.temMeta ? 'Sem resultados validados' : 'Sem meta cadastrada')) + '">'
           +   '<span class="mon-barra"><span class="mon-barra-fill" style="width:' + (tem ? Math.min(100, ind.alcance / ESCALA * 100).toFixed(1) : 0) + '%;background:' + c.text + '"></span>'
           +   '<span class="mon-barra-meta" style="left:' + (100 / ESCALA * 100).toFixed(1) + '%"></span></span>'
-          +   '<span class="mon-barra-val">' + (tem ? Math.round(ind.alcance) + '%' : '—') + '</span></div>') + '</td>'
+          +   '<span class="mon-barra-val">' + (tem ? Math.round(ind.alcance) + '%' : '') + '</span></div>') + '</td>'
         + '<td class="mon-col-conc">' + _perfBadgeConceito(ind.conceito) + '</td>'
         + '<td class="mon-col-contrib">' + (_isNum(ind.contribuicao)
             ? '<span class="mon-contrib" data-title="Peso ' + _monitFmtPeso(ind.peso) + ' × ' + ind.pontos + ' ponto(s) = ' + _fmtNumBR(ind.contribuicao) + ' de ' + _fmtNumBR(ind.contribuicaoMax) + ' possíveis">'
               + '<strong>' + _fmtNumBR(ind.contribuicao) + '</strong><span> / ' + _fmtNumBR(ind.contribuicaoMax) + '</span></span>'
-            : '—') + '</td>'
+            : '') + '</td>'
         + '<td class="mon-col-acoes">' + acoes + '</td>'
         + '</tr>';
       if (!aberto) return linha;
@@ -1661,7 +1656,7 @@ function _monitRenderCorpo() {
 }
 
 // app_monitoramento_validar — fila "Para validar" (aba Monitoramento). Rotas: apiGetResultadosParaValidar, apiValidarResultado.
-var _monVal = { dados: null, carregando: false, erro: '', sel: new Set(), idRejeitar: null };
+var _monVal = { dados: null, carregando: false, erro: '', sel: new Set() };
 
 function monValCarregar() {
   if (!_monitPlanoId) return;
@@ -1693,7 +1688,7 @@ function monValRenderizar(container) {
     + '<div class="mon-val-selecao hidden" id="mon-val-selecao">'
     +   '<button type="button" class="ds-icon-action" data-on-click="mon.25" data-title="Cancelar seleção" aria-label="Cancelar seleção"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>'
     +   '<span id="mon-val-sel-txt"></span>'
-    +   '<button type="button" class="ds-btn ds-btn--primary" data-on-click="mon.26"><span class="material-symbols-outlined" aria-hidden="true">check</span>Validar selecionados</button>'
+    +   '<button type="button" class="ds-btn ds-btn--primary" data-on-click="mon.26"><span class="material-symbols-outlined" aria-hidden="true">check</span>Aprovar selecionados</button>'
     + '</div>'
     + '<div class="mon-val-normal" id="mon-val-normal"><div style="flex:1"></div><div class="ds-modos" role="group" aria-label="Modo de visualização">'
     +   '<button type="button" class="ds-modo" data-on-click="mon.8" data-title="Progresso — andamento dos elementos" aria-label="Progresso" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">engineering</span></button>'
@@ -1707,7 +1702,7 @@ function monValRenderizar(container) {
   monValRenderCorpo();
 }
 function _monValNum(v, un) {
-  if (v === null || v === undefined || v === '') return '—';
+  if (v === null || v === undefined || v === '') return uiVazioHTML();
   var s = typeof _fmtNumBR === 'function' && _isNum(v) ? _fmtNumBR(v) : String(v);
   return escapeHtml(s + (un ? (un === '%' ? '%' : ' ' + un) : ''));
 }
@@ -1723,8 +1718,8 @@ function monValRenderCorpo() {
   tb.innerHTML = itens.map(function (i) {
     var id = String(i.id), sel = _monVal.sel.has(id), pode = !!i.podeValidarEste, motivo = pode ? '' : 'Você lançou este resultado';
     var acoes = acoesLinhaHTML(id, [
-      { icone: 'check', rotulo: 'Validar', principal: true, desabilitado: !pode, onclick: "monValValidar(['" + escapeJsAttr(id) + "'])" },
-      { icone: 'block', rotulo: 'Rejeitar', principal: true, desabilitado: !pode, onclick: "monValAbrirRejeitar('" + escapeJsAttr(id) + "')" }
+      { icone: 'check', rotulo: 'Aprovar', principal: true, desabilitado: !pode, onclick: "monValValidar(['" + escapeJsAttr(id) + "'])" },
+      { icone: 'cancel', rotulo: 'Recusar', principal: true, desabilitado: !pode, onclick: "monValAbrirRejeitar('" + escapeJsAttr(id) + "')" }
     ], { maxDireto: 2 });
     if (!pode) acoes = '<span data-title="' + motivo + '">' + acoes + '</span>';
     var ev = i.temEvidencia
@@ -1744,8 +1739,8 @@ function monValRenderCorpo() {
       +   '<div class="mon-val-card-m">' + escapeHtml(i.periodo || '') + ' · ' + _monValNum(i.valor, i.unidadeMedida) + ' / meta ' + _monValNum(i.valorMeta, i.unidadeMedida) + '</div>'
       +   '<div class="mon-val-card-m">' + escapeHtml(autor) + ' · ' + _monValData(i.lancadoEm) + ev + '</div>'
       +   acoesLinhaHTML(id + '-m', [
-            { icone: 'check', rotulo: 'Validar', desabilitado: !pode, onclick: "monValValidar(['" + escapeJsAttr(id) + "'])" },
-            { icone: 'block', rotulo: 'Rejeitar', desabilitado: !pode, onclick: "monValAbrirRejeitar('" + escapeJsAttr(id) + "')" }], { maxDireto: 0 })
+            { icone: 'check', rotulo: 'Aprovar', desabilitado: !pode, onclick: "monValValidar(['" + escapeJsAttr(id) + "'])" },
+            { icone: 'cancel', rotulo: 'Recusar', desabilitado: !pode, onclick: "monValAbrirRejeitar('" + escapeJsAttr(id) + "')" }], { maxDireto: 0 })
       + '</td></tr>';
   }).join('');
   monValAtualizarSelecao();
@@ -1779,29 +1774,8 @@ function _monValDecidir(ids, decisao, motivo, alvo) {
 }
 function monValValidar(ids) { _monValDecidir(ids, 'Validado', '', document.activeElement); }
 function monValAbrirRejeitar(id) {
-  _monVal.idRejeitar = String(id);
-  var m = document.getElementById('mon-val-modal');
-  if (!m) {
-    m = document.createElement('div');
-    m.id = 'mon-val-modal'; m.className = 'modal-overlay hidden';
-    m.innerHTML = '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mon-val-modal-t" style="max-width:480px">'
-      + '<div class="modal-header"><h3 id="mon-val-modal-t">Rejeitar resultado</h3><button type="button" class="ds-icon-action" data-on-click="mon.30" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>'
-      + '<div class="modal-body"><div class="mon-val-campo"><div class="mon-val-cab"><label class="ds-label" for="mon-val-motivo">Motivo <span class="ds-obrig">*</span></label><span class="mon-val-cont" id="mon-val-motivo-c">0/1000</span></div>'
-      + '<textarea id="mon-val-motivo" class="ds-input" rows="4" maxlength="1000" data-on-input="mon.31"></textarea><span class="mon-val-erro" id="mon-val-motivo-e" role="alert"></span></div></div>'
-      + '<div class="modal-footer"><button type="button" class="ds-btn ds-btn--secondary" data-on-click="mon.30">Cancelar</button><button type="button" class="ds-btn ds-btn--danger" data-on-click="mon.32">Rejeitar</button></div></div>';
-    document.body.appendChild(m);
-  }
-  var t = document.getElementById('mon-val-motivo'); t.value = ''; monValContarMotivo();
-  document.getElementById('mon-val-motivo-e').textContent = '';
-  m.classList.remove('hidden'); bloquearFundo(); setTimeout(function () { t.focus(); }, 50);
-}
-function monValFecharRejeitar() { var m = document.getElementById('mon-val-modal'); if (m) m.classList.add('hidden'); desbloquearFundo(); }
-function monValContarMotivo() { document.getElementById('mon-val-motivo-c').textContent = document.getElementById('mon-val-motivo').value.length + '/1000'; }
-function monValConfirmarRejeitar(btn) {
-  var motivo = document.getElementById('mon-val-motivo').value.trim();
-  if (motivo.length < 10) { document.getElementById('mon-val-motivo-e').textContent = 'Escreva de 10 a 1.000 caracteres.'; return; }
-  monValFecharRejeitar();
-  _monValDecidir([_monVal.idRejeitar], 'Rejeitado', motivo, btn);
+  var i = _monVal.dados.itens.filter(function (x) { return String(x.id) === String(id); })[0];
+  janDecidir({ verbo: 'Recusar', titulo: 'Recusar lançamento', contexto: i.nomeIndicador, minimo: 10, aoConfirmar: function (motivo) { _monValDecidir([id], 'Rejeitado', motivo); } });
 }
 
 // app_monitoramento_eventos — registro das ações delegadas (uiRegistrarAcoes)
@@ -1834,10 +1808,7 @@ uiRegistrarAcoes('mon', {
   '26': function (event) { monValValidar(Array.from(_monVal.sel)); },
   '27': function (event) { monValAlternarTodos(this.checked); },
   '28': function (event) { abrirModalEvidenciasIndicador(this.dataset.ind, this.dataset.nome); },
-  '29': function (event) { monValAlternar(this.dataset.id, this.checked); },
-  '30': function (event) { monValFecharRejeitar(); },
-  '31': function (event) { monValContarMotivo(); },
-  '32': function (event) { monValConfirmarRejeitar(this); }
+  '29': function (event) { monValAlternar(this.dataset.id, this.checked); }
 });
 
 

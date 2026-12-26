@@ -32,7 +32,7 @@
 
 
 <!-- ARQUIVO: app_indicadores_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:acordeao,area-texto,aviso,campo-acao,campo-data,campo-numero-unidade,campo-texto,campo-url,campos-condicionais,contador,contexto,destaque,etapa-recusas,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:acordeao,area-texto,aviso,campo-acao,campo-data,campo-numero-unidade,campo-texto,campo-url,campos-condicionais,contador,contexto,destaque,interruptor,lista-linhas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,seletor-unico,sucesso,sugestao-parecidos]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
@@ -63,15 +63,6 @@
           </div>
           <div class="wizard-steps-viewport" id="imd-rolagem">
           <form id="imd-form" novalidate>
-
-            <!-- 0 RECUSAS: primeira etapa só ao corrigir um item recusado na análise (imdAbrirCorrecao): quem recusou, o motivo e cada campo recusado numa caixa de destaque (nome e valor) -->
-            <section class="wizard-step ds-wizard__grade hidden" id="imd-etapa-recusas">
-              <div class="ds-stack ds-stack--2 ds-wizard__largo">
-                <span class="ds-texto-leve" id="imd-recusa-quem"></span>
-                <p id="imd-recusa-motivo"></p>
-              </div>
-              <div class="ds-wizard__largo" id="imd-recusa-campos"></div>
-            </section>
 
             <!-- 1 IDENTIFICAÇÃO -->
             <section class="wizard-step ds-wizard__grade" id="imd-etapa-1">
@@ -247,10 +238,11 @@
 
 <script>
 // Modal do indicador (criar, editar, usar existente, consolidar). O servidor impõe de novo toda regra daqui (apiSalvarIndicador / apiAtualizarIndicador).
-// Entrada única: imdAbrir({ idElemento }) cria a partir de um elemento; imdAbrir({}) cria escolhendo o elemento; imdAbrir({ idIndicador }) edita;
-// imdAbrirCorrecao(id, recusa) edita um indicador recusado na análise, começando pela etapa Recusas.
-var IMD_ETAPAS = ['Recusas', 'Identificação', 'Medição', 'Consolidação', 'Responsáveis', 'Referência', 'Detalhes'];
-var IMD_ETAPA_CONSOLIDACAO = 3;   // só entra na trilha com "Consolidar" ligado
+// Entrada única: imdAbrir({ idElemento }) cria a partir de um elemento; imdAbrir({}) cria escolhendo o elemento; imdAbrir({ idIndicador }) edita.
+var IMD_ETAPAS = ['Identificação', 'Medição', 'Consolidação', 'Responsáveis', 'Referência', 'Detalhes'];
+var IMD_ETAPA_CONSOLIDACAO = 2;   // só entra na trilha com "Consolidar" ligado
+// o campo do formulário em que cada ponto recusável se corrige (abre a etapa dele e recebe o foco)
+var IMD_CAMPO = { IdElementoVinculado: 'imd-selelem', ElementosAdicionais: 'imd-selelemextra', IndicadoresSuperiores: 'imd-selsup', Formula: 'imd-formula', UnidadeMedida: 'imd-unidade', Interpretacao: 'imd-interp', Frequencia: 'imd-freq', RegraAgregacao: 'imd-regra', Responsaveis: 'imd-selresp' };
 var IMD_GRUPO_MESMO_PLANO = '__mesmo_plano__';
 var IMD_ROTULO_LIGACAO = { PAI: 'Elemento pai', FILHO: 'Elemento filho', RELACIONADO: 'Relacionado' };
 // campos da definição: travados quando o indicador vem de "Usar existente" (nome, medida e linha de base são do indicador existente)
@@ -265,7 +257,6 @@ var imdVinculosMapa = {}, imdVinculosEscolhidos = {}, imdVinculosDe = '';   // v
 var imdExistente = null, imdExistentes = null, imdPromExistentes = null, imdSusp = null, imdSuspFiltro = '';
 var imdSugDispensada = false, imdSuspAuto = false;
 var imdPodeCompartilhar = null;   // o dono do indicador novo é uma unidade (vem de apiGetIndicadoresUsaveis; null = ainda não se sabe)
-var imdRecusa = null;   // a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] }
 var imdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 
 function imdEl(id) { return document.getElementById(id); }
@@ -522,10 +513,9 @@ function imdIndicadorPorId(id) {
   return achou || imdIndicadoresDoPlano().find(function(i) { return String(i.id) === String(id); }) || null;
 }
 function imdAbrirDoElemento(idElemento) { imdAbrir({ idElemento: idElemento }); }
-function imdAbrirEdicao(idIndicador) { if (inaRevPodeCorrigir(idIndicador)) inaRevCorrigir(idIndicador); else imdAbrir({ idIndicador: idIndicador }); }   // recusado: editar já mostra o motivo
+function imdAbrirEdicao(idIndicador, campo) { imdAbrir({ idIndicador: idIndicador, campo: campo }); }   // campo = abre na etapa dele
 function imdAbrirNovo() { imdAbrir({}); }
-function imdAbrirCorrecao(idIndicador, recusa) { imdAbrir({ idIndicador: idIndicador, recusa: recusa }); }
-// op: {} novo · { idElemento } novo a partir do elemento · { idIndicador } edição · { idIndicador, recusa } correção de um recusado na análise
+// op: {} novo · { idElemento } novo a partir do elemento · { idIndicador } edição
 function imdAbrir(op) {
   op = op || {};
   var pl = imdPlano();
@@ -535,7 +525,6 @@ function imdAbrir(op) {
   if (!ind && !op.idElemento && !imdElementosDoPlano().length) { showMessage('warning', 'Atenção', 'Cadastre pelo menos um elemento do plano antes de criar indicadores.'); return; }
 
   imdSaiu = {}; imdSalvando = false;
-  imdRecusa = (ind && op.recusa) || null;
   imdEdicao = !!ind; imdIdEdicao = ind ? String(ind.id) : ''; imdUltimaAlteracao = ind ? ind.ultimaAlteracao : 0;
   imdExistente = null; imdExistentes = null; imdPromExistentes = null; imdSugDispensada = false; imdPodeCompartilhar = null;
   imdEl('imd-form').reset();
@@ -580,10 +569,9 @@ function imdAbrir(op) {
   bloquearFundo();
   imdContinuo();
   imdAtualizarSwitches();
-  imdRecusaMostrar();
   imdAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
-  imdEtapa = imdPassos()[0];
-  imdRender(0);
+  imdEtapa = imdEtapaDoCampo(IMD_CAMPO[op.campo]);
+  imdRender(0, IMD_CAMPO[op.campo]);
   SeletorOpcao.sincronizar(modal);
   uiContadoresAtualizar(modal);
 }
@@ -738,10 +726,9 @@ function imdVinculosDesenhar(pessoas) {
 }
 
 // ---------- etapas ----------
-// etapas que valem agora (índices de IMD_ETAPAS): a Recusas só ao corrigir um item recusado; a Consolidação só com o interruptor ligado
+// etapas que valem agora (índices de IMD_ETAPAS): a Consolidação só com o interruptor ligado
 function imdPassos() {
   var passos = IMD_ETAPAS.map(function(n, k) { return k; });
-  if (!imdRecusa) passos.shift();
   return passos.filter(function(k) { return k !== IMD_ETAPA_CONSOLIDACAO || imdConsolidando(); });
 }
 // obrigatórios da etapa k: campos [required] e [data-obrig-cond] à vista, mais os seletores e as variáveis que estiverem NELA (a posição vem do HTML)
@@ -781,7 +768,7 @@ function imdRodape() {
   imdEl('imd-salvar').classList.toggle('hidden', !pronto);
 }
 
-function imdRender(sentido) {
+function imdRender(sentido, idCampo) {
   var passos = imdPassos(), pos = passos.indexOf(imdEtapa);
   IMD_ETAPAS.forEach(function(n, k) {
     var p = imdSecao(k);
@@ -796,12 +783,18 @@ function imdRender(sentido) {
   imdAtualizarFormulaCons();
   imdSel.resp.atualizarCopiar();
   imdTrilha();
-  setTimeout(imdFocarPrimeiro, 60);
+  setTimeout(function() { imdFocarPrimeiro(idCampo); }, 60);
 }
-function imdFocarPrimeiro() {
-  var etapa = imdSecao(imdEtapa);
+// a etapa em que o campo recusado se corrige; sem campo, a primeira
+function imdEtapaDoCampo(idCampo) {
+  var k = idCampo ? IMD_ETAPAS.findIndex(function(n, i) { return imdSecao(i).contains(imdEl(idCampo)); }) : -1;
+  return imdPassos().indexOf(k) > -1 ? k : imdPassos()[0];
+}
+function imdFocarPrimeiro(idCampo) {   // idCampo: o campo que recebe o foco; sem ele, o primeiro da etapa
+  var campo = idCampo && imdEl(idCampo), etapa = campo ? campo.closest('.ds-field') || campo.parentNode : imdSecao(imdEtapa);
   var alvo = Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), textarea, select, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly && !c.disabled; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
-  if (alvo) alvo.focus({ preventScroll: true });
+  if (alvo) alvo.focus({ preventScroll: !campo });
+  else if (campo) { imdFocarPrimeiro(); campo.scrollIntoView({ block: 'nearest' }); }   // o campo é um seletor com busca: fica à vista, com a lista fechada
 }
 function imdIrPara(k) {
   if (k === imdEtapa || imdPassos().indexOf(k) < 0) return;
@@ -1040,21 +1033,6 @@ function imdObrigadosNoPayload(dados, lista) {
   dados.idsUnidadesObrigadas = lista.filter(function(r) { return r.tipo === 'UNIDADE'; }).map(function(r) { return r.id; });
   dados.pessoasObrigadas = lista.filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { var v = imdVinculosMapa[r.id] && imdVinculosEscolhidos[r.id]; return v ? { idUsuario: r.id, idServidor: v } : { idUsuario: r.id }; });
 }
-// ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
-// Sem campos, o indicador inteiro foi recusado. O valor vem da aba: enquanto o item está recusado, os campos recusados não mudaram.
-function imdRecusaMostrar() {
-  if (!imdRecusa) return;
-  var r = imdRecusa, campos = r.campos || [];
-  imdEl('imd-recusa-quem').textContent = (campos.length ? 'Recusado' : 'O indicador inteiro foi recusado') + (r.quem ? ' por ' + r.quem : '') + (r.em ? ' em ' + r.em : '');
-  var motivo = imdEl('imd-recusa-motivo');
-  motivo.textContent = r.motivo || ''; motivo.classList.toggle('hidden', !r.motivo);
-  imdEl('imd-recusa-campos').innerHTML = campos.length ? imdRecusaListaHtml(campos) : '';
-}
-function imdRecusaValorHtml(v) { return v ? escapeHtml(v) : '<span class="ds-texto-leve">Em branco</span>'; }
-function imdRecusaListaHtml(campos) {
-  return '<div class="ds-stack ds-stack--2">' + campos.map(function(c) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(c.rotulo) + '</span><span class="ds-destaque__texto">' + imdRecusaValorHtml(c.valor) + '</span></div>'; }).join('') + '</div>';
-}
-
 function imdSalvar() {
   if (imdSalvando) return;
   var passos = imdPassos();
@@ -1256,22 +1234,11 @@ function imdTeclado(e) {
   <div id="ina-paginador"></div>
 </div>
 
-  <!-- Revisão item a item: motivo da decisão. No celular é a gaveta (uiSheetAbrir), nunca este modal -->
-  <div class="modal-overlay hidden" id="ina-rev-modal" data-app-portal="1">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ina-rev-titulo">
-      <div class="modal-header">
-        <h2 id="ina-rev-titulo"></h2>
-        <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo()" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-      </div>
-      <div class="modal-body" id="ina-rev-corpo"></div>
-      <div class="modal-footer" id="ina-rev-rodape"></div>
-    </div>
-  </div>
-
   <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
   <aside class="ds-painel-lateral" id="ina-painel" role="dialog" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
     <div class="ds-tabs-painel">
-      <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
+      <button type="button" class="ds-tabs-painel__item active" data-painel-aba="detalhes" data-on-click="ui.chamar" data-chamada-click="inaPainelMudarAba('detalhes')">Detalhes</button>
+      <button type="button" class="ds-tabs-painel__item hidden" data-painel-aba="atividade" data-on-click="ui.chamar" data-chamada-click="inaPainelMudarAba('atividade')">Atividade</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_indicadores_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
     <div class="ds-painel-lateral__corpo" id="ina-painel-corpo"></div>
@@ -1285,10 +1252,12 @@ var INA_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-a
 // O mais grave de todos também vai ao celular (toma o lugar do prazo na 1ª linha).
 var INA_GRAVIDADE = ['danger', 'warning', 'pending', 'info', 'success', 'neutral'];
 function inaAvisoCelula(i, col) {
-  var a = i.avisos && i.avisos[col];
-  return a ? '<div class="ds-aviso-item ' + INA_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
+  var a = (col === 'nome' && inaRevAviso(i)) || (i.avisos && i.avisos[col]);
+  return a ? '<div class="ds-aviso-item ' + INA_AVISO[a.tom] + ' ds-tabela__so-desktop" data-title="' + escapeHtml(a.texto) + '">' + escapeHtml(a.texto) + '</div>' : '';
 }
 function inaAvisoMobile(i) {
+  var recusa = inaRevRecusa(i.id);
+  if (recusa) return { tom: recusa.tom, t: recusa.texto };
   var todos = Object.keys(i.avisos || {}).map(function(c) { return i.avisos[c]; });
   todos.sort(function(a, b) { return INA_GRAVIDADE.indexOf(a.tom) - INA_GRAVIDADE.indexOf(b.tom); });
   return todos.length ? { tom: todos[0].tom, t: todos[0].texto } : null;
@@ -1309,16 +1278,16 @@ var inaSel = null;   // seleção de itens: comportamento único do design syste
 var _inaIniciada = false;
 var _inaFiltroDecisao = null;   // o filtro Decisão, guardado enquanto está fora da barra (sem revisão aberta)   // initAbaIndicadores roda uma vez por montagem da aba (ouvintes de rolagem e de teclado)
 
-// Campos que o revisor pode recusar num indicador: os de PARECER_CAMPOS_RECUSAVEIS.INDICADOR (servidor, que confere cada um). O nome não entra: item recusado sempre tem o título riscado.
+// Campos que o revisor pode recusar num indicador: os de PARECER_CAMPOS_RECUSAVEIS.INDICADOR (servidor, que confere cada um). O nome não entra (só fica riscado quando a recusa é do item inteiro); as metas se recusam uma a uma (inaRevMetas).
 var INA_CAMPOS = [{ k: 'Formula', r: 'Fórmula' }, { k: 'UnidadeMedida', r: 'Unidade de medida' }, { k: 'Frequencia', r: 'Frequência' }, { k: 'RegraAgregacao', r: 'Regra de agregação' },
   { k: 'Interpretacao', r: 'Interpretação' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'IdElementoVinculado', r: 'Elemento' }, { k: 'ElementosAdicionais', r: 'Outros elementos' },
-  { k: 'IndicadoresSuperiores', r: 'Indicadores superiores' }, { k: 'Metas', r: 'Metas' }];
+  { k: 'IndicadoresSuperiores', r: 'Indicadores superiores' }];
 var INA_AGREGACAO = { ULTIMO: 'Último valor', SOMA: 'Soma', MEDIA: 'Média' };
 function inaCampoValor(i, k) {
   var p = _indPorId(i.id) || {};
   return { Formula: p.formula, UnidadeMedida: p.unidade, Frequencia: _indFreqTxt(p), RegraAgregacao: INA_AGREGACAO[p.regraAgregacao] || p.regraAgregacao, Interpretacao: p.interpretacao,
     Responsaveis: p.responsavel, IdElementoVinculado: p.elemento ? ((p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo) : '', ElementosAdicionais: (p.elementosAdicionaisNomes || []).join('; '),
-    IndicadoresSuperiores: (p.indicadoresSuperioresNomes || []).join('; '), Metas: (p.metas || []).length ? p.metas.length + (p.metas.length === 1 ? ' meta' : ' metas') : '' }[k] || '';
+    IndicadoresSuperiores: (p.indicadoresSuperioresNomes || []).join('; ') }[k] || '';
 }
 function inaCampoRotulo(k) { return (INA_CAMPOS.filter(function(c) { return c.k === k; })[0] || { r: k }).r; }
 
@@ -1343,7 +1312,7 @@ function _inaMapear() {
       id: String(p.id), nome: p.nome || '', formula: p.formula || '', tipo: _indFreqCurta(p), info: p.unidade || '',
       resp: resps[0] ? resps[0].nome : '', respTipo: resps[0] ? resps[0].tipo : '', respAdic: resps.slice(1).map(function(x) { return x.nome; }),
       respNomes: resps.map(function(x) { return x.nome; }), respTipos: resps.reduce(function(m, x) { m[x.nome] = x.tipo; return m; }, {}),
-      elem: p.elemento ? String(p.elemento.id) : '—', elemRotulo: elemRotulo, elemCodigo: p.elemento ? p.elemento.codigo : '',
+      elem: p.elemento ? String(p.elemento.id) : 'SEM', elemRotulo: elemRotulo, elemCodigo: p.elemento ? p.elemento.codigo : '',
       selos: _indSelosVinculo(p), cobertura: _indCobertura(p, anos), coberturaQtd: p.metas.length,
       prioridade: INA_PRIO_CASO[caso] * 10 + _indPrioridadePeso(p, anos),
       alerta: alerta, avisos: avisos, versaoNova: versaoNova ? versaoNova.numero : 0, derivavel: !!p.definicao && !p.definicao.ehDono && !p.definicao.consolidado, podeMetas: _indPermiteMetas(p), semVinc: semVinc, rever: rever
@@ -1510,7 +1479,7 @@ function inaRender(anexar) {
   });
   document.getElementById('ina-limpar-filtros').classList.toggle('hidden', !_inaFiltrando());
   var rotResp = e.resp ? nomeRespExibicao(e.resp, (e.itens.filter(function(i) { return i.respNomes.indexOf(e.resp) > -1; })[0] || { respTipos: {} }).respTipos[e.resp]) : '';
-  var rotElem = e.elem ? (e.elem === '—' ? 'Sem elemento' : ((e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemCodigo || (e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemRotulo || '')) : '';
+  var rotElem = e.elem ? (e.elem === 'SEM' ? 'Sem elemento' : ((e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemCodigo || (e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemRotulo || '')) : '';
   var rotDec = (INA_REV_DECISOES.filter(function(d) { return d[0] === e.decisao; })[0] || [])[1] || '';
   [['resp', rotResp, 'Responsável'], ['elem', rotElem, 'Elemento'], ['decisao', rotDec, 'Decisão']].forEach(function(f) {
     if (f[0] === 'decisao' && !_inaFiltroDecisao) _inaFiltroDecisao = document.getElementById('ina-filtro-decisao');
@@ -1570,19 +1539,19 @@ function _inaAnexarLinhas(tbody, pag, inicio, colunas) {
     var vigMob = '';
     vigMob = '<span class="ds-texto-leve">' + escapeHtml(i.info) + '</span>';   // sem data na última coluna: uma informação curta no lugar dela
     if (avisoMob) vigMob = '<span class="ds-aviso-item ' + INA_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
-    var rec = inaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o título já é riscado em todo item recusado
-    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : '<span class="ds-texto-leve">—</span>';
+    var rec = inaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o nome só é riscado quando o item foi recusado por inteiro
+    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : uiVazioHTML();
     resp = inaRiscar(rec, 'Responsaveis', resp);
     var tipoHtml = i.tipo ? '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>' : '';
     tipoHtml = inaRiscar(rec, 'Frequencia', tipoHtml);
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
-    tdVig = inaRiscar(rec, 'UnidadeMedida', tdVig);
+    if (!inaRevRecusa(i.id)) tdVig = inaRiscar(rec, 'UnidadeMedida', tdVig);   // no recusado, o que está ali é o aviso
     var linha4 = '';   // 4ª linha do celular
     linha4 = uiCoberturaHTML(i.cobertura, true);   // celular: os traços e "com/total"
     linha4 = inaRevLinha4(i) || linha4;
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var info = '';
-    info = inaRiscar(rec, 'Metas', uiCoberturaHTML(i.cobertura));
+    info = uiCoberturaHTML(i.cobertura);
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
       + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + info + '</div>'
       + '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div>'
@@ -1612,14 +1581,14 @@ function _inaAnexarLinhas(tbody, pag, inicio, colunas) {
       + celSeta
       + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
       + tipoHtml
-      + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(i.nome) + '">'
+      + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + (inaRevEstado(i.id).st === 'RECUSADO' ? inaRevCartaoAttr(i.id, true) + mrvNomeRecusadoAttr(inaRevEstado(i.id)) : ' data-title="' + escapeHtml(i.nome) + '"') + '>'
       + escapeHtml(i.nome) + '</div>'
       + inaAvisoCelula(i, 'nome')
       + '</div>'
       + '<span class="ds-tabela__so-desktop">' + uiSelosHTML(i.selos) + '</span>'
       + '</div></td>'
       + tdVig
-      + inaRiscar(rec, 'Formula', '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="formula">' + (i.formula ? '<span class="ds-tabela__texto-longo" data-title="' + escapeHtml(i.formula) + '">' + escapeHtml(i.formula) + '</span>' : '—') + '</td>')
+      + inaRiscar(rec, 'Formula', '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="formula">' + (i.formula ? '<span class="ds-tabela__texto-longo" data-title="' + escapeHtml(i.formula) + '">' + escapeHtml(i.formula) + '</span>' : uiVazioHTML()) + '</td>')
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + resp + inaAvisoCelula(i, 'responsavel') + '</td>'
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
@@ -1757,7 +1726,7 @@ function inaMenuFiltro(gatilho, campo, titulo) {
     { titulo: titulo, limpar: salvo ? "inaFiltrar('" + campo + "', '')" : '' });
 }
 function inaFiltrar(campo, valor) { estadoAbaIndicadores[campo] = valor; _inaVoltarAoInicio(); inaRender(); }
-// Decisão do revisor (A revisar / Recusados / Aprovados): só com a revisão item a item aberta
+// Decisão do revisor (A decidir / Recusados / Aprovados): só com a revisão item a item aberta
 function inaMenuDecisao(gatilho) {
   var e = estadoAbaIndicadores;
   abrirMenuSelecao(gatilho, [{ itens: INA_REV_DECISOES.map(function(d) { return { label: d[1], ativo: e.decisao === d[0], onclick: "inaFiltrar('decisao', '" + d[0] + "')" }; }) }],
@@ -1817,13 +1786,17 @@ function inaFiltrarElemento(idElemento) {
 
 // ---- Painel lateral de detalhes do indicador (.ds-painel-lateral): no computador, à direita; no celular, ocupa a tela inteira (nunca a gaveta).
 // Os dados são os que a aba já carregou (apiGetAbaIndicadores). Um painel por vez: abrir este fecha o do plano, e o do plano (ou de outro app) fecha este.
-var inaPainelId = null;
-function inaDetalhes(id) {
+var inaPainelId = null, inaPainelAba = 'detalhes';
+function inaPainelMudarAba(aba) { inaDetalhes(inaPainelId, aba); }
+function inaRevAtividade(id) { inaDetalhes(id, 'atividade'); }
+function inaDetalhes(id, aba) {
   var p = _indPorId(id);
   if (!p) return;
   if (typeof fecharPainelDetalhes === 'function') fecharPainelDetalhes();
   inaPainelId = String(id);
-  document.getElementById('ina-painel-corpo').innerHTML = _inaDetalhesHTML(p);
+  inaPainelAba = inaRev && aba === 'atividade' ? 'atividade' : 'detalhes';
+  uiPainelAbas('ina-painel', inaPainelAba, !!inaRev);
+  document.getElementById('ina-painel-corpo').innerHTML = inaPainelAba === 'atividade' ? inaRevAtividadeHTML(id) : _inaDetalhesHTML(p);
   var painel = document.getElementById('ina-painel');
   painel.classList.add('is-aberto');
   painel.setAttribute('aria-hidden', 'false');
@@ -1836,9 +1809,9 @@ function inaDetalhesFechar() {
 }
 // seções do painel: rótulo/valor em linhas; texto longo em subseção; linha sem valor não aparece
 function _inaDetalhesHTML(p) {
-  // recusado: o nome sempre; cada campo recusado também (campo = a chave de INA_CAMPOS; true = o nome)
-  var id = String(p.id), rec = inaRevCamposRecusados(id), recusado = !!inaRev && inaRevEstado(id).st === 'RECUSADO';
-  var risca = function(campo) { return (campo === true ? recusado : rec.indexOf(campo) > -1) ? ' data-recusado' : ''; };
+  // recusado: cada campo apontado (campo = a chave de INA_CAMPOS); o nome (true), só na recusa do item inteiro
+  var id = String(p.id), rec = inaRevCamposRecusados(id), noNome = mrvNomeRecusadoAttr(inaRevEstado(id));
+  var risca = function(campo) { return campo === true ? noNome : rec.indexOf(campo) > -1 ? ' data-recusado' : ''; };
   var linha = function(rotulo, valor, html, campo) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor"' + risca(campo) + '>' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
   var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
   var texto = function(rotulo, valor, campo) { return valor ? '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + rotulo + '</div><p class="ds-painel-lateral__texto"' + risca(campo) + '>' + escapeHtml(valor) + '</p></div>' : ''; };
@@ -1847,8 +1820,9 @@ function _inaDetalhesHTML(p) {
   var anos = _indAnosVigencia(_indMetas), metas = anos.map(function(ano) {
     var ms = p.metas.filter(function(m) { return Number(m.ano) === ano; }).sort(_indCmpMeta);
     return linha(String(ano), ms.length ? 'x' : 'Sem meta', ms.length ? ms.map(function(m) {
-      return (_indEhAnual(m.periodo) ? '' : escapeHtml(_IND_PER_CURTO[m.periodo] || m.periodo) + ' ') + escapeHtml(_indValorUnidadeTxt(m.valor, p.unidade));
-    }).join(' · ') : '', 'Metas');
+      var txt = (_indEhAnual(m.periodo) ? '' : escapeHtml(_IND_PER_CURTO[m.periodo] || m.periodo) + ' ') + escapeHtml(_indValorUnidadeTxt(m.valor, p.unidade));
+      return inaRevApontou(id, 'META:' + m.id) ? '<span data-recusado>' + txt + '</span>' : txt;
+    }).join(' · ') : '');
   }).join('');
   // Ações: as da linha (sem Detalhes, que é este painel, e sem as desabilitadas), com a ação do alerta à frente quando ela não está entre elas
   var item = estadoAbaIndicadores.itens.filter(function(x) { return x.id === id; })[0], acoes = [];
@@ -1860,9 +1834,9 @@ function _inaDetalhesHTML(p) {
     return '<button type="button" class="ds-btn ' + (a.perigo ? 'ds-btn--danger' : 'ds-btn--glass-secondary') + ' ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(a.onclick) + '"><span class="material-symbols-outlined" aria-hidden="true">' + a.icone + '</span>' + escapeHtml(a.rotulo) + '</button>';
   }).join('') + '</div>' : '';
   var q = "'" + id + "'";
-  var revisao = !inaRev ? '' : uiRevisaoPainelHTML({ id: 'ina-painel-rev-' + id, estado: inaRevEstado(id), emAnalise: inaRevEmAnalise(), campoRotulo: inaCampoRotulo,
+  var revisao = !inaRev ? '' : uiRevisaoPainelHTML({ id: 'ina-painel-rev-' + id, estado: inaRevEstado(id), corrigido: mrvCorrigido(inaRev, inaRevEstado(id)), emAnalise: inaRevEmAnalise(), campoRotulo: function(k) { return inaRevPontoRotulo(id, k); },
     botoesPend: inaRevBotoesPend(q), corrigir: inaRevPodeCorrigir(id) ? inaRevBotaoCorrigir(q) : '',
-    aprovar: 'inaRevAprovar(' + q + ')', recusar: 'inaRevRecusar(' + q + ')', atividade: 'inaRevAtividade(' + q + ')' });
+    aprovar: 'inaRevAprovar(' + q + ')', recusar: 'inaRevRecusar(' + q + ')', parecer: inaRevCartao(id) ? 'inaRevParecer(' + q + ')' : '' });
   return revisao + secao('Sobre o indicador',
       linha('Nome', p.nome, '', true)
       + linha('Elemento', elemento || 'Sem elemento', '', 'IdElementoVinculado')
@@ -1885,32 +1859,31 @@ function _inaDetalhesHTML(p) {
 // ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
 // O revisor aprova ou recusa cada indicador (recusar não remove: devolve com o que mudar). O ESTADO É DA CASCA (o detalhe do plano): ela lê a revisão do plano
 // inteiro (apiGetRevisaoItens) e a entrega à aba, que só desenha a decisão de cada indicador e grava por apiRevisarItens. A faixa da revisão e os trâmites
-// (Devolver, Aprovar, Reenviar) são da casca, nunca da aba (docs/especificacoes/revisao_item_a_item.md, "Faixa única do plano").
-var INA_REV_MOTIVO_MAX = 300;
-var inaRev = null;   // { aplicavel, podeRevisar, devolvida, obrigatorio, itens: { id: item do servidor }, motivo }
+// (Devolver, Aprovar, Submeter) são da casca, nunca da aba (docs/especificacoes/revisao_item_a_item.md, "Faixa única do plano").
+var inaRev = null;   // { aplicavel, podeRevisar, devolvida, itens: { id: item do servidor } }
 // A casca entrega o estado (formato de apiGetRevisaoItens; null fora da revisão) pelo receptor registrado em detRevisaoRegistrar
 function inaRevReceber(rev) {
   if (!rev || (!rev.aplicavel && !rev.devolvida)) { inaRev = null; estadoAbaIndicadores.decisao = ''; }
   else {
     var itens = {};
     (rev.itens || []).forEach(function(i) { if (i.tipo === 'INDICADOR') itens[String(i.id)] = i; });
-    inaRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, obrigatorio: !!rev.motivoObrigatorio, itens: itens, motivo: null };
+    inaRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, itens: itens };
   }
   if (estadoAbaIndicadores._rolagem) inaRender();   // a casca pode entregar antes de a aba iniciar: aí o init desenha com o estado guardado
-  if (inaPainelId && _indPorId(inaPainelId)) inaDetalhes(inaPainelId);   // o painel aberto mostra a decisão
+  if (inaPainelId && _indPorId(inaPainelId)) inaDetalhes(inaPainelId, inaPainelAba);   // o painel aberto mostra a decisão
 }
 function inaRevEmAnalise() { return !!inaRev && inaRev.aplicavel && inaRev.podeRevisar; }
 function inaRevNomeItem(id) { return (estadoAbaIndicadores.itens.filter(function(x) { return x.id === String(id); })[0] || {}).nome || 'Item'; }
 // parecer do servidor no formato da tela: decisão, motivo, campos recusados, quem e quando
-function _inaRevParecer(p) { return p ? { dec: p.decisao, motivo: p.motivo || '', campos: p.recusados || [], quem: p.por || '', q: p.em || '' } : null; }
+function _inaRevParecer(p) { return p ? { dec: p.decisao, motivo: p.motivo || '', campos: p.recusados || [], partes: (p.partes || []).map(function(x) { return x.tipo + ':' + x.id; }), rotulos: (p.partes || []).map(function(x) { return x.rotulo; }), feitos: p.corrigidos || [], quem: p.por || '', q: p.em || '', fase: p.fase || '' } : null; }
 // estado do item: PENDENTE, ALTERADO (mudou depois de julgado), APROVADO ou RECUSADO, com o parecer que vale
 function inaRevEstado(id) {
   var i = inaRev && inaRev.itens[String(id)];
   return i ? { st: i.estado, p: _inaRevParecer(i.parecer) } : { st: 'PENDENTE', p: null };
 }
 function inaRevDecidido(id) { var t = inaRevEstado(id).st; return t === 'APROVADO' || t === 'RECUSADO'; }
-// a decisão da revisão (A revisar / Recusados / Aprovados) é um filtro da "Situação", como o status do item; só existe com a revisão aberta
-var INA_REV_DECISOES = [['PENDENTE', 'A revisar', 'pending_actions'], ['RECUSADO', 'Recusados', 'cancel'], ['APROVADO', 'Aprovados', 'check_circle']];
+// a decisão da revisão (A decidir / Recusados / Aprovados) é um filtro da "Situação", como o status do item; só existe com a revisão aberta
+var INA_REV_DECISOES = [['PENDENTE', 'A decidir', 'pending_actions'], ['RECUSADO', 'Recusados', 'cancel'], ['APROVADO', 'Aprovados', 'check_circle']];
 function inaRevPassa(i) {
   var d = estadoAbaIndicadores.decisao;
   if (!d || !inaRev) return true;
@@ -1921,15 +1894,14 @@ function inaRevSelecionados() { return inaSel.ids().map(String); }
 // lote: funções sem argumento, porque data-chamada-click (ui.chamar) não aceita chamada dentro de chamada
 function inaRevAprovarSelecionados() { inaRevAprovar(inaRevSelecionados()); }
 function inaRevRecusarSelecionados() { inaRevRecusar(inaRevSelecionados()); }
-function inaRevDecidir(ids, dec, motivo, campos) {
-  var lote = ids.map(function(id) { return { tipo: 'INDICADOR', id: id }; });
+function inaRevDecidir(ids, dec, motivo, marcados) {
+  var lote = ids.map(function(id) { return { tipo: 'INDICADOR', id: id }; }), ehParte = function(k) { return k.indexOf(':') > -1; };
+  marcados = ids.length === 1 ? marcados || [] : [];
   // gravado, a casca relê a revisão e a entrega de novo (o gancho das gravações no shim)
-  _indicadoresSDK.chamar('apiRevisarItens', _indCtx.idPlano, lote, dec, motivo || '', ids.length === 1 ? (campos || []) : []).then(function() {
+  _indicadoresSDK.chamar('apiRevisarItens', _indCtx.idPlano, lote, dec, motivo || '', marcados.filter(function(k) { return !ehParte(k); }), marcados.filter(ehParte).map(function(k) { return { tipo: k.split(':')[0], id: k.split(':')[1] }; })).then(function() {
     inaSel.limpar();
   }, function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
 }
-// inverter ou reescrever uma decisão exige motivo; a primeira recusa só quando a configuração exigir (o servidor confere de novo)
-function inaRevExige() { var m = inaRev.motivo; return !!m && ((m.dec === 'RECUSOU' && inaRev.obrigatorio) || m.ids.some(inaRevDecidido)); }
 // aprovar/recusar aceitam um id (botão do item, que só passa argumentos simples) ou uma lista (lote)
 function inaRevAprovar(ids) {
   ids = [].concat(ids).map(String).filter(function(id) { return inaRevEstado(id).st !== 'APROVADO'; });   // o já aprovado não é decidido de novo (o servidor também ignora)
@@ -1939,72 +1911,49 @@ function inaRevAprovar(ids) {
   else inaRevDecidir(ids, 'APROVOU');
 }
 function inaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) inaRevPedirMotivo(ids, 'RECUSOU'); }
-// janela da revisão: modal no computador, gaveta no celular
-function inaRevJanela(titulo, corpo, rodape) {
-  if (window.innerWidth <= 768) { return uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape, empilhar: true }).querySelector('.ds-sheet__corpo'); }   // aberta de dentro da gaveta do item, fechar volta a ela
-  document.getElementById('ina-rev-titulo').textContent = titulo;
-  document.getElementById('ina-rev-corpo').innerHTML = corpo;
-  document.getElementById('ina-rev-rodape').innerHTML = rodape || '';
-  document.getElementById('ina-rev-modal').classList.remove('hidden');
-  bloquearFundo();
-  return document.getElementById('ina-rev-corpo');
-}
+// recusar pede sempre o motivo; aprovar, só quando inverte uma recusa. Janela única: components_modal_janela.html (o servidor confere de novo)
 function inaRevPedirMotivo(ids, dec) {
-  inaRev.motivo = { ids: ids, dec: dec };
-  var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = ids.length > 1 ? v + ' ' + ids.length + ' itens' : v + ' item';
-  var campo = '<label class="ds-label" for="ina-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (inaRevExige() ? ' *' : '') + '</label>'
-    + '<textarea id="ina-rev-motivo" class="ds-textarea" rows="4" maxlength="' + INA_REV_MOTIVO_MAX + '"' + (inaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="' + (dec === 'APROVOU' ? 'Explique por que a decisão mudou' : 'Indique o que precisa mudar') + '" data-on-input="ui.chamar" data-chamada-input="inaRevValidar()"></textarea>';
-  if (dec === 'RECUSOU' && ids.length === 1) campo = '<div class="ds-stack ds-stack--3">' + inaRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
-  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo()">Cancelar</button>'
-    + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="ina-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="inaRevConfirmar()">' + v + '</button>';
-  inaRevJanela(tit, campo, rodape);
-  setTimeout(function() { var t = document.getElementById('ina-rev-motivo'); if (t) t.focus(); inaRevValidar(); }, 60);
+  var um = ids.length === 1, v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', i = um && estadoAbaIndicadores.itens.filter(function(x) { return x.id === ids[0]; })[0];
+  janDecidir({ verbo: v, titulo: um ? v + ' item' : v + ' ' + ids.length + ' itens', contexto: um ? inaRevNomeItem(ids[0]) : '',
+    campos: i && dec === 'RECUSOU' ? INA_CAMPOS.map(function(c) { return { k: c.k, rotulo: c.r, valor: inaCampoValor(i, c.k) }; }).concat(inaRevMetas(ids[0])) : [],   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
+    aoConfirmar: function(motivo, campos) { inaRevDecidir(ids, dec, motivo, campos); } });
 }
-// campos do item para marcar o que se recusa: preenchidos à vista; os em branco numa seção recolhida (faltou preencher também é recusa)
-function inaRevCamposHTML(id) {
-  var i = estadoAbaIndicadores.itens.filter(function(x) { return x.id === id; })[0]; if (!i) return '';
-  var cheios = [], vazios = [];
-  INA_CAMPOS.forEach(function(c) { var v = inaCampoValor(i, c.k); (v ? cheios : vazios).push('<label class="ds-cluster"><input type="checkbox" class="js-ina-rev-campo" value="' + c.k + '"><span>' + c.r + '</span>' + (v ? '<span class="ds-help">' + escapeHtml(v) + '</span>' : '') + '</label>'); });
-  return '<div class="ds-stack ds-stack--2"><div class="ds-label">O que recusar</div>' + cheios.join('')
-    + (vazios.length ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="inaRevAlternarVazios()">Em branco (' + vazios.length + ')</button></div><div class="ds-stack ds-stack--2 hidden" id="ina-rev-vazios">' + vazios.join('') + '</div>' : '') + '</div>';
+// as metas do indicador, em ordem de período: cada uma se recusa e se corrige sozinha
+function inaRevMetas(id) {
+  var p = _indPorId(id) || {};
+  return (p.metas || []).slice().sort(function(a, b) { return Number(a.ano) - Number(b.ano) || _indCmpMeta(a, b); }).map(function(m) {
+    return { k: 'META:' + m.id, rotulo: 'Meta de ' + (_indEhAnual(m.periodo) ? '' : m.periodo + ' de ') + m.ano, valor: _indValorUnidadeTxt(m.valor, p.unidade), inicio: m.periodoInicioISO };
+  });
 }
-function inaRevAlternarVazios() { document.getElementById('ina-rev-vazios').classList.toggle('hidden'); }
+// a meta está entre as recusadas e ainda não foi corrigida (na grade e no painel: riscada)
+function inaRevApontou(id, parte) { var e = inaRevEstado(id); return !!inaRev && e.st === 'RECUSADO' && !!e.p && e.p.partes.indexOf(parte) > -1 && e.p.feitos.indexOf(parte) < 0; }
+function inaRevPontoRotulo(id, k) { return (inaRevApontados(id).filter(function(x) { return x.k === k; })[0] || { rotulo: inaCampoRotulo(k) }).rotulo; }   // nome do campo ou da parte apontada
 function inaRevCamposRecusados(id) {
   if (!inaRev) return [];
-  var e = inaRevEstado(id); return e.st === 'RECUSADO' && e.p && e.p.campos ? e.p.campos : [];
+  var e = inaRevEstado(id); return e.st === 'RECUSADO' && e.p ? e.p.campos.filter(function(k) { return e.p.feitos.indexOf(k) < 0; }) : [];   // o já corrigido deixa de ser riscado
 }
 function inaRiscar(rec, k, html) { return rec.indexOf(k) > -1 ? html.replace(/^<(\w+)/, '<$1 data-recusado') : html; }
-function inaRevValidar() { var t = document.getElementById('ina-rev-motivo'), b = document.getElementById('ina-rev-confirmar'); if (t && b) b.disabled = inaRevExige() && !t.value.trim(); }
-function inaRevFecharMotivo() {
-  var modal = document.getElementById('ina-rev-modal');
-  if (!modal.classList.contains('hidden')) { modal.classList.add('hidden'); desbloquearFundo(); } else uiSheetFechar();
-  if (inaRev) inaRev.motivo = null;
-}
-function inaRevConfirmar() {
-  var t = document.getElementById('ina-rev-motivo'), m = inaRev.motivo;
-  if (!m || (inaRevExige() && !t.value.trim())) { if (t) t.focus(); return; }   // o botão desabilitado não basta: confere de novo
-  var motivo = t.value.trim();
-  var campos = Array.prototype.map.call(document.querySelectorAll('.js-ina-rev-campo:checked'), function(c) { return c.value; });
-  inaRevFecharMotivo();
-  inaRevDecidir(m.ids, m.dec, motivo, campos);
-}
-// Atividade do item: todos os pareceres dele (mais novo primeiro), na janela da revisão
-function inaRevAtividade(id) {
-  var i = inaRev && inaRev.itens[String(id)];
-  var logs = ((i && i.historico) || []).map(function(h) {
-    var p = _inaRevParecer(h), descricao = p.motivo;
-    if (p.campos.length) descricao = 'Campos: ' + p.campos.map(inaCampoRotulo).join(', ') + '. ' + descricao;
-    return { acao: p.dec === 'APROVOU' ? 'Aprovou' : 'Recusou', usuario: p.quem, data: p.q, descricao: descricao };
-  });
-  var cont = inaRevJanela('Atividade · ' + inaRevNomeItem(id), '', window.innerWidth > 768 ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo()">Fechar</button>' : '');
-  if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum parecer para este item.</p>';
-}
-// Corrigir = editar o indicador começando pela etapa Recusas; gravado, a aba recarrega e o servidor passa o item a "alterado".
+// Atividade do item, na barra lateral: todas as decisões dele, com o que mudou entre uma e outra
+function inaRevAtividadeHTML(id) { return mrvAtividadeHTML({ historico: ((inaRev && inaRev.itens[String(id)]) || {}).historico, campoRotulo: inaCampoRotulo }); }
 // O valor de cada campo é o atual: enquanto o item está recusado, os campos recusados não mudaram (mudar um deles o passa a "alterado").
-function inaRevCorrigir(id) {
-  var p = inaRevEstado(id).p || {}, i = { id: id };
-  imdAbrirCorrecao(id, { quem: p.quem, em: p.q, motivo: p.motivo, campos: (p.campos || []).map(function(k) { return { rotulo: inaCampoRotulo(k), valor: inaCampoValor(i, k) }; }) });
+// o que a recusa apontou: cada campo e o valor de hoje
+// cada campo e cada meta com o valor de hoje, se já foi corrigido e o lugar onde se corrige: a meta, na grade da linha expandida; o campo, no formulário
+function inaRevApontados(id) {
+  var p = inaRevEstado(id).p || { campos: [], partes: [], feitos: [] }, pode = inaRevPodeCorrigir(id), metas = inaRevMetas(id);
+  var ponto = function(k, rotulo, valor, onde, ir) { return { k: k, rotulo: rotulo, valor: valor, corrigido: p.feitos.indexOf(k) > -1, onde: onde, ir: pode ? ir : '' }; };
+  return p.campos.map(function(k) { return ponto(k, inaCampoRotulo(k), inaCampoValor({ id: id }, k), 'FORMULARIO', "imdAbrirEdicao('" + id + "', '" + k + "')"); })
+    .concat(p.partes.map(function(k, n) {
+      var m = metas.filter(function(x) { return x.k === k; })[0];   // a meta excluída não está mais na lista: conta como corrigida, e o nome vem do servidor
+      return ponto(k, p.rotulos[n], m ? m.valor : 'Excluída', 'GRADE', m ? "inaRevIrMeta('" + id + "', '" + m.inicio + "')" : '');
+    }));
 }
+// 2ª linha do nome na revisão: o que falta corrigir no recusado; nos demais, o motivo do destaque da linha, porque a decisão ocupa o lugar do botão do alerta
+function inaRevRecusa(id) { return inaRev ? mrvAvisoRecusa(inaRevEstado(id), inaRevApontados(id)) : null; }
+function inaRevAviso(i) { return inaRevRecusa(i.id) || (inaRev && i.alerta && inaRevCelula(i) ? i.alerta : null); }
+function inaRevIrMeta(id, inicio) { if (window.innerWidth <= 768) inaDetalhesFechar(); indIrParaGrade(id, inicio); }   // no celular o painel lateral cobriria a grade
+// "Corrigir": direto ao lugar quando um só resolve tudo o que falta; senão, a lista do que corrigir (Ver parecer)
+function inaRevCorrigirDireto(id) { return inaRevPodeCorrigir(id) ? mrvCorrigirDireto(inaRevApontados(id), "imdAbrirEdicao('" + id + "')") : ''; }
+function inaRevCorrigir(id) { _uiExecChamada(inaRevCorrigirDireto(id) || "inaRevParecer('" + id + "')"); }
 function inaRevPodeCorrigir(id) { return !!inaRev && inaRev.devolvida && _indPermiteEdicao() && inaRevEstado(id).st === 'RECUSADO'; }
 // as decisões em lote (barra de seleção) só para quem revisa
 function inaRevPagina() {
@@ -2017,22 +1966,17 @@ function inaRevMeta(id, lista) {
     if (/ds-badge ds-badge--(?!neutral|mais)[a-z]+/.test(h)) { if (!usou) { usou = true; saida.push(h); return; } h = h.replace(/ds-badge ds-badge--[a-z]+/, 'ds-badge ds-badge--neutral'); }
     saida.push(h);
   });
-  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + INA_BADGE[ap ? 'success' : 'danger'] + '"' + inaRevParecerAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
+  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + INA_BADGE[ap ? 'success' : 'danger'] + '"' + inaRevCartaoAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
+  else if (mrvCorrigido(inaRev, inaRevEstado(id))) saida.unshift('<span class="ds-badge ds-badge--neutral"' + inaRevCartaoAttr(id) + '>Corrigido</span>');
   return saida;
 }
-// parecer do item: o badge/aviso "Aprovado"/"Recusado" abre o que o revisor escreveu, no web e no celular; o ⋮ → Atividade segue sendo o histórico inteiro
-function inaRevParecerAttr(id) { return ' role="button" tabindex="0" data-on-click="ui.chamar" data-chamada-click="inaRevParecer(\'' + id + '\')"'; }
-function inaRevParecer(id) {
-  var e = inaRevEstado(id); if (!e.p || (e.st !== 'APROVADO' && e.st !== 'RECUSADO')) return;
-  var ap = e.st === 'APROVADO';
-  var rotulos = (e.p.campos || []).map(inaCampoRotulo);
-  var corpo = '<div class="ds-stack ds-stack--3"><div class="ds-cluster"><span class="ds-badge ' + INA_BADGE[ap ? 'success' : 'danger'] + '"><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'
-    + '<span class="ds-help">' + escapeHtml(e.p.quem) + ' · ' + escapeHtml(e.p.q) + '</span></div>'
-    + (rotulos.length ? '<div class="ds-cluster">' + rotulos.map(function(r) { return '<span class="ds-badge ds-badge--neutral">' + r + '</span>'; }).join('') + '</div>' : '')
-    + '<p>' + (e.p.motivo ? escapeHtml(e.p.motivo) : '<span class="ds-help">Sem motivo informado.</span>') + '</p></div>';
-  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo(); inaRevAtividade(\'' + id + '\')">Ver histórico</button>'
-    + (window.innerWidth > 768 ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="inaRevFecharMotivo()">Fechar</button>' : '');
-  inaRevJanela(inaRevNomeItem(id), corpo, rodape);
+// a decisão do item: "Aprovado"/"Recusado" (e o nome do recusado, com o mouse) abre o cartão com quem decidiu, quando e por quê; o ⋮ → "Ver parecer" abre o mesmo conteúdo numa janela
+function inaRevCartaoAttr(id, soMouse) { return inaRevEstado(id).p ? uiCartaoAttr("inaRevCartao('" + id + "')", !soMouse) : ''; }   // aprovado por não ter mudado: ninguém decidiu, não há cartão
+function inaRevParecer(id) { mrvParecer(inaRevCartao(id), inaRevNomeItem(id)); }
+function inaRevCartao(id, foco) {
+  var e = inaRevEstado(id), q = "('" + id + "')";
+  if (!mrvTemParecer(e)) return null;
+  return mrvCartao({ estado: e, itens: inaRevApontados(id), foco: foco, atividade: 'inaRevAtividade' + q, corrigir: inaRevCorrigirDireto(id), aprovar: inaRevEmAnalise() && e.st === 'RECUSADO' ? 'inaRevAprovar' + q : '' });
 }
 // botões da ação necessária: o mesmo desenho no desktop (célula de decisão) e no celular (4.ª linha do item, no lugar do progresso)
 function inaRevBotoesPend(q) {
@@ -2048,18 +1992,20 @@ function inaRevLinha4(i) {
   if (inaRevEmAnalise() && e.st !== 'APROVADO' && e.st !== 'RECUSADO') return '<div class="ds-decisao">' + inaRevBotoesPend(q) + '</div>';
   return '';
 }
-// última coluna: pendente → botões de pendência (Aprovar/Recusar); decidido → "Aprovado"/"Recusado" no lugar do destaque; ⋮ sempre, com a decisão contrária e a Atividade
+// última coluna: pendente → botões de pendência (Aprovar/Recusar); decidido → "Aprovado"/"Recusado" no lugar do destaque; ⋮ sempre, com a decisão contrária e "Ver parecer"
 function inaRevCelula(i) {
   var e = inaRevEstado(i.id), id = i.id, q = "'" + id + "'";
-  var corrige = inaRevPodeCorrigir(id), decidido = e.st === 'APROVADO' || e.st === 'RECUSADO';
-  if (!inaRevEmAnalise() && !corrige && !decidido) return '';
-  var base = [{ icone: 'history', rotulo: 'Atividade', onclick: 'inaRevAtividade(' + q + ')' }].concat(_inaAcoes(i, true));
+  var corrige = inaRevPodeCorrigir(id), decidido = e.st === 'APROVADO' || e.st === 'RECUSADO', corrigido = mrvCorrigido(inaRev, e);
+  if (!inaRevEmAnalise() && !corrige && !decidido && !corrigido) return '';
+  var base = (inaRevCartao(id) ? [{ icone: 'rate_review', rotulo: 'Ver parecer', onclick: 'inaRevParecer(' + q + ')' }] : [])
+    .concat(i.alerta ? [{ icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: 'inaAcaoAlerta(' + q + ')' }] : [], _inaAcoes(i, true));   // a decisão ocupa o lugar do botão do alerta: a ação dele vem para o ⋮
   var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'inaRevAprovar(' + q + ')' }, recusar = { icone: 'cancel', rotulo: 'Recusar', onclick: 'inaRevRecusar(' + q + ')' };
-  var destaque, menuDesk = base, menuMob = base, motivo = e.p && e.p.motivo ? ' data-title="' + escapeHtml(e.p.motivo) + '"' : '';
+  var destaque, menuDesk = base, menuMob = base;
   if (corrige) destaque = inaRevBotaoCorrigir(q);   // no celular o Corrigir está na 4.ª linha do item
+  else if (corrigido) destaque = '<span class="ds-aviso-item"' + inaRevCartaoAttr(id) + '>Corrigido</span>';
   else if (decidido) {
     var ap = e.st === 'APROVADO';
-    destaque = '<span class="ds-aviso-item ' + INA_AVISO[ap ? 'success' : 'danger'] + '"' + motivo + inaRevParecerAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
+    destaque = '<span class="ds-aviso-item ' + INA_AVISO[ap ? 'success' : 'danger'] + '"' + inaRevCartaoAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
     if (inaRevEmAnalise()) { menuDesk = [ap ? recusar : aprovar].concat(base); menuMob = [Object.assign({}, ap ? recusar : aprovar, { principal: true })].concat(base); }
   } else destaque = inaRevBotoesPend(q);   // no celular Aprovar/Recusar estão na 4.ª linha do item
   return '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + destaque + acoesLinhaHTML('ina-' + id, menuDesk, { maxDireto: 0 }) + '</div>'
@@ -2323,7 +2269,7 @@ function _indGradeHTML(p, podeEditar) {
     a.periodos.forEach(function(per) {
       var rot = _indEhAnual(per.rotulo) ? '' : (_IND_PER_CURTO[per.rotulo] || per.rotulo);
       var livre = edita;
-      if (per.valor !== '') celulas += livre && editando === per.inicioISO ? _indGradeCampoHTML(p, a.ano, per, rot, true, ab[per.inicioISO]) : _indGradeCelulaHTML(p, a.ano, per, rot, livre);
+      if (per.valor !== '') celulas += livre && editando === per.inicioISO ? _indGradeCampoHTML(p, a.ano, per, rot, true, ab[per.inicioISO]) : _indGradeCelulaHTML(p, per, rot, livre);
       else if (livre && abertos.indexOf(per) > -1) celulas += _indGradeCampoHTML(p, a.ano, per, rot, false, ab[per.inicioISO] || '', per.inicioISO === inicioMais);
     });
     var atual = a.ano === anoAtual;
@@ -2345,16 +2291,17 @@ function _indGradeHTML(p, podeEditar) {
 }
 
 // Meta gravada: célula de tamanho fixo; no hover, ícones de editar e excluir (excluir some quando já há resultados no período).
-function _indGradeCelulaHTML(p, ano, per, rot, livre) {
+function _indGradeCelulaHTML(p, per, rot, livre) {
+  var parte = 'META:' + per.idMeta, recusada = inaRevApontou(String(p.id), parte);   // a recusada fica riscada e, com o mouse, mostra o cartão da decisão no lugar da dica
   var idj = escapeHtml(String(p.id)), ini = escapeHtml(per.inicioISO);
   var acoes = !livre ? '' : '<div data-acoes>'
     + '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ind.59" data-aclick0="' + idj + '" data-aclick1="' + ini + '" data-title="Editar meta" aria-label="Editar meta"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>'
     + (per.temResultados ? '' : '<button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ind.60" data-aclick0="' + idj + '" data-aclick1="' + ini + '" data-title="Excluir meta" aria-label="Excluir meta"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>')
     + '</div>';
   var toque = livre && _indMobile() ? ' data-on-click="ind.59" data-aclick0="' + idj + '" data-aclick1="' + ini + '"' : '';
-  return '<div class="ind-meta ds-grade-metas__celula"' + toque + ' data-title="' + (per.temResultados ? 'Já há resultados neste período: a meta pode ser alterada, não excluída.' : escapeHtml(per.rotulo)) + '">'
+  return '<div class="ind-meta ds-grade-metas__celula"' + toque + (recusada ? uiCartaoAttr("inaRevCartao('" + p.id + "', '" + parte + "')") : ' data-title="' + (per.temResultados ? 'Já há resultados neste período: a meta pode ser alterada, não excluída.' : escapeHtml(per.rotulo)) + '"') + '>'
     + (rot ? '<span class="ds-grade-metas__periodo">' + escapeHtml(rot) + '</span>' : '')
-    + '<span class="ind-meta-val">' + _indValorUnidadeHTML(per.valor, p.unidade) + '</span>' + acoes + '</div>';
+    + '<span class="ind-meta-val"' + (recusada ? ' data-recusado' : '') + '>' + _indValorUnidadeHTML(per.valor, p.unidade) + '</span>' + acoes + '</div>';
 }
 
 // Campo tracejado (próximo período livre, ou um aberto pelo +) ou, com `editando`, a meta gravada aberta para alteração. A unidade fica dentro do campo: à esquerda se monetária.
@@ -2576,10 +2523,11 @@ function indGradeExcluir(id, inicio) {
   showConfirm('Excluir meta?', 'Deseja excluir a meta de <strong>' + escapeHtml((r.per.rotulo || '') + ' ' + anoDe.ano) + '</strong>?', function() { _indGradeEnviar(id, r.a, r.per, ''); });
 }
 
-// "Definir metas": abre a linha do indicador (na página onde ele está, sem filtro que o esconda) e leva o foco ao primeiro campo vazio.
-function indIrParaGrade(id) {
+// "Definir metas": abre a linha do indicador (na página onde ele está, sem filtro que o esconda) e leva o foco ao primeiro campo vazio; com `inicio` (o período), abre aquela meta em edição.
+function indIrParaGrade(id, inicio) {
   id = String(id);
-  _indFocoGrade = { id: id, ano: null };
+  if (inicio) _indGradeEdit[id] = inicio;
+  _indFocoGrade = inicio ? { id: id, editando: true } : { id: id, ano: null };
   if (_indMobile()) { inaAbrirGavetaItem(id); return; }   // celular: a grade mora na gaveta do item (a linha não expande)
   if (inaAbertos[id] && document.getElementById('ind-grade-' + id)) { _indGradeRedesenhar(id); return; }
   inaAbertos[id] = true;

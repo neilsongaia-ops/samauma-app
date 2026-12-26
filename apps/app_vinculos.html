@@ -45,7 +45,6 @@
 .vinc-nivel--vazio { visibility: hidden; }
 .vinc-nome { min-width: 0; font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.vinc-vazio { color: var(--ds-color-text-muted); }
 
 /* decisão (Aguarda você): botões com texto + ⋮ */
 .vinc-lista .vinc-decisao { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; max-width: 100%; }
@@ -717,7 +716,7 @@ function _vincDados() {
       direcao: 'desvinculado',
       desvinculadoEm: d.desvinculadoEm || '', desvinculadoPor: d.desvinculadoPor || '', vinculoAtual: d.vinculoAtual || '',
       lixeira: lixeira,
-      subTxt: (lixeira ? 'Plano na lixeira' : 'Desvinculado em ' + (d.desvinculadoEm || '—') + (d.desvinculadoPor ? ' por ' + d.desvinculadoPor : ''))
+      subTxt: (lixeira ? 'Plano na lixeira' : 'Desvinculado em ' + (d.desvinculadoEm || UI_VAZIO) + (d.desvinculadoPor ? ' por ' + d.desvinculadoPor : ''))
         + (partes.length ? ' · ' + partes.join(' e ') + ' sem efeito' + (lixeira ? '; voltam a valer se o plano for restaurado' : '') : '') + (d.vinculoAtual === 'Pendente' ? ' · novo pedido aguardando aprovação' : '')
     };
   });
@@ -802,7 +801,7 @@ function vincAbrirDetalhesPlano(chave) {
   var guardados = '';
   if (p.vtipo === 'desvinculado') {
     var d = (_vincDadosCache.desvinculados || []).filter(function(x) { return String(x.idPlanoSuperior) === String(p.id); })[0] || {};
-    vinc += p.lixeira ? _detpLinha('Plano', 'Na lixeira · os vínculos voltam a valer se for restaurado') : _detpLinha('Desvinculado em', '<span' + (p.desvinculadoPor ? ' data-title="' + escapeHtml(p.desvinculadoPor) + '"' : '') + '>' + escapeHtml(p.desvinculadoEm || '—') + '</span>')
+    vinc += p.lixeira ? _detpLinha('Plano', 'Na lixeira · os vínculos voltam a valer se for restaurado') : _detpLinha('Desvinculado em', '<span' + (p.desvinculadoPor ? ' data-title="' + escapeHtml(p.desvinculadoPor) + '"' : '') + '>' + escapeHtml(p.desvinculadoEm || UI_VAZIO) + '</span>')
       + (p.vinculoAtual === 'Pendente' ? _detpLinha('Novo pedido', 'Aguardando aprovação') : '');
     var it = function(ico, cls, rot, tit, sup) {
       return '<div class="detp-ind-item"><span class="material-symbols-outlined ' + cls + '" data-title="' + rot + '" aria-label="' + rot + '">' + ico + '</span>'
@@ -812,7 +811,7 @@ function vincAbrirDetalhesPlano(chave) {
       + (d.indicadores || []).map(function(i) { return it('speed', 'ds-ico-indicador', 'Indicador', i.nomeIndicador || '', i.nomeIndicadorSuperior || ''); }).join('');
   } else if (p.vtipo === 'recusado') {
     vinc += _detpLinha(p.direcao === 'proposta' ? 'Proposta' : 'Pedido', p.direcao === 'proposta' ? 'Ser superior deste plano' : 'Ser subordinado deste plano')
-      + _detpLinha('Recusado em', '<span' + (p.recusadoPor ? ' data-title="' + escapeHtml(p.recusadoPor) + '"' : '') + '>' + escapeHtml(p.recusadoEm || '—') + '</span>')
+      + _detpLinha('Recusado em', '<span' + (p.recusadoPor ? ' data-title="' + escapeHtml(p.recusadoPor) + '"' : '') + '>' + escapeHtml(p.recusadoEm || UI_VAZIO) + '</span>')
       + (!p.podePedirDeNovo && p.motivoNaoPodePedirDeNovo ? _detpLinha('Pedir de novo', escapeHtml(p.motivoNaoPodePedirDeNovo)) : '');
   } else if (D) {
     vinc += _detpLinha('Pedido', escapeHtml(D.txt.split(' · ')[0]));
@@ -1218,9 +1217,9 @@ function _vincLinhaHTML(p, podeEditar) {
       + '<span class="material-symbols-outlined" aria-hidden="true">' + (p.tipoResponsavel === 'USER' ? 'person' : 'apartment') + '</span>'
       + '<span>' + escapeHtml(respNome) + '</span>'
       + (nAdic > 0 ? '<span class="ds-resp-mais">+' + nAdic + '</span>' : '') + '</span>'
-    : '<span class="vinc-vazio">—</span>';
+    : uiVazioHTML();
   var status = p.status
-    ? '<span class="ds-badge ds-badge--' + (_VINC_STATUS_SLUG[p.status] || 'finalizado') + '">' + escapeHtml(p.status) + '</span>' : '<span class="vinc-vazio">—</span>';
+    ? '<span class="ds-badge ds-badge--' + (_VINC_STATUS_SLUG[p.status] || 'finalizado') + '">' + escapeHtml(p.status) + '</span>' : uiVazioHTML();
   var progHtml = uiProgressoHTML(p.progresso, 'Média do % de conclusão dos elementos (cancelados fora)');
   var tip = escapeHtml(_vincTipSituacao(p));
   var nivel = p.tipo ? '<span class="ds-badge-tipo vinc-nivel" data-title="' + escapeHtml(p.tipo) + '">' + escapeHtml(p.tipo) + '</span>' : '<span class="ds-badge-tipo vinc-nivel vinc-nivel--vazio" aria-hidden="true"></span>';
@@ -1573,15 +1572,15 @@ function vpRenderLista() {
   tbody.innerHTML = lista.map(function(p) {
     var idj = escapeHtml(String(p.id));
     var nomeJs = escapeJsAttr(p.nome);
-    var vigencia = p.anoInicio && p.anoFim ? p.anoInicio + '–' + p.anoFim : (p.anoInicio || p.anoFim || '—');
+    var vigencia = p.anoInicio && p.anoFim ? p.anoInicio + '–' + p.anoFim : (p.anoInicio || p.anoFim || uiVazioHTML());
     var acao = estadoVincModal.aba === 'superior'
       ? '<button class="btn btn-primary btn-sm" data-on-click="vinc.39" data-aclick0="' + idj + '" data-aclick1="' + nomeJs + '">Vincular</button>'
       : '<button class="btn btn-outline btn-sm" data-on-click="vinc.40" data-aclick0="' + idj + '" data-aclick1="' + nomeJs + '">Solicitar Vínculo</button>';
     return '<tr>'
-      + '<td>' + escapeHtml(p.tipo || '—') + '</td>'
+      + '<td>' + (p.tipo ? escapeHtml(p.tipo) : uiVazioHTML()) + '</td>'
       + '<td>' + escapeHtml(p.nome) + '</td>'
       + '<td>' + vigencia + '</td>'
-      + '<td>' + escapeHtml(p.responsavel || '—') + '</td>'
+      + '<td>' + (p.responsavel ? escapeHtml(p.responsavel) : uiVazioHTML()) + '</td>'
       + '<td>' + _vincBadgeStatus(p.status) + '</td>'
       + '<td style="text-align:right">' + acao + '</td>'
       + '</tr>';

@@ -8,7 +8,7 @@
      ================================================================ -->
 
 <!-- ARQUIVO: app_riscos_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,contador,contexto,destaque,etapa-recusas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,sucesso]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,aviso,contador,contexto,destaque,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,sucesso]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
@@ -39,15 +39,6 @@
           <div class="wizard-steps-viewport" id="rsm-rolagem">
           <form id="rsm-form" novalidate>
 
-            <!-- 0 RECUSAS: primeira etapa só ao corrigir um item recusado na análise (rsmAbrirCorrecao): quem recusou, o motivo e cada campo recusado numa caixa de destaque (nome e valor) -->
-            <section class="wizard-step ds-wizard__grade hidden" id="rsm-etapa-recusas">
-              <div class="ds-stack ds-stack--2 ds-wizard__largo">
-                <span class="ds-texto-leve" id="rsm-recusa-quem"></span>
-                <p id="rsm-recusa-motivo"></p>
-              </div>
-              <div class="ds-wizard__largo" id="rsm-recusa-campos"></div>
-            </section>
-
             <!-- 1 IDENTIFICAÇÃO -->
             <section class="wizard-step ds-wizard__grade" id="rsm-etapa-1">
               <div class="ds-field ds-wizard__largo" id="rsm-ctx-sel"><div class="js-rsm-seletor" id="rsm-selelem"></div><div class="ds-campo-rodape"></div></div>
@@ -76,7 +67,7 @@
               </div>
               <div class="ds-destaque ds-wizard__largo">
                 <span class="ds-destaque__rotulo">Nível do risco <span class="material-symbols-outlined ds-info" tabindex="0" id="rsm-nivel-info" data-title="">info</span></span>
-                <span class="ds-destaque__texto" id="rsm-nivel">—</span>
+                <span class="ds-destaque__texto" id="rsm-nivel">Não definido</span>
               </div>
               <!-- Aviso de contexto (.ds-aviso: até 2 linhas; --alerta = amarelo): aqui, o apetite ao risco do nível calculado -->
               <div class="ds-aviso ds-wizard__largo hidden" id="rsm-apetite">
@@ -106,12 +97,13 @@
   </div>
 
 <script>
-var RSM_ETAPAS = ['Recusas', 'Identificação', 'Avaliação', 'Responsáveis'];
+var RSM_ETAPAS = ['Identificação', 'Avaliação', 'Responsáveis'];
+// o campo do formulário em que cada ponto recusável se corrige (abre a etapa dele e recebe o foco)
+var RSM_CAMPO = { Elementos: 'rsm-selelem', NaturezasRisco: 'rsm-selnat', ContribuiPara: 'rsm-selsup', Probabilidade: 'rsm-probabilidade', Impacto: 'rsm-impacto', ApetiteRisco: 'rsm-probabilidade', Responsaveis: 'rsm-selresp' };
 
 var rsmEtapa = 0, rsmSaiu = {}, rsmSel = null, rsmTimer = null;
 var rsmEdicao = null;   // o risco em edição ({ id, ultimaAlteracao }) ou null (risco novo)
 var rsmSalvando = false;
-var rsmRecusa = null;   // a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] }
 var rsmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 
 function rsmEl(id) { return document.getElementById(id); }
@@ -120,7 +112,6 @@ function rsmSecao(k) { return rsmEl('rsm-form').querySelectorAll(':scope > .wiza
 // etapas à vista, em ordem (índices de RSM_ETAPAS); a tela pode esconder etapas que não valem para o item
 function rsmPassos() {
   var passos = RSM_ETAPAS.map(function(n, k) { return k; });
-  if (!rsmRecusa) passos.shift();   // a etapa Recusas só existe ao corrigir um item recusado
   return passos;
 }
 
@@ -189,7 +180,7 @@ function rsmEscalaPreencher() {
 function rsmNivelAtualizar() {
   var p = _rscEscala.probabilidade.filter(function(d) { return d.id === rsmEl('rsm-probabilidade').value; })[0];
   var im = _rscEscala.impacto.filter(function(d) { return d.id === rsmEl('rsm-impacto').value; })[0], aviso = rsmEl('rsm-apetite');
-  if (!p || !im) { rsmEl('rsm-nivel').textContent = '—'; aviso.classList.add('hidden'); return; }
+  if (!p || !im) { rsmEl('rsm-nivel').textContent = UI_VAZIO; aviso.classList.add('hidden'); return; }
   var n = p.peso * im.peso, nivel = _rscNivelDoProduto(n), dentro = nivel.dentroApetite;
   rsmEl('rsm-nivel').textContent = nivel.rotulo + ' · ' + n + ' de ' + _rscProdutoMaximo();
   aviso.classList.toggle('ds-aviso--alerta', !dentro);
@@ -198,9 +189,7 @@ function rsmNivelAtualizar() {
   rsmEl('rsm-apetite-texto').textContent = nivel.mensagem;
 }
 
-// corrigir um item recusado na análise: a edição começa pela etapa Recusas (recusa = { quem, em, motivo, campos: [{ rotulo, valor }] })
-function rsmAbrirCorrecao(id, recusa) { rsmAbrir({ id: id, recusa: recusa }); }
-// op: {} risco novo · { idElemento } novo a partir do elemento (o campo já vem preenchido) · { id } edição · { id, recusa } correção de um recusado na análise
+// op: {} risco novo · { idElemento } novo a partir do elemento (o campo já vem preenchido) · { id } edição
 function rsmAbrir(op) {
   op = op || {};
   var risco = op.id ? _riscoPorId(op.id) : null;
@@ -208,7 +197,6 @@ function rsmAbrir(op) {
   rsmEdicao = risco ? { id: risco.id, ultimaAlteracao: risco.ultimaAlteracao } : null;
   rsmSalvando = false;
   rsmSaiu = {};
-  rsmRecusa = op.recusa || null;   // só a correção abre com a recusa
   rsmEl('rsm-form').reset();
   var modal = rsmEl('rsm-modal');
   modal.querySelectorAll('.ds-campo-rodape > .ds-help--error').forEach(function(e) { e.remove(); });   // só as do modal: o erro dos seletores é deles
@@ -249,9 +237,8 @@ function rsmAbrir(op) {
   });
   bloquearFundo();
   rsmAlterado = false;   // por último: preencher os campos e os seletores ao abrir também dispara as trocas
-  if (rsmRecusa) rsmRecusaMostrar();
-  rsmEtapa = rsmPassos()[0];
-  rsmRender(0);
+  rsmEtapa = rsmEtapaDoCampo(RSM_CAMPO[op.campo]);
+  rsmRender(0, RSM_CAMPO[op.campo]);
   SeletorOpcao.sincronizar(modal);
   uiContadoresAtualizar(modal);
 }
@@ -263,7 +250,7 @@ function rscAbrirModalDoElemento(idElemento) {
   if (noCache) rsmAbrir({ idElemento: idElemento });
   else carregarRiscos(function() { rsmAbrir({ idElemento: idElemento }); });   // elemento criado depois da última carga: relê o plano
 }
-function rsmEditar(id) { if (rsaRevPodeCorrigir(id)) rsaRevCorrigir(id); else rsmAbrir({ id: id }); }   // recusado: editar já mostra o motivo
+function rsmEditar(id, campo) { rsmAbrir({ id: id, campo: campo }); }   // campo = abre na etapa dele
 function rsmFechar() { clearTimeout(rsmTimer); rsmEl('rsm-modal').classList.add('hidden'); desbloquearFundo(); }
 // Cancelar, × e Esc: com algo preenchido ou trocado, confirma antes de descartar (o que foi digitado não se perde por um clique)
 function rsmMudou() { rsmAlterado = true; rsmTrilha(); }
@@ -317,7 +304,7 @@ function rsmRodape() {
   rsmEl('rsm-salvar').classList.toggle('hidden', !pronto);
 }
 
-function rsmRender(sentido) {
+function rsmRender(sentido, idCampo) {
   var passos = rsmPassos(), pos = passos.indexOf(rsmEtapa);
   RSM_ETAPAS.forEach(function(n, k) {
     var p = rsmSecao(k);
@@ -332,12 +319,18 @@ function rsmRender(sentido) {
   rsmEl('rsm-rolagem').scrollTop = 0;
   rsmSel.resp.atualizarCopiar();
   rsmTrilha();
-  setTimeout(rsmFocarPrimeiro, 60);
+  setTimeout(function() { rsmFocarPrimeiro(idCampo); }, 60);
 }
-function rsmFocarPrimeiro() {
-  var etapa = rsmSecao(rsmEtapa);
+// a etapa em que o campo recusado se corrige; sem campo, a primeira
+function rsmEtapaDoCampo(idCampo) {
+  var k = idCampo ? RSM_ETAPAS.findIndex(function(n, i) { return rsmSecao(i).contains(rsmEl(idCampo)); }) : -1;
+  return rsmPassos().indexOf(k) > -1 ? k : rsmPassos()[0];
+}
+function rsmFocarPrimeiro(idCampo) {   // idCampo: o campo que recebe o foco; sem ele, o primeiro da etapa
+  var campo = idCampo && rsmEl(idCampo), etapa = campo ? campo.closest('.ds-field') || campo.parentNode : rsmSecao(rsmEtapa);
   var alvo = etapa.querySelector('.ds-opcao-cartao.is-selecionada') || Array.prototype.filter.call(etapa.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), textarea, select, .ds-opcao-cartao, button.ds-select'), function(c) { return !c.closest('.hidden') && c.offsetParent && c.getAttribute('role') !== 'combobox' && !c.readOnly; })[0];   // seletor com busca abre a lista ao receber foco: fica de fora
-  if (alvo) alvo.focus({ preventScroll: true });
+  if (alvo) alvo.focus({ preventScroll: !campo });
+  else if (campo) { rsmFocarPrimeiro(); campo.scrollIntoView({ block: 'nearest' }); }   // o campo é um seletor com busca: fica à vista, com a lista fechada
 }
 function rsmIrPara(k) {
   if (k === rsmEtapa || rsmPassos().indexOf(k) < 0) return;
@@ -385,21 +378,6 @@ function rsmValidar() {
 function rsmDescricaoRepetida(texto) {
   var alvo = _riscoTextoComparavel(texto);
   return _riscosCache.some(function(r) { return _riscoTextoComparavel(r.risco) === alvo && !(rsmEdicao && String(r.id) === String(rsmEdicao.id)); });
-}
-
-// ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
-// Sem campos, o item inteiro foi recusado. O valor vem da tela: enquanto o item está recusado, os campos recusados não mudaram.
-function rsmRecusaMostrar() {
-  if (!rsmRecusa) return;
-  var r = rsmRecusa, campos = r.campos || [];
-  rsmEl('rsm-recusa-quem').textContent = (campos.length ? 'Recusado' : 'O item inteiro foi recusado') + (r.quem ? ' por ' + r.quem : '') + (r.em ? ' em ' + r.em : '');
-  var motivo = rsmEl('rsm-recusa-motivo');
-  motivo.textContent = r.motivo || ''; motivo.classList.toggle('hidden', !r.motivo);
-  rsmEl('rsm-recusa-campos').innerHTML = campos.length ? rsmRecusaListaHtml(campos) : '';
-}
-function rsmRecusaValorHtml(v) { return v ? escapeHtml(v) : '<span class="ds-texto-leve">Em branco</span>'; }
-function rsmRecusaListaHtml(campos) {
-  return '<div class="ds-stack ds-stack--2">' + campos.map(function(c) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(c.rotulo) + '</span><span class="ds-destaque__texto">' + rsmRecusaValorHtml(c.valor) + '</span></div>'; }).join('') + '</div>';
 }
 
 // ---------- salvar: leva à 1ª etapa incompleta; se tudo certo, grava, mostra o sucesso na casca e fecha ----------
@@ -451,7 +429,7 @@ function rsmTeclado(e) {
 
 
 <!-- ARQUIVO: app_riscos_tratamento_modal.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,avanco-automatico,campo-data,campo-numero-unidade,campo-texto,campos-condicionais,cartoes,contador,contexto,destaque,etapa-recusas,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,sucesso]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:area-texto,avanco-automatico,campo-data,campo-numero-unidade,campo-texto,campos-condicionais,cartoes,contador,contexto,select-rico,seletor-grupos,seletor-multiplo,seletor-responsaveis,sucesso]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
@@ -481,15 +459,6 @@ function rsmTeclado(e) {
           </div>
           <div class="wizard-steps-viewport" id="rtm-rolagem">
           <form id="rtm-form" novalidate>
-
-            <!-- 0 RECUSAS: primeira etapa só ao corrigir um item recusado na análise (rtmAbrirCorrecao): quem recusou, o motivo e cada campo recusado numa caixa de destaque (nome e valor) -->
-            <section class="wizard-step ds-wizard__grade hidden" id="rtm-etapa-recusas">
-              <div class="ds-stack ds-stack--2 ds-wizard__largo">
-                <span class="ds-texto-leve" id="rtm-recusa-quem"></span>
-                <p id="rtm-recusa-motivo"></p>
-              </div>
-              <div class="ds-wizard__largo" id="rtm-recusa-campos"></div>
-            </section>
 
             <!-- 1 NATUREZA: só uma escolha única → avança sozinha na 1ª escolha -->
             <section class="wizard-step" id="rtm-etapa-1">
@@ -564,7 +533,7 @@ function rsmTeclado(e) {
   </div>
 
 <script>
-var RTM_ETAPAS = ['Recusas', 'Natureza', 'Ação', 'Riscos e alvos', 'Responsáveis'];
+var RTM_ETAPAS = ['Natureza', 'Ação', 'Riscos e alvos', 'Responsáveis'];
 
 // Natureza da ação (barreira do bowtie): o lado do evento em que atua decide o que o "Trata em" oferece (CAUSA ou CONSEQUENCIA)
 var RTM_CARTOES = [
@@ -578,7 +547,6 @@ var rtmEtapa = 0, rtmSaiu = {}, rtmSel = null, rtmTimer = null;
 var rtmCartao = -1;
 var rtmEdicao = null;    // a ação em edição ({ id, ultimaAlteracao }) ou null (ação nova)
 var rtmSalvando = false;
-var rtmRecusa = null;   // a recusa do item em correção: { quem, em, motivo, campos: [{ rotulo, valor }] }
 var rtmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 
 function rtmEl(id) { return document.getElementById(id); }
@@ -587,7 +555,6 @@ function rtmSecao(k) { return rtmEl('rtm-form').querySelectorAll(':scope > .wiza
 // etapas à vista, em ordem (índices de RTM_ETAPAS); a tela pode esconder etapas que não valem para o item
 function rtmPassos() {
   var passos = RTM_ETAPAS.map(function(n, k) { return k; });
-  if (!rtmRecusa) passos.shift();   // a etapa Recusas só existe ao corrigir um item recusado
   return passos;
 }
 
@@ -652,12 +619,7 @@ function rtmIniciarSeletores() {
   modal.addEventListener('keydown', rtmTeclado);
 }
 
-// corrigir uma ação recusada na análise: a edição começa pela etapa Recusas (recusa = { quem, em, motivo, campos: [{ rotulo, valor }] })
-function rtmAbrirCorrecao(idTratamento, recusa) {
-  var trat = _rscTratamentos.find(function(t) { return String(t.id) === String(idTratamento); });
-  if (trat) rtmAbrir({ trat: trat, recusa: recusa });
-}
-// op: { idRiscos: [ids] } ação nova (já com o risco de onde nasceu) · { trat } edição · { trat, recusa } correção de uma recusada
+// op: { idRiscos: [ids] } ação nova (já com o risco de onde nasceu) · { trat } edição
 function rtmAbrir(op) {
   var trat = op.trat || null;
   var ids = trat ? trat.idsRiscos : (op.idRiscos || []);
@@ -665,8 +627,6 @@ function rtmAbrir(op) {
   rtmEdicao = trat ? { id: trat.id, ultimaAlteracao: trat.ultimaAlteracao } : null;
   rtmSalvando = false;
   rtmSaiu = {};
-  rtmRecusa = op.recusa || null;   // só a correção abre com a recusa
-  rtmRecusaMostrar();
   rtmCartao = trat ? RTM_CARTOES.findIndex(function(c) { return c.natureza === trat.natureza; }) : -1;
   rtmEl('rtm-form').reset();
   var modal = rtmEl('rtm-modal');
@@ -848,21 +808,6 @@ function rtmValidar() {
 // mostra o intervalo, que só vale na periodicidade "Personalizada"
 function rtmContinuo() {
   rtmEl('rtm-cont-1').classList.toggle('hidden', rtmEl('rtm-periodicidade').value !== 'Personalizada');
-}
-
-// ---------- etapa Recusas: quem recusou e quando, o motivo e cada campo com o valor recusado (campo em branco também se recusa: faltou preencher) ----------
-// Sem campos, o item inteiro foi recusado. O valor vem da tela: enquanto o item está recusado, os campos recusados não mudaram.
-function rtmRecusaMostrar() {
-  if (!rtmRecusa) return;
-  var r = rtmRecusa, campos = r.campos || [];
-  rtmEl('rtm-recusa-quem').textContent = (campos.length ? 'Recusado' : 'O item inteiro foi recusado') + (r.quem ? ' por ' + r.quem : '') + (r.em ? ' em ' + r.em : '');
-  var motivo = rtmEl('rtm-recusa-motivo');
-  motivo.textContent = r.motivo || ''; motivo.classList.toggle('hidden', !r.motivo);
-  rtmEl('rtm-recusa-campos').innerHTML = campos.length ? rtmRecusaListaHtml(campos) : '';
-}
-function rtmRecusaValorHtml(v) { return v ? escapeHtml(v) : '<span class="ds-texto-leve">Em branco</span>'; }
-function rtmRecusaListaHtml(campos) {
-  return '<div class="ds-stack ds-stack--2">' + campos.map(function(c) { return '<div class="ds-destaque"><span class="ds-destaque__rotulo">' + escapeHtml(c.rotulo) + '</span><span class="ds-destaque__texto">' + rtmRecusaValorHtml(c.valor) + '</span></div>'; }).join('') + '</div>';
 }
 
 // ---------- cartões: a natureza é escolha única obrigatória, abre sem nada marcado (na edição, com a natureza da ação) ----------
@@ -1137,22 +1082,11 @@ function rtmTeclado(e) {
   <div id="rsa-paginador"></div>
 </div>
 
-  <!-- Revisão item a item: motivo da decisão. No celular é a gaveta (uiSheetAbrir), nunca este modal -->
-  <div class="modal-overlay hidden" id="rsa-rev-modal" data-app-portal="1">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rsa-rev-titulo">
-      <div class="modal-header">
-        <h2 id="rsa-rev-titulo"></h2>
-        <button type="button" class="btn-icon-close" data-on-click="ui.chamar" data-chamada-click="rsaRevFecharMotivo()" aria-label="Fechar"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-      </div>
-      <div class="modal-body" id="rsa-rev-corpo"></div>
-      <div class="modal-footer" id="rsa-rev-rodape"></div>
-    </div>
-  </div>
-
   <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
   <aside class="ds-painel-lateral" id="rsa-painel" role="dialog" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do risco">
     <div class="ds-tabs-painel">
-      <button type="button" class="ds-tabs-painel__item active">Detalhes</button>
+      <button type="button" class="ds-tabs-painel__item active" data-painel-aba="detalhes" data-on-click="ui.chamar" data-chamada-click="rsaPainelMudarAba('detalhes')">Detalhes</button>
+      <button type="button" class="ds-tabs-painel__item hidden" data-painel-aba="atividade" data-on-click="ui.chamar" data-chamada-click="rsaPainelMudarAba('atividade')">Atividade</button>
       <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_riscos_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
     <div class="ds-painel-lateral__corpo" id="rsa-painel-corpo"></div>
@@ -1166,10 +1100,12 @@ var RSA_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-a
 // O mais grave de todos também vai ao celular (toma o lugar do prazo na 1ª linha).
 var RSA_GRAVIDADE = ['danger', 'warning', 'pending', 'info', 'success', 'neutral'];
 function rsaAvisoCelula(i, col) {
-  var a = i.avisos && i.avisos[col];
-  return a ? '<div class="ds-aviso-item ' + RSA_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
+  var a = (col === 'nome' && rsaRevAviso(i)) || (i.avisos && i.avisos[col]);
+  return a ? '<div class="ds-aviso-item ' + RSA_AVISO[a.tom] + ' ds-tabela__so-desktop" data-title="' + escapeHtml(a.texto) + '">' + escapeHtml(a.texto) + '</div>' : '';
 }
 function rsaAvisoMobile(i) {
+  var recusa = rsaRevRecusa(i.id);
+  if (recusa) return { tom: recusa.tom, t: recusa.texto };
   var todos = Object.keys(i.avisos || {}).map(function(c) { return i.avisos[c]; });
   todos.sort(function(a, b) { return RSA_GRAVIDADE.indexOf(a.tom) - RSA_GRAVIDADE.indexOf(b.tom); });
   return todos.length ? { tom: todos[0].tom, t: todos[0].texto } : null;
@@ -1193,7 +1129,7 @@ var _rsaIniciada = false;   // initAbaRiscos roda uma vez por montagem da aba (o
 function rsaNiveisDecrescente() { return _rscEscala.niveis.slice().reverse(); }
 function rsaNiveisRotulos() { return rsaNiveisDecrescente().map(function(n) { return n.rotulo; }); }
 
-// Campos que o revisor pode recusar num risco: os de PARECER_CAMPOS_RECUSAVEIS.RISCO (servidor, que confere cada um). O nome não entra: item recusado sempre tem o título riscado.
+// Campos que o revisor pode recusar num risco: os de PARECER_CAMPOS_RECUSAVEIS.RISCO (servidor, que confere cada um). O nome não entra: só fica riscado quando a recusa é do item inteiro.
 var RSA_CAMPOS = [{ k: 'Elementos', r: 'Elementos' }, { k: 'NaturezasRisco', r: 'Natureza' }, { k: 'ApetiteRisco', r: 'Apetite ao risco' }, { k: 'Probabilidade', r: 'Probabilidade' },
   { k: 'Impacto', r: 'Impacto' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'ContribuiPara', r: 'Contribui para' }];
 function rsaCampoValor(i, k) {
@@ -1203,13 +1139,7 @@ function rsaCampoValor(i, k) {
     ContribuiPara: sup.map(function(c) { return c.risco; }).join('; ') }[k] || '';
 }
 // Campos recusáveis de uma ação de tratamento (PARECER_CAMPOS_RECUSAVEIS.TRATAMENTO)
-var RSA_CAMPOS_ACAO = [{ k: 'Natureza', r: 'Natureza' }, { k: 'Descricao', r: 'Detalhamento' }, { k: 'Periodicidade', r: 'Periodicidade' }, { k: 'Riscos', r: 'Riscos e alvos' }, { k: 'Responsaveis', r: 'Responsável' }];
-function rsaAcaoCampoValor(t, k) {
-  return { Natureza: t.natureza, Descricao: t.descricao, Periodicidade: [_riscoPeriodicidade(t), t.dataReferenciaFmt ? 'até ' + t.dataReferenciaFmt : ''].filter(Boolean).join(' · '),
-    Riscos: (t.riscos || []).map(function(l) { var alvo = l.idCausa ? l.causaTexto : l.idConsequencia ? l.consequenciaTexto : ''; return l.risco + (alvo ? ' (' + alvo + ')' : ''); }).join('; '),
-    Responsaveis: (t.responsaveis || []).map(function(x) { return nomeRespExibicao(x.nome, x.tipo); }).join('; ') }[k] || '';
-}
-function rsaCampoRotulo(k) { return (RSA_CAMPOS.concat(RSA_CAMPOS_ACAO).filter(function(c) { return c.k === k; })[0] || { r: k }).r; }
+function rsaCampoRotulo(k) { return (RSA_CAMPOS.filter(function(c) { return c.k === k; })[0] || { r: k }).r; }
 
 // Itens da lista a partir dos riscos do plano (_riscosCache, de apiGetAbaRiscos): o que cada componente da linha lê. Refeito a cada carga ou gravação.
 // Prioridade (ordem padrão): pendente de tratamento, fora do apetite, o resto; dentro, o nível mais alto primeiro e depois o nome.
@@ -1217,7 +1147,7 @@ function _rsaMapear() {
   var podeEditar = _rscPodeEditar();
   return _riscosCache.map(function(r) {
     var pend = _riscoPendente(r), cob = _riscoCobertura(r), resps = r.responsaveis || [], avisos = {}, alerta = null;
-    var nivel = r.nivel || { id: '', rotulo: '—', cor: 'warning' };
+    var nivel = r.nivel || { id: '', rotulo: UI_VAZIO, cor: 'warning' };
     if (pend && podeEditar) alerta = { tom: 'danger', texto: 'Sem ação', acao: 'Definir tratamento', icone: 'add' };
     else if (pend) avisos.nome = { tom: 'danger', texto: 'Sem ação de tratamento' };   // quem não edita vê o caso, sem a ação
     else if (cob.descobertas) avisos.nome = { tom: 'warning', texto: cob.descobertas + (cob.descobertas === 1 ? ' causa sem ação' : ' causas sem ação') };
@@ -1226,8 +1156,8 @@ function _rsaMapear() {
       id: String(r.id), nome: r.risco || '', nivel: nivel.id, corNivel: nivel.cor, status: nivel.rotulo, tipo: nivel.rotulo,   // tipo = o nível, à esquerda da 1ª linha do celular
       resp: resps[0] ? resps[0].nome : '', respTipo: resps[0] ? resps[0].tipo : '', respAdic: resps.slice(1).map(function(x) { return x.nome; }),
       respNomes: resps.map(function(x) { return x.nome; }), naturezas: r.naturezasRisco || [], elementos: r.elementos || [], superiores: (r.contribuiPara || []).length,
-      pi: r.idProbabilidade + '|' + r.idImpacto, prazo: (r.probabilidade || '—') + ' × ' + String(r.impacto || '—').toLowerCase(),
-      prazoTitulo: 'Probabilidade ' + String(r.probabilidade || '—').toLowerCase() + ', impacto ' + String(r.impacto || '—').toLowerCase(),
+      pi: r.idProbabilidade + '|' + r.idImpacto, prazo: (r.probabilidade || UI_VAZIO) + ' × ' + String(r.impacto || UI_VAZIO).toLowerCase(),
+      prazoTitulo: 'Probabilidade ' + String(r.probabilidade || UI_VAZIO).toLowerCase() + ', impacto ' + String(r.impacto || UI_VAZIO).toLowerCase(),
       ordPrioridade: _riscoPrioridadePeso(r) * 10 - posNivel, ordNivel: posNivel * 1000 + pesoP * pesoI, ordPi: pesoP * 100 + pesoI,
       foraApetite: r.foraApetite === true,
       textoBusca: ((r.risco || '') + ' ' + (r.causas || []).concat(r.consequencias || []).map(function(p) { return p.texto || ''; }).join(' ')).toLowerCase(),
@@ -1239,7 +1169,7 @@ function _rsaMapear() {
 function rsaAtualizar() {
   estadoAbaRiscos.itens = _rsaMapear();
   if (_rsaIniciada) { rsaPublicarAcoes(); rsaRender(); } else initAbaRiscos();
-  if (rsaPainelId) { if (_riscoPorId(rsaPainelId)) rsaDetalhes(rsaPainelId); else rsaDetalhesFechar(); }
+  if (rsaPainelId) { if (_riscoPorId(rsaPainelId)) rsaDetalhes(rsaPainelId, rsaPainelAba); else rsaDetalhesFechar(); }
   _rsaAreaNaGaveta();
 }
 // Celular: a área aberta na gaveta do item acompanha cada mudança e releitura (a da lista já se redesenhou com ela)
@@ -1478,8 +1408,6 @@ function _rsaSelos(elementos, superiores) {
 function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
   pag.slice(inicio).forEach(function(i, k) {
     k += inicio;
-    var avisoAcoes = rsaRevAvisoFilhos(i.id);
-    if (avisoAcoes) i = Object.assign({}, i, { avisos: { nome: avisoAcoes } });   // na revisão, o que as ações do risco pedem toma o lugar do aviso comum
     var sel = rsaSel.tem(i.id);
     var acoes = acoesLinhaHTML('rsa-' + i.id, _rsaAcoes(i), { titulo: i.nome });
     var prazo = '<div class="ds-texto-leve" data-title="' + escapeHtml(i.prazoTitulo) + '">' + escapeHtml(i.prazo) + '</div>';
@@ -1489,8 +1417,8 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     var vigMob = '';
     vigMob = escapeHtml(i.prazo);
     if (avisoMob) vigMob = '<span class="ds-aviso-item ' + RSA_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
-    var rec = rsaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o título já é riscado em todo item recusado
-    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : '<span class="ds-texto-leve">—</span>';
+    var rec = rsaRevCamposRecusados(i.id);   // campos que o revisor recusou: riscados; o nome só é riscado quando o item foi recusado por inteiro
+    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdic) : uiVazioHTML();
     resp = rsaRiscar(rec, 'Responsaveis', resp);
     var stBadge = uiBadgeHTML(i.status, RSC_COR_PONTO[i.corNivel]);   // nível do risco: neutro com a bolinha do nível; cor cheia só no alerta
     var tipoHtml = '<span class="ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';
@@ -1498,7 +1426,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     var piRecusado = rec.indexOf('Probabilidade') > -1 || rec.indexOf('Impacto') > -1;   // nível e última coluna vêm de probabilidade × impacto: recusar um dos dois os risca
     if (piRecusado) tipoHtml = tipoHtml.replace(/^<span/, '<span data-recusado');
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
-    if (piRecusado) tdVig = tdVig.replace(/^<td/, '<td data-recusado');
+    if (piRecusado && !rsaRevRecusa(i.id)) tdVig = tdVig.replace(/^<td/, '<td data-recusado');
     var linha4 = '';   // 4ª linha do celular
     linha4 = rsaRevLinha4(i) || linha4;
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
@@ -1533,7 +1461,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
       + celSeta
       + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
       + tipoHtml
-      + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(i.nome) + '">'
+      + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + (rsaRevEstado(i.id).st === 'RECUSADO' ? rsaRevCartaoAttr(i.id, true) + mrvNomeRecusadoAttr(rsaRevEstado(i.id)) : ' data-title="' + escapeHtml(i.nome) + '"') + '>'
       + escapeHtml(i.nome) + '</div>'
       + rsaAvisoCelula(i, 'nome')
       + '</div>'
@@ -1550,7 +1478,7 @@ function _rsaAnexarLinhas(tbody, pag, inicio, colunas) {
     // 3ª linha do celular: alerta (só o de fato), responsável e naturezas (o nível está na 1ª linha)
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + RSA_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
-    if (i.resp) metaItens.push(resp);   // campo vazio: "—" na web; no celular a 3ª linha não o mostra
+    if (i.resp) metaItens.push(resp);   // campo vazio: "Não definido" na web; no celular a 3ª linha não o mostra
     if (elemSelos) metaItens.push(elemSelos);
     i.naturezas.forEach(function(n) { metaItens.push(rsaRiscar(rec, 'NaturezasRisco', '<span class="ds-badge ds-badge--neutral">' + escapeHtml(n) + '</span>')); });
     if (rsaRev) metaItens = rsaRevMeta(i.id, metaItens);
@@ -1578,7 +1506,7 @@ function _rsaAplicarAbertos() {
 }
 // O que vai na área de detalhe do item: na web abaixo da linha e, com a área na gaveta, no celular dentro dela
 // A área do risco: causas, consequências e ações de tratamento, três colunas independentes numa só subtabela (CausasConsequencias.colunas). Causas e consequências
-// se editam na própria linha; a ação abre no modal. Na revisão do plano cada item das três colunas tem a sua decisão.
+// se editam na própria linha; a ação abre no modal. Na revisão do plano a decisão é só do risco: o que ela apontou fica riscado.
 var RSA_LISTAS = {
   causas: { escopo: 'rsa-causas', titulo: 'Causas', adicionar: 'Adicionar causa', rotulo: 'causa', rota: 'Causa', alvo: 'C:' },
   consequencias: { escopo: 'rsa-consequencias', titulo: 'Consequências', adicionar: 'Adicionar consequência', rotulo: 'consequência', rota: 'Consequencia', alvo: 'Q:' }
@@ -1588,7 +1516,7 @@ function _rsaColunasHTML(r) {
   return CausasConsequencias.colunas({
     escopo: 'rsa', chave: String(r.id), causas: r.causas || [], consequencias: r.consequencias || [], editavel: _rscPodeEditar(),
     acoes: { cabecalho: 'Ações', itens: (r.tratamentos || []).map(function(t) { return { id: t.id, texto: t.acao }; }), vazio: 'Sem ação', rotuloNova: 'Nova ação', aoNova: "riscosNovaAcaoTratamento('" + id + "')" },
-    decisao: rsaRev ? rsaRevDecisaoItem : null
+    decisao: rsaRev ? function(lista, item) { return rsaRevParteNaTela(r.id, RSA_REV_LISTAS[lista], item); } : null
   });
 }
 // Repinta a subtabela do risco (na linha aberta e na gaveta) depois de gravar
@@ -1604,7 +1532,7 @@ function _rsaListasRepintar(idRisco) {
 function _rsaListaGravada(tipo, idRisco, res) {
   var r = _riscoPorId(idRisco);
   if (r && res && res[tipo]) r[tipo] = res[tipo];
-  if (rsaPainelId && String(rsaPainelId) === String(idRisco)) rsaDetalhes(rsaPainelId);
+  if (rsaPainelId && String(rsaPainelId) === String(idRisco)) rsaDetalhes(rsaPainelId, rsaPainelAba);
 }
 Object.keys(RSA_LISTAS).forEach(function(tipo) {
   var L = RSA_LISTAS[tipo];
@@ -1622,9 +1550,9 @@ Object.keys(RSA_LISTAS).forEach(function(tipo) {
     aoMudar: function(id) { _rsaListasRepintar(id); }
   });
 });
-// A ação na subtabela: clicar abre o modal (pela etapa Recusas, se é a correção de uma recusada); excluir é o mesmo do painel
+// A ação na subtabela: clicar abre o modal; excluir é o mesmo do painel
 CausasConsequencias.registrar('rsa-acoes', {
-  aoEditar: function(idRisco, idAcao) { if (rsaRevPodeCorrigir('T' + idAcao)) rsaRevCorrigir('T' + idAcao); else riscosEditarAcaoTratamento(idAcao); },
+  aoEditar: function(idRisco, idAcao) { riscosEditarAcaoTratamento(idAcao); },
   excluir: function(idRisco, idAcao) { riscosExcluirAcaoTratamento(idAcao); },
   aoMudar: function(id) { _rsaListasRepintar(id); }
 });
@@ -1720,7 +1648,7 @@ function _rsaResumoBase(ignorar) {
 }
 function _rsaPiRotulo(pi) {
   var p = pi.split('|'), pr = _rscEscala.probabilidade.filter(function(d) { return d.id === p[0]; })[0], im = _rscEscala.impacto.filter(function(d) { return d.id === p[1]; })[0];
-  return (pr ? pr.rotulo : '—') + ' × ' + (im ? im.rotulo : '—').toLowerCase();
+  return (pr ? pr.rotulo : UI_VAZIO) + ' × ' + (im ? im.rotulo : UI_VAZIO).toLowerCase();
 }
 function _rsaMatrizHTML() {
   var cont = {}, e = estadoAbaRiscos, html = '';
@@ -1812,13 +1740,17 @@ function rsaLimparFiltros() {
 
 // ---- Painel lateral de detalhes do risco (.ds-painel-lateral): no computador, à direita; no celular, ocupa a tela inteira (nunca a gaveta).
 // Os dados são os que a aba já carregou (apiGetAbaRiscos). Um painel por vez: abrir este fecha o do plano, e o do plano (ou de outro app) fecha este.
-var rsaPainelId = null;
-function rsaDetalhes(id) {
+var rsaPainelId = null, rsaPainelAba = 'detalhes';
+function rsaPainelMudarAba(aba) { rsaDetalhes(rsaPainelId, aba); }
+function rsaRevAtividade(id) { rsaDetalhes(id, 'atividade'); }
+function rsaDetalhes(id, aba) {
   var r = _riscoPorId(id);
   if (!r) return;
   if (typeof fecharPainelDetalhes === 'function') fecharPainelDetalhes();
   rsaPainelId = String(id);
-  uiRepintar(function() { document.getElementById('rsa-painel-corpo').innerHTML = _rsaDetalhesHTML(r); });
+  rsaPainelAba = rsaRev && aba === 'atividade' ? 'atividade' : 'detalhes';
+  uiPainelAbas('rsa-painel', rsaPainelAba, !!rsaRev);
+  uiRepintar(function() { document.getElementById('rsa-painel-corpo').innerHTML = rsaPainelAba === 'atividade' ? rsaRevAtividadeHTML(id) : _rsaDetalhesHTML(r); });
   var p = document.getElementById('rsa-painel');
   p.classList.add('is-aberto');
   p.setAttribute('aria-hidden', 'false');
@@ -1835,48 +1767,39 @@ function _rsaTratamentoHTML(t, idRisco, podeEditar) {
   var meta = [_riscoPeriodicidade(t), t.dataReferenciaFmt ? 'até ' + t.dataReferenciaFmt : '',
     resp ? nomeRespExibicao(resp.nome, resp.tipo) + ((t.responsaveis || []).length > 1 ? ' +' + (t.responsaveis.length - 1) : '') : ''].filter(Boolean).join(' · ');
   var idt = escapeJsAttr(String(t.id));
-  var menu = (podeEditar ? [
+  var menu = podeEditar ? [
     { icone: 'edit', rotulo: 'Editar ação', onclick: "riscosEditarAcaoTratamento('" + idt + "')", principal: true },
     { icone: 'delete', rotulo: 'Excluir ação', onclick: "riscosExcluirAcaoTratamento('" + idt + "')", principal: true, perigo: true }
-  ] : []).concat(rsaRevAcaoMenu(String(t.id)));
+  ] : [];
   var acoes = menu.length ? acoesLinhaHTML('rsa-trat-' + t.id, menu) : '';
-  var ch = 'T' + t.id, rec = rsaRevCamposRecusados(ch), recusada = !!rsaRev && rsaRevEstado(ch).st === 'RECUSADO';
-  var meta2 = function(campo, texto) { return rsaRiscar(rec, campo, '<span class="ds-painel-lateral__item-meta">' + escapeHtml(texto) + '</span>'); };
+  var recusada = rsaRevApontou(idRisco, 'TRATAMENTO:' + t.id);
+  var meta2 = function(texto) { return '<span class="ds-painel-lateral__item-meta">' + escapeHtml(texto) + '</span>'; };
   return '<div class="ds-painel-lateral__item"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><div class="ds-painel-lateral__item-corpo">'
     + '<span class="ds-painel-lateral__item-titulo"' + (recusada ? ' data-recusado' : '') + '>' + escapeHtml(t.acao || '') + '</span>'
-    + (t.natureza ? meta2('Natureza', t.natureza) : '')
-    + (t.descricao ? meta2('Descricao', t.descricao) : '')
-    + (meta ? meta2(rec.indexOf('Responsaveis') > -1 ? 'Responsaveis' : 'Periodicidade', meta) : '')
-    + meta2('Riscos', _rsaAlvoTxt(t, idRisco))
-    + rsaRevAcaoHTML(String(t.id))
+    + (t.natureza ? meta2(t.natureza) : '')
+    + (t.descricao ? meta2(t.descricao) : '')
+    + (meta ? meta2(meta) : '')
+    + meta2(_rsaAlvoTxt(t, idRisco))
     + '</div>' + acoes + '</div>';
 }
 // seções do painel: rótulo/valor em linhas; causas, consequências e as ações de tratamento (o painel é onde se edita ou exclui uma ação)
 function _rsaDetalhesHTML(r) {
-  var rec = rsaRevCamposRecusados(String(r.id)), recusado = !!rsaRev && rsaRevEstado(String(r.id)).st === 'RECUSADO';
-  var linha = function(rotulo, valor, html, campo) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor"' + ((campo === true ? recusado : rec.indexOf(campo) > -1) ? ' data-recusado' : '') + '>' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
+  var rec = rsaRevCamposRecusados(String(r.id)), noNome = mrvNomeRecusadoAttr(rsaRevEstado(String(r.id)));   // o nome (campo true) só é riscado na recusa do item inteiro
+  var linha = function(rotulo, valor, html, campo) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor"' + (campo === true ? noNome : rec.indexOf(campo) > -1 ? ' data-recusado' : '') + '>' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
   var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
-  // causa e consequência: na revisão, cada uma é uma linha com os ícones de decisão ao lado do texto (ou o parecer, no plano devolvido)
-  var lista = function(itens, nome) {
-    return itens.map(function(p) {
-      var texto = '<p class="ds-painel-lateral__texto">' + escapeHtml(p.texto) + '</p>';
-      if (!rsaRev) return texto;
-      var d = rsaRevDecisaoItem(nome, p), st = rsaRevEstado((nome === 'causas' ? 'C' : 'Q') + p.id).st;
-      if (d.recusado) texto = texto.replace('<p', '<p data-recusado');
-      return '<div class="ds-painel-lateral__item"><div class="ds-painel-lateral__item-corpo">' + texto + (d.correcao ? d.correcao.html : '') + '</div>'
-        + (rsaRevEmAnalise() || st === 'APROVADO' || st === 'RECUSADO' ? d.html : '') + '</div>';
-    }).join('');
+  var lista = function(itens, tipo) {
+    return itens.map(function(p) { return '<p class="ds-painel-lateral__texto"' + (rsaRevApontou(r.id, tipo + ':' + p.id) ? ' data-recusado' : '') + '>' + escapeHtml(p.texto) + '</p>'; }).join('');
   };
-  var idRisco = String(r.id), idj = escapeJsAttr(idRisco), podeEditar = _rscPodeEditar(), nivel = r.nivel || { rotulo: '—', cor: 'warning' };
+  var idRisco = String(r.id), idj = escapeJsAttr(idRisco), podeEditar = _rscPodeEditar(), nivel = r.nivel || { rotulo: UI_VAZIO, cor: 'warning' };
   var trats = r.tratamentos || [], resps = (r.responsaveis || []);
   var acoes = trats.map(function(t) { return _rsaTratamentoHTML(t, idRisco, podeEditar); }).join('')
     || '<div class="ds-painel-lateral__item ds-painel-lateral__item--vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span>Sem ação de tratamento</div>';
   var nova = podeEditar ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="riscosNovaAcaoTratamento(\'' + idj + '\')"><span class="material-symbols-outlined" aria-hidden="true">add</span>Ação de tratamento</button></div>' : '';
   var superiores = (r.contribuiPara || []).map(function(c) { return c.risco + (c.nomeCurtoPlano ? ' (' + c.nomeCurtoPlano + ')' : '') + (c.semEfeito ? ' · sem efeito' : ''); }).join('; ');
   var q = "'" + idj + "'";
-  var revisao = !rsaRev ? '' : uiRevisaoPainelHTML({ id: 'rsa-rev-' + idRisco, estado: rsaRevEstado(idRisco), emAnalise: rsaRevEmAnalise(), campoRotulo: rsaCampoRotulo,
+  var revisao = !rsaRev ? '' : uiRevisaoPainelHTML({ id: 'rsa-rev-' + idRisco, estado: rsaRevEstado(idRisco), corrigido: mrvCorrigido(rsaRev, rsaRevEstado(idRisco)), emAnalise: rsaRevEmAnalise(), campoRotulo: function(k) { return rsaRevPontoRotulo(idRisco, k); },
     botoesPend: rsaRevBotoesPend(q), corrigir: rsaRevPodeCorrigir(idRisco) ? rsaRevBotaoCorrigir(q) : '',
-    aprovar: 'rsaRevAprovar(' + q + ')', recusar: 'rsaRevRecusar(' + q + ')', atividade: 'rsaRevAtividade(' + q + ')' });
+    aprovar: 'rsaRevAprovar(' + q + ')', recusar: 'rsaRevRecusar(' + q + ')', parecer: rsaRevCartao(idRisco) ? 'rsaRevParecer(' + q + ')' : '' });
   return revisao + secao('Sobre o risco',
       linha('Risco', r.risco, '', true)
       + linha('Elementos', _riscoElementosTxt(r), '', 'Elementos')
@@ -1887,224 +1810,137 @@ function _rsaDetalhesHTML(r) {
       + linha('Natureza', (r.naturezasRisco || []).join('; '), '', 'NaturezasRisco')
       + linha('Contribui para', superiores, '', 'ContribuiPara')
       + linha('Responsável', resps.length ? 'x' : '', resps.length ? uiRespHTML(resps[0].nome, resps[0].tipo, resps.slice(1).map(function(x) { return x.nome; })) : '', 'Responsaveis'))
-    + secao('Causas', lista(r.causas || [], 'causas'))
-    + secao('Consequências', lista(r.consequencias || [], 'consequencias'))
+    + secao('Causas', lista(r.causas || [], 'CAUSA'))
+    + secao('Consequências', lista(r.consequencias || [], 'CONSEQUENCIA'))
     + secao('Tratamento · ' + trats.length + (trats.length === 1 ? ' ação' : ' ações'), acoes + nova);
 }
 
 // ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
 // O revisor aprova ou recusa cada item (recusar não remove: devolve com o que mudar). O ESTADO É DA CASCA (o detalhe do plano): ela lê a revisão do plano
 // inteiro (apiGetRevisaoItens) e a entrega à aba, que só desenha a decisão de cada item do seu tipo e grava por apiRevisarItens. A faixa da revisão e os
-// trâmites (Devolver, Aprovar, Reenviar) são da casca, nunca da aba (docs/especificacoes/revisao_item_a_item.md, "Faixa única do plano").
-var RSA_REV_MOTIVO_MAX = 300;
-// Os itens desta aba na revisão são os riscos, as causas, as consequências e as ações de tratamento. A CHAVE de um risco é o id; a dos outros, uma letra + id
-// (a ação é julgada uma vez, mesmo ligada a vários riscos). Estado, decisão, motivo, parecer e atividade valem para todos pela chave.
-var RSA_REV_TIPOS = { RISCO: '', CAUSA: 'C', CONSEQUENCIA: 'Q', TRATAMENTO: 'T' };
-var RSA_REV_NOME = { RISCO: 'item', CAUSA: 'causa', CONSEQUENCIA: 'consequência', TRATAMENTO: 'ação' };
-function rsaRevTipo(ch) { return { C: 'CAUSA', Q: 'CONSEQUENCIA', T: 'TRATAMENTO' }[String(ch).charAt(0)] || 'RISCO'; }
-function rsaRevEhAcao(ch) { return rsaRevTipo(ch) === 'TRATAMENTO'; }
-function rsaRevAcao(ch) { return _rscTratamentos.filter(function(t) { return 'T' + t.id === String(ch); })[0]; }
-// causa ou consequência pela chave: { risco, item }
-function rsaRevItemDaLista(ch) {
-  var lista = rsaRevTipo(ch) === 'CAUSA' ? 'causas' : 'consequencias', achado = null;
-  _riscosCache.forEach(function(r) { (r[lista] || []).forEach(function(x) { if (String(ch).slice(1) === String(x.id)) achado = { risco: r, item: x, lista: lista }; }); });
-  return achado;
+// trâmites (Devolver, Aprovar, Submeter) são da casca, nunca da aba (docs/especificacoes/revisao_item_a_item.md, "Faixa única do plano").
+// A decisão é só do risco: a causa, a consequência e a ação que precisam mudar são apontadas na recusa dele, junto dos campos (`partes` do parecer, "CAUSA:12").
+var RSA_REV_LISTAS = { causas: 'CAUSA', consequencias: 'CONSEQUENCIA', acoes: 'TRATAMENTO' };
+// as partes do risco hoje: [{ k: 'CAUSA:12', rotulo, valor }]
+function rsaRevPartes(idRisco) {
+  var r = _riscoPorId(idRisco) || {}, parte = function(tipo, rotulo, texto) { return function(x) { return { k: tipo + ':' + x.id, rotulo: rotulo, valor: x[texto] }; }; };
+  return (r.causas || []).map(parte('CAUSA', 'Causa', 'texto')).concat((r.consequencias || []).map(parte('CONSEQUENCIA', 'Consequência', 'texto')), (r.tratamentos || []).map(parte('TRATAMENTO', 'Ação', 'acao')));
 }
-function rsaRevRotulo(ch, aprovado) { return (aprovado ? 'Aprovad' : 'Recusad') + (rsaRevTipo(ch) === 'RISCO' ? 'o' : 'a'); }
-// as chaves do que está dentro de um risco: causas, consequências e ações
-function rsaRevFilhos(idRisco) {
-  var r = _riscoPorId(idRisco) || {};
-  return (r.causas || []).map(function(c) { return 'C' + c.id; })
-    .concat((r.consequencias || []).map(function(c) { return 'Q' + c.id; }), (r.tratamentos || []).map(function(t) { return 'T' + t.id; }));
+function rsaRevApontou(idRisco, parte) { var e = rsaRevEstado(String(idRisco)); return e.st === 'RECUSADO' && !!e.p && e.p.partes.indexOf(parte) > -1 && e.p.feitos.indexOf(parte) < 0; }   // a já corrigida deixa de ser riscada
+// a parte na subtabela: riscada se a recusa deste risco a apontou (o cartão diz por quê); a ação apontada só em outro risco traz um aviso com o nome dele
+function rsaRevParteNaTela(idRisco, tipo, item) {
+  var parte = tipo + ':' + item.id, id = String(idRisco);
+  if (rsaRevApontou(id, parte)) return { recusado: true, cartao: "rsaRevCartao('" + id + "', '" + parte + "')" };
+  var outro = tipo === 'TRATAMENTO' ? _riscosCache.filter(function(r) { return rsaRevApontou(r.id, parte); })[0] : null;
+  return outro ? { sob: '<span class="ds-aviso-item ds-aviso-item--danger"' + uiCartaoAttr("rsaRevCartao('" + outro.id + "', '" + parte + "')") + '>Recusada em ' + escapeHtml(outro.risco) + '</span>' } : null;
 }
-// botões só com ícone antes do texto, na subtabela: sem decisão, os dois; decidido, o escolhido (abre o parecer) e, no hover, o contrário
-function rsaRevDecisaoItem(lista, item) {
-  var ch = { causas: 'C', consequencias: 'Q', acoes: 'T' }[lista] + item.id, st = rsaRevEstado(ch).st, q = "'" + ch + "'";
-  if (rsaRev.devolvida) return { html: '', recusado: st === 'RECUSADO', correcao: st === 'RECUSADO' ? rsaRevCorrecao(ch) : null };   // devolvido: sem ícones; o recusado traz o parecer escrito
-  var revisa = rsaRevEmAnalise(), decidido = st === 'APROVADO' || st === 'RECUSADO';
-  var botao = function(aprovar) {
-    var escolhido = decidido && (st === 'APROVADO') === aprovar;
-    var rotulo = escolhido ? rsaRevRotulo(ch, aprovar) + ': ver o parecer' : aprovar ? 'Aprovar' : 'Recusar';
-    var chamada = escolhido ? 'rsaRevParecer(' + q + ')' : (aprovar ? 'rsaRevAprovar(' : 'rsaRevRecusar(') + q + ')';
-    var classe = !escolhido && !revisa ? ' ds-decisao__vazio' : !escolhido && decidido ? ' ds-decisao__outra' : '';
-    return '<button type="button" class="ds-btn ' + (aprovar ? 'ds-btn--pendencia-rb' : 'ds-btn--pendencia-re') + ' ds-btn--sm' + classe + '" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(chamada) + '" data-title="' + rotulo + '" aria-label="' + rotulo + '"><span class="material-symbols-outlined" aria-hidden="true">' + (aprovar ? 'check' : 'cancel') + '</span></button>';
-  };
-  return { html: '<span class="ds-decisao ds-decisao--icones">' + botao(true) + botao(false) + '</span>', recusado: st === 'RECUSADO' };
-}
-// item recusado num plano devolvido: o parecer escrito junto dele, cortado numa linha; "ver mais" abre o texto inteiro ali mesmo (uiMotivoHTML)
-function rsaRevCorrecao(ch) {
-  var p = rsaRevEstado(ch).p || {}, campos = (p.campos || []).map(rsaCampoRotulo).join(', ');
-  var motivo = (campos ? campos + ': ' : '') + (p.motivo || 'Sem motivo informado');
-  return { quem: 'Recusad' + (rsaRevTipo(ch) === 'RISCO' ? 'o' : 'a') + ' por ' + p.quem + ' em ' + p.q, motivo: motivo,
-    html: uiMotivoHTML(motivo) };
-}
-var rsaRev = null;   // { aplicavel, podeRevisar, devolvida, obrigatorio, itens: { id: item do servidor }, motivo }
+var rsaRev = null;   // { aplicavel, podeRevisar, devolvida, itens: { id: item do servidor } }
 // A casca entrega o estado (formato de apiGetRevisaoItens; null fora da revisão) pelo receptor registrado em detRevisaoRegistrar
 function rsaRevReceber(rev) {
   if (!rev || (!rev.aplicavel && !rev.devolvida)) { rsaRev = null; estadoAbaRiscos.decisao = ''; }
   else {
     var itens = {};
-    (rev.itens || []).forEach(function(i) { if (RSA_REV_TIPOS[i.tipo] !== undefined) itens[RSA_REV_TIPOS[i.tipo] + i.id] = i; });
-    rsaRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, obrigatorio: !!rev.motivoObrigatorio, itens: itens, motivo: null };
+    (rev.itens || []).forEach(function(i) { if (i.tipo === 'RISCO') itens[i.id] = i; });
+    rsaRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, itens: itens };
   }
   if (estadoAbaRiscos._rolagem) { rsaRender(); _rsaAreaNaGaveta(); }   // a casca pode entregar antes de a aba iniciar: aí o init desenha com o estado guardado
-  if (rsaPainelId && _riscoPorId(rsaPainelId)) rsaDetalhes(rsaPainelId);   // o painel aberto mostra a decisão do risco, das causas, consequências e ações
+  if (rsaPainelId && _riscoPorId(rsaPainelId)) rsaDetalhes(rsaPainelId, rsaPainelAba);   // o painel aberto mostra a decisão do risco
 }
 function rsaRevEmAnalise() { return !!rsaRev && rsaRev.aplicavel && rsaRev.podeRevisar; }
 function rsaRevNomeItem(id) {
-  var tipo = rsaRevTipo(id);
-  if (tipo === 'TRATAMENTO') return (rsaRevAcao(id) || {}).acao || 'Ação';
-  if (tipo !== 'RISCO') return ((rsaRevItemDaLista(id) || {}).item || {}).texto || 'Item';
   return (estadoAbaRiscos.itens.filter(function(x) { return x.id === String(id); })[0] || {}).nome || 'Item';
 }
 // parecer do servidor no formato da tela: decisão, motivo, campos recusados, quem e quando
-function _rsaRevParecer(p) { return p ? { dec: p.decisao, motivo: p.motivo || '', campos: p.recusados || [], quem: p.por || '', q: p.em || '' } : null; }
+function _rsaRevParecer(p) { return p ? { dec: p.decisao, motivo: p.motivo || '', campos: p.recusados || [], partes: (p.partes || []).map(function(x) { return x.tipo + ':' + x.id; }), feitos: p.corrigidos || [], quem: p.por || '', q: p.em || '', fase: p.fase || '' } : null; }
 // estado do item: PENDENTE, ALTERADO (mudou depois de julgado), APROVADO ou RECUSADO, com o parecer que vale
 function rsaRevEstado(id) {
   var i = rsaRev && rsaRev.itens[String(id)];
   return i ? { st: i.estado, p: _rsaRevParecer(i.parecer) } : { st: 'PENDENTE', p: null };
 }
 function rsaRevDecidido(id) { var t = rsaRevEstado(id).st; return t === 'APROVADO' || t === 'RECUSADO'; }
-// a decisão da revisão (A revisar / Recusados / Aprovados) é um filtro da "Situação", como o status do item; só existe com a revisão aberta
-var RSA_REV_DECISOES = [['PENDENTE', 'A revisar', 'pending_actions'], ['RECUSADO', 'Recusados', 'cancel'], ['APROVADO', 'Aprovados', 'check_circle']];
+// a decisão da revisão (A decidir / Recusados / Aprovados) é um filtro da "Situação", como o status do item; só existe com a revisão aberta
+var RSA_REV_DECISOES = [['PENDENTE', 'A decidir', 'pending_actions'], ['RECUSADO', 'Recusados', 'cancel'], ['APROVADO', 'Aprovados', 'check_circle']];
 function rsaRevPassa(i) {
   var d = estadoAbaRiscos.decisao;
   if (!d || !rsaRev) return true;
-  // o risco passa pelo que ele pede ou pelo que algo dentro dele pede: causa, consequência e ação só se decidem dentro do risco
-  return [i.id].concat(rsaRevFilhos(i.id)).some(function(ch) {
-    var t = rsaRevEstado(ch).st;
-    return d === 'PENDENTE' ? (t === 'PENDENTE' || t === 'ALTERADO') : t === d;
-  });
-}
-// aviso sob o nome do risco: o que há de recusado dentro dele ou, para quem revisa, o que ainda está sem decisão (causas, consequências e ações)
-function rsaRevAvisoFilhos(idRisco) {
-  if (!rsaRev) return null;
-  var filhos = rsaRevFilhos(idRisco);
-  var conta = function(chaves, um, varios) {
-    var tipos = chaves.map(rsaRevTipo), unico = tipos.every(function(t) { return t === tipos[0]; });
-    var nome = !unico ? (chaves.length === 1 ? 'item' : 'itens') : chaves.length === 1 ? RSA_REV_NOME[tipos[0]] : { CAUSA: 'causas', CONSEQUENCIA: 'consequências', TRATAMENTO: 'ações' }[tipos[0]];
-    return chaves.length + ' ' + nome + ' ' + (unico ? um : um.replace(/a(s?)$/, 'o$1'));
-  };
-  var recusados = filhos.filter(function(ch) { return rsaRevEstado(ch).st === 'RECUSADO'; });
-  if (recusados.length) return { tom: 'danger', texto: conta(recusados, recusados.length === 1 ? 'recusada' : 'recusadas') };
-  var pendentes = rsaRevEmAnalise() ? filhos.filter(function(ch) { return rsaRevEstado(ch).st !== 'APROVADO'; }) : [];
-  return pendentes.length ? { tom: 'info', texto: conta(pendentes, 'a revisar') } : null;
-}
-// decisão da ação no painel do risco: o motivo e Corrigir (devolvida), o parecer (decidida) ou Aprovar/Recusar (a revisar)
-function rsaRevAcaoHTML(idTratamento) {
-  if (!rsaRev) return '';
-  var ch = 'T' + idTratamento, e = rsaRevEstado(ch), q = "'" + ch + "'", decidida = e.st === 'APROVADO' || e.st === 'RECUSADO', saida = '';
-  if (rsaRev.devolvida && e.st === 'RECUSADO') return rsaRevCorrecao(ch).html + (rsaRevPodeCorrigir(ch) ? '<div class="ds-cluster"><div class="ds-decisao">' + rsaRevBotaoCorrigir(q) + '</div></div>' : '');
-  if (decidida) {
-    var ap = e.st === 'APROVADO', campos = ((e.p && e.p.campos) || []).map(rsaCampoRotulo).join(', ').toLowerCase();
-    saida = '<span class="ds-aviso-item ' + RSA_AVISO[ap ? 'success' : 'danger'] + '"' + (e.p && e.p.motivo ? ' data-title="' + escapeHtml(e.p.motivo) + '"' : '') + rsaRevParecerAttr(ch) + '>'
-      + rsaRevRotulo(ch, ap) + (campos ? ': ' + escapeHtml(campos) : '') + '</span>';
-  }
-  if (!decidida && rsaRevEmAnalise()) saida = '<div class="ds-cluster"><div class="ds-decisao">' + rsaRevBotoesPend(q) + '</div></div>';
-  return saida;
-}
-// o ⋮ da ação na revisão: a decisão contrária (já decidida) e a Atividade
-function rsaRevAcaoMenu(idTratamento) {
-  if (!rsaRev) return [];
-  var ch = 'T' + idTratamento, st = rsaRevEstado(ch).st, q = "'" + ch + "'", menu = [];
-  if (rsaRevEmAnalise() && (st === 'APROVADO' || st === 'RECUSADO')) menu.push(st === 'APROVADO' ? { icone: 'cancel', rotulo: 'Recusar', onclick: 'rsaRevRecusar(' + q + ')' } : { icone: 'check', rotulo: 'Aprovar', onclick: 'rsaRevAprovar(' + q + ')' });
-  return menu.concat([{ icone: 'history', rotulo: 'Atividade', onclick: 'rsaRevAtividade(' + q + ')' }]);
+  var t = rsaRevEstado(i.id).st;
+  return d === 'PENDENTE' ? (t === 'PENDENTE' || t === 'ALTERADO') : t === d;
 }
 function rsaRevSelecionados() { return rsaSel.ids().map(String); }
 // lote: funções sem argumento, porque data-chamada-click (ui.chamar) não aceita chamada dentro de chamada
 function rsaRevAprovarSelecionados() { rsaRevAprovar(rsaRevSelecionados()); }
 function rsaRevRecusarSelecionados() { rsaRevRecusar(rsaRevSelecionados()); }
-// grava as decisões: a tela chama apiRevisarItens(idPlano, lote, decisao, motivo, campos) pelo SDK do app; depois de gravar a casca relê e entrega o estado de novo
-function rsaRevGravar(lote, decisao, motivo, campos) {
-  return _riscosSDK.chamar('apiRevisarItens', _rscCtx.idPlano, lote, decisao, motivo, campos);
+// grava as decisões: a tela chama apiRevisarItens(idPlano, lote, decisao, motivo, campos, partes) pelo SDK do app; depois de gravar a casca relê e entrega o estado de novo
+function rsaRevGravar(lote, decisao, motivo, campos, partes) {
+  return _riscosSDK.chamar('apiRevisarItens', _rscCtx.idPlano, lote, decisao, motivo, campos, partes);
 }
-function rsaRevDecidir(ids, dec, motivo, campos) {
-  var lote = ids.map(function(ch) { var tipo = rsaRevTipo(ch); return { tipo: tipo, id: tipo === 'RISCO' ? ch : ch.slice(1) }; });
-  rsaRevGravar(lote, dec, motivo || '', ids.length === 1 ? (campos || []) : []).then(function() { rsaSel.limpar(); },
+function rsaRevDecidir(ids, dec, motivo, marcados) {
+  var lote = ids.map(function(id) { return { tipo: 'RISCO', id: id }; }), ehParte = function(k) { return k.indexOf(':') > -1; };
+  marcados = marcados || [];
+  rsaRevGravar(lote, dec, motivo || '', marcados.filter(function(k) { return !ehParte(k); }), marcados.filter(ehParte).map(function(k) { return { tipo: k.split(':')[0], id: k.split(':')[1] }; })).then(function() { rsaSel.limpar(); },
     function(err) { showMessage('error', 'Erro', escapeHtml(err.message || String(err))); });
 }
-// inverter ou reescrever uma decisão exige motivo; a primeira recusa só quando a configuração exigir (o servidor confere de novo)
-function rsaRevExige() { var m = rsaRev.motivo; return !!m && ((m.dec === 'RECUSOU' && rsaRev.obrigatorio) || m.ids.some(rsaRevDecidido)); }
 function rsaRevSemAprovacao(ids) { return ids.filter(function(id) { return rsaRevEstado(id).st !== 'APROVADO'; }); }
 // aprovar/recusar aceitam um id (botão do item, que só passa argumentos simples) ou uma lista (lote)
 function rsaRevAprovar(ids) {
   ids = [].concat(ids).map(String);
   if (!ids.length) return;
-  // o já aprovado não é decidido de novo, mas vai no pedido: o servidor o ignora e aprova junto o que mudou nele, conforme as chaves do plano
   var falta = rsaRevSemAprovacao(ids);
   if (falta.some(rsaRevDecidido)) { rsaRevPedirMotivo(ids, 'APROVOU'); return; }
   if (falta.length > 1) showConfirm('Aprovar ' + falta.length + ' itens?', 'Os ' + falta.length + ' itens serão aprovados nesta análise.', function() { rsaRevDecidir(ids, 'APROVOU'); });   // lote: confirma com a contagem
   else rsaRevDecidir(ids, 'APROVOU');
 }
 function rsaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) rsaRevPedirMotivo(ids, 'RECUSOU'); }
-// janela da revisão: modal no computador, gaveta no celular; devolve onde o corpo foi posto
-function rsaRevJanela(titulo, corpo, rodape) {
-  if (window.innerWidth <= 768) { return uiSheetAbrir({ titulo: titulo, corpo: corpo, rodape: rodape, empilhar: true }).querySelector('.ds-sheet__corpo'); }   // aberta de dentro da gaveta do item, fechar volta a ela
-  document.getElementById('rsa-rev-titulo').textContent = titulo;
-  document.getElementById('rsa-rev-corpo').innerHTML = corpo;
-  document.getElementById('rsa-rev-rodape').innerHTML = rodape || '';
-  document.getElementById('rsa-rev-modal').classList.remove('hidden');
-  bloquearFundo();
-  return document.getElementById('rsa-rev-corpo');
-}
+// recusar pede sempre o motivo; aprovar, só quando inverte uma recusa. Janela única: components_modal_janela.html (o servidor confere de novo)
 function rsaRevPedirMotivo(ids, dec) {
-  rsaRev.motivo = { ids: ids, dec: dec };
-  var n = (dec === 'APROVOU' ? rsaRevSemAprovacao(ids) : ids).length;
-  var v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', tit = n > 1 ? v + ' ' + n + ' itens' : v + ' ' + RSA_REV_NOME[rsaRevTipo(ids[0])];
-  var campo = '<label class="ds-label" for="rsa-rev-motivo">' + (dec === 'APROVOU' ? 'Motivo da aprovação' : 'O que mudar') + (rsaRevExige() ? ' *' : '') + '</label>'
-    + '<textarea id="rsa-rev-motivo" class="ds-textarea" rows="4" maxlength="' + RSA_REV_MOTIVO_MAX + '"' + (rsaRevExige() ? ' required aria-required="true"' : '') + ' placeholder="' + (dec === 'APROVOU' ? 'Explique por que a decisão mudou' : 'Indique o que precisa mudar') + '" data-on-input="ui.chamar" data-chamada-input="rsaRevValidar()"></textarea>';
-  if (dec === 'RECUSOU' && ids.length === 1 && rsaRevCamposHTML(ids[0])) campo = '<div class="ds-stack ds-stack--3">' + rsaRevCamposHTML(ids[0]) + '<div>' + campo + '</div></div>';   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
-  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="rsaRevFecharMotivo()">Cancelar</button>'
-    + '<button type="button" class="ds-btn ' + (dec === 'APROVOU' ? 'ds-btn--primary' : 'ds-btn--danger') + '" id="rsa-rev-confirmar" data-on-click="ui.chamar" data-chamada-click="rsaRevConfirmar()">' + v + '</button>';
-  rsaRevJanela(tit, campo, rodape);
-  setTimeout(function() { var t = document.getElementById('rsa-rev-motivo'); if (t) t.focus(); rsaRevValidar(); }, 60);
+  var n = (dec === 'APROVOU' ? rsaRevSemAprovacao(ids) : ids).length, um = n === 1, v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar';
+  janDecidir({ verbo: v, titulo: um ? v + ' risco' : v + ' ' + n + ' itens', contexto: um ? rsaRevNomeItem(ids[0]) : '',
+    campos: ids.length === 1 && dec === 'RECUSOU' ? rsaRevCamposRecusaveis(ids[0]) : [],   // um risco só: escolhe o que recusar; nada marcado = o risco inteiro; em lote é sempre o risco inteiro
+    aoConfirmar: function(motivo, campos) { rsaRevDecidir(ids, dec, motivo, campos); } });
 }
-// campos do item para marcar o que se recusa: preenchidos à vista; os em branco numa seção recolhida (faltou preencher também é recusa)
-function rsaRevCamposHTML(id) {
-  if (rsaRevTipo(id) === 'CAUSA' || rsaRevTipo(id) === 'CONSEQUENCIA') return '';   // um texto só: recusa-se o item inteiro
-  var acao = rsaRevEhAcao(id), i = acao ? rsaRevAcao(id) : estadoAbaRiscos.itens.filter(function(x) { return x.id === id; })[0]; if (!i) return '';
-  var cheios = [], vazios = [];
-  (acao ? RSA_CAMPOS_ACAO : RSA_CAMPOS).forEach(function(c) { var v = acao ? rsaAcaoCampoValor(i, c.k) : rsaCampoValor(i, c.k); (v ? cheios : vazios).push('<label class="ds-cluster"><input type="checkbox" class="js-rsa-rev-campo" value="' + c.k + '"><span>' + c.r + '</span>' + (v ? '<span class="ds-help">' + escapeHtml(v) + '</span>' : '') + '</label>'); });
-  return '<div class="ds-stack ds-stack--2"><div class="ds-label">O que recusar</div>' + cheios.join('')
-    + (vazios.length ? '<div class="ds-cluster"><button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="rsaRevAlternarVazios()">Em branco (' + vazios.length + ')</button></div><div class="ds-stack ds-stack--2 hidden" id="rsa-rev-vazios">' + vazios.join('') + '</div>' : '') + '</div>';
+// o que se pode apontar na recusa, com o valor de hoje: os campos (em branco também se recusa) e as causas, consequências e ações do risco
+function rsaRevCamposRecusaveis(id) {
+  var i = estadoAbaRiscos.itens.filter(function(x) { return x.id === id; })[0]; if (!i) return [];
+  return RSA_CAMPOS.map(function(c) { return { k: c.k, rotulo: c.r, valor: rsaCampoValor(i, c.k) }; }).concat(rsaRevPartes(id));
 }
-function rsaRevAlternarVazios() { document.getElementById('rsa-rev-vazios').classList.toggle('hidden'); }
+// o que a recusa apontou (campos e partes), com o valor de hoje, se já foi corrigido e o lugar onde se corrige: os campos, no formulário; a causa e a consequência, na subtabela; a ação, no modal dela
+function rsaRevApontados(id) {
+  var p = rsaRevEstado(id).p || { campos: [], partes: [], feitos: [] }, pode = rsaRevPodeCorrigir(id);
+  var ponto = function(x, onde, ir) { return { k: x.k, rotulo: x.rotulo, valor: x.valor, corrigido: p.feitos.indexOf(x.k) > -1, onde: onde, ir: pode ? ir : '' }; };
+  return p.campos.map(function(k) { return ponto({ k: k, rotulo: rsaCampoRotulo(k), valor: rsaCampoValor({ id: id }, k) }, 'FORMULARIO', "rsmEditar('" + id + "', '" + k + "')"); })
+    .concat(rsaRevPartes(id).filter(function(x) { return p.partes.indexOf(x.k) > -1; }).map(function(x) {
+      var t = x.k.split(':')[0], idParte = x.k.split(':')[1];
+      return ponto(x, x.k, t === 'TRATAMENTO' ? "riscosEditarAcaoTratamento('" + idParte + "')" : "rsaRevIrParte('" + id + "', '" + (t === 'CAUSA' ? 'rsa-causas' : 'rsa-consequencias') + "', '" + idParte + "')");
+    }));
+}
+// 2ª linha do nome na revisão: o que falta corrigir no recusado; nos demais, o motivo do destaque da linha, porque a decisão ocupa o lugar do botão do alerta
+function rsaRevRecusa(id) { return rsaRev ? mrvAvisoRecusa(rsaRevEstado(id), rsaRevApontados(id)) : null; }
+function rsaRevAviso(i) { return rsaRevRecusa(i.id) || (rsaRev && i.alerta && rsaRevCelula(i) ? i.alerta : null); }
+// Leva à subtabela do risco (linha expandida; no celular, a gaveta do item) com a causa ou a consequência já em edição
+function rsaRevIrParte(id, escopo, idParte) {
+  if (window.innerWidth <= 768) { rsaDetalhesFechar(); if (!document.querySelector('.ds-sheet [data-rsa-area="' + id + '"]')) rsaAbrirGavetaItem(id); }
+  else if (!rsaAbertos[id]) { rsaAbertos[id] = true; rsaAplicarExpansao(); }
+  CausasConsequencias.editar(escopo, id, idParte);
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.scrollIntoView({ block: 'center' });   // o campo recebe o foco ao abrir
+}
+function rsaRevPontoRotulo(id, k) { return (rsaRevApontados(id).filter(function(x) { return x.k === k; })[0] || { rotulo: rsaCampoRotulo(k) }).rotulo; }   // nome do campo ou da parte apontada
 function rsaRevCamposRecusados(id) {
   if (!rsaRev) return [];
-  var e = rsaRevEstado(id); return e.st === 'RECUSADO' && e.p && e.p.campos ? e.p.campos : [];
+  var e = rsaRevEstado(id); return e.st === 'RECUSADO' && e.p ? e.p.campos.filter(function(k) { return e.p.feitos.indexOf(k) < 0; }) : [];   // o já corrigido deixa de ser riscado
 }
 function rsaRiscar(rec, k, html) { return rec.indexOf(k) > -1 ? html.replace(/^<(\w+)/, '<$1 data-recusado') : html; }
-function rsaRevValidar() { var t = document.getElementById('rsa-rev-motivo'), b = document.getElementById('rsa-rev-confirmar'); if (t && b) b.disabled = rsaRevExige() && !t.value.trim(); }
-function rsaRevFecharMotivo() {
-  var modal = document.getElementById('rsa-rev-modal');
-  if (!modal.classList.contains('hidden')) { modal.classList.add('hidden'); desbloquearFundo(); } else uiSheetFechar();
-  if (rsaRev) rsaRev.motivo = null;
+// Atividade do item, na barra lateral: todas as decisões dele, com o que mudou entre uma e outra
+function rsaRevAtividadeHTML(id) {
+  var partes = rsaRevPartes(id), nomes = { CAUSA: 'Causa excluída', CONSEQUENCIA: 'Consequência excluída', TRATAMENTO: 'Ação excluída' };
+  return mrvAtividadeHTML({ historico: ((rsaRev && rsaRev.itens[String(id)]) || {}).historico, campoRotulo: function(k) {
+    var x = partes.filter(function(y) { return y.k === k; })[0];
+    return x ? x.rotulo + ': ' + x.valor : nomes[k.split(':')[0]] || rsaCampoRotulo(k);
+  } });
 }
-function rsaRevConfirmar() {
-  var t = document.getElementById('rsa-rev-motivo'), m = rsaRev.motivo;
-  if (!m || (rsaRevExige() && !t.value.trim())) { if (t) t.focus(); return; }   // o botão desabilitado não basta: confere de novo
-  var motivo = t.value.trim(), campos = [];
-  campos = Array.prototype.map.call(document.querySelectorAll('.js-rsa-rev-campo:checked'), function(c) { return c.value; });
-  rsaRevFecharMotivo();
-  rsaRevDecidir(m.ids, m.dec, motivo, campos);
-}
-// Atividade do item: todos os pareceres dele (mais novo primeiro), na janela da revisão
-function rsaRevAtividade(id) {
-  var i = rsaRev && rsaRev.itens[String(id)];
-  var logs = ((i && i.historico) || []).map(function(h) {
-    var p = _rsaRevParecer(h), descricao = p.motivo;
-    if (p.campos.length) descricao = 'Campos: ' + p.campos.map(rsaCampoRotulo).join(', ') + '. ' + descricao;
-    return { acao: p.dec === 'APROVOU' ? 'Aprovou' : 'Recusou', usuario: p.quem, data: p.q, descricao: descricao };
-  });
-  var cont = rsaRevJanela('Atividade · ' + rsaRevNomeItem(id), '', window.innerWidth > 768 ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="rsaRevFecharMotivo()">Fechar</button>' : '');
-  if (logs.length) renderizarListaLogs(logs, cont); else cont.innerHTML = '<p class="ds-texto-leve">Nenhum parecer para este item.</p>';
-}
-// Corrigir (elaborador, plano devolvido): abre a edição do risco ou da ação pela etapa Recusas (causa e consequência se corrigem na própria linha, pelo lápis); gravada, a casca relê e o item passa a "alterado".
-function rsaRevCorrigir(id) {
-  var p = rsaRevEstado(id).p || {}, acao = rsaRevEhAcao(id), i = acao ? rsaRevAcao(id) : { id: id };
-  var recusa = { quem: p.quem, em: p.q, motivo: p.motivo, campos: (p.campos || []).map(function(k) { return { rotulo: rsaCampoRotulo(k), valor: acao ? rsaAcaoCampoValor(i, k) : rsaCampoValor(i, k) }; }) };
-  if (acao) rtmAbrirCorrecao(id.slice(1), recusa); else rsmAbrirCorrecao(id, recusa);
-}
+// Corrigir (elaborador, plano devolvido): direto ao lugar quando um só resolve tudo o que falta; senão, a lista do que corrigir (Ver parecer), com um lápis por ponto.
+// Gravada a correção, a casca relê; o risco passa a "alterado" quando o último ponto muda.
+function rsaRevCorrigirDireto(id) { return rsaRevPodeCorrigir(id) ? mrvCorrigirDireto(rsaRevApontados(id), "rsmEditar('" + id + "')") : ''; }
+function rsaRevCorrigir(id) { _uiExecChamada(rsaRevCorrigirDireto(id) || "rsaRevParecer('" + id + "')"); }
 function rsaRevPodeCorrigir(id) { return !!rsaRev && rsaRev.devolvida && _rscPodeEditar() && rsaRevEstado(id).st === 'RECUSADO'; }
 // as decisões em lote (barra de seleção) só para quem revisa
 function rsaRevPagina() {
@@ -2118,22 +1954,17 @@ function rsaRevMeta(id, lista) {
     if (/ds-badge ds-badge--(?!neutral|mais)[a-z]+/.test(h)) { if (!usou) { usou = true; saida.push(h); return; } h = h.replace(/ds-badge ds-badge--[a-z]+/, 'ds-badge ds-badge--neutral'); }
     saida.push(h);
   });
-  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + RSA_BADGE[ap ? 'success' : 'danger'] + '"' + rsaRevParecerAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
+  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + RSA_BADGE[ap ? 'success' : 'danger'] + '"' + rsaRevCartaoAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
+  else if (mrvCorrigido(rsaRev, rsaRevEstado(id))) saida.unshift('<span class="ds-badge ds-badge--neutral"' + rsaRevCartaoAttr(id) + '>Corrigido</span>');
   return saida;
 }
-// parecer do item: o badge/aviso "Aprovado"/"Recusado" abre o que o revisor escreveu, no web e no celular; o ⋮ → Atividade segue sendo o histórico inteiro
-function rsaRevParecerAttr(id) { return ' role="button" tabindex="0" data-on-click="ui.chamar" data-chamada-click="rsaRevParecer(\'' + id + '\')"'; }
-function rsaRevParecer(id) {
-  var e = rsaRevEstado(id); if (!e.p || (e.st !== 'APROVADO' && e.st !== 'RECUSADO')) return;
-  var ap = e.st === 'APROVADO';
-  var rotulos = (e.p.campos || []).map(rsaCampoRotulo);
-  var corpo = '<div class="ds-stack ds-stack--3"><div class="ds-cluster"><span class="ds-badge ' + RSA_BADGE[ap ? 'success' : 'danger'] + '"><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + rsaRevRotulo(id, ap) + '</span>'
-    + '<span class="ds-help">' + escapeHtml(e.p.quem) + ' · ' + escapeHtml(e.p.q) + '</span></div>'
-    + (rotulos.length ? '<div class="ds-cluster">' + rotulos.map(function(r) { return '<span class="ds-badge ds-badge--neutral">' + r + '</span>'; }).join('') + '</div>' : '')
-    + '<p>' + (e.p.motivo ? escapeHtml(e.p.motivo) : '<span class="ds-help">Sem motivo informado.</span>') + '</p></div>';
-  var rodape = '<button type="button" class="ds-btn ds-btn--ghost" data-on-click="ui.chamar" data-chamada-click="rsaRevFecharMotivo(); rsaRevAtividade(\'' + id + '\')">Ver histórico</button>'
-    + (window.innerWidth > 768 ? '<button type="button" class="ds-btn ds-btn--primary" data-on-click="ui.chamar" data-chamada-click="rsaRevFecharMotivo()">Fechar</button>' : '');
-  rsaRevJanela(rsaRevNomeItem(id), corpo, rodape);
+// a decisão do risco: "Aprovado"/"Recusado" (e o nome do recusado e o que foi apontado, com o mouse) abre o cartão com quem decidiu, quando e por quê; o ⋮ → "Ver parecer" abre o mesmo conteúdo numa janela
+function rsaRevCartaoAttr(id, soMouse) { return rsaRevEstado(id).p ? uiCartaoAttr("rsaRevCartao('" + id + "')", !soMouse) : ''; }   // aprovado por não ter mudado: ninguém decidiu, não há cartão
+function rsaRevParecer(id) { mrvParecer(rsaRevCartao(id), rsaRevNomeItem(id)); }
+function rsaRevCartao(id, foco) {
+  var e = rsaRevEstado(id), q = "('" + id + "')";
+  if (!mrvTemParecer(e)) return null;
+  return mrvCartao({ estado: e, itens: rsaRevApontados(id), foco: foco, atividade: 'rsaRevAtividade' + q, corrigir: rsaRevCorrigirDireto(id), aprovar: rsaRevEmAnalise() && e.st === 'RECUSADO' ? 'rsaRevAprovar' + q : '' });
 }
 // botões da ação necessária: o mesmo desenho no desktop (célula de decisão) e no celular (4.ª linha do item, no lugar do progresso)
 function rsaRevBotoesPend(q) {
@@ -2149,18 +1980,20 @@ function rsaRevLinha4(i) {
   if (rsaRevEmAnalise() && e.st !== 'APROVADO' && e.st !== 'RECUSADO') return '<div class="ds-decisao">' + rsaRevBotoesPend(q) + '</div>';
   return '';
 }
-// última coluna: pendente → botões de pendência (Aprovar/Recusar); decidido → "Aprovado"/"Recusado" no lugar do destaque; ⋮ sempre, com a decisão contrária e a Atividade
+// última coluna: pendente → botões de pendência (Aprovar/Recusar); decidido → "Aprovado"/"Recusado" no lugar do destaque; ⋮ sempre, com a decisão contrária e "Ver parecer"
 function rsaRevCelula(i) {
   var e = rsaRevEstado(i.id), id = i.id, q = "'" + id + "'";
-  var corrige = rsaRevPodeCorrigir(id), decidido = e.st === 'APROVADO' || e.st === 'RECUSADO';
-  if (!rsaRevEmAnalise() && !corrige && !decidido) return '';
-  var base = [{ icone: 'history', rotulo: 'Atividade', onclick: 'rsaRevAtividade(' + q + ')' }].concat(_rsaAcoes(i, true).filter(function(a) { return a.rotulo !== 'Definir tratamento'; }));
+  var corrige = rsaRevPodeCorrigir(id), decidido = e.st === 'APROVADO' || e.st === 'RECUSADO', corrigido = mrvCorrigido(rsaRev, e);
+  if (!rsaRevEmAnalise() && !corrige && !decidido && !corrigido) return '';
+  var base = (rsaRevCartao(id) ? [{ icone: 'rate_review', rotulo: 'Ver parecer', onclick: 'rsaRevParecer(' + q + ')' }] : [])
+    .concat(i.alerta ? [{ icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: 'rsaAcaoAlerta(' + q + ')' }] : [], _rsaAcoes(i, true));   // a decisão ocupa o lugar do botão do alerta: a ação dele vem para o ⋮
   var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'rsaRevAprovar(' + q + ')' }, recusar = { icone: 'cancel', rotulo: 'Recusar', onclick: 'rsaRevRecusar(' + q + ')' };
-  var destaque, menuDesk = base, menuMob = base, motivo = e.p && e.p.motivo ? ' data-title="' + escapeHtml(e.p.motivo) + '"' : '';
+  var destaque, menuDesk = base, menuMob = base;
   if (corrige) destaque = rsaRevBotaoCorrigir(q);   // no celular o Corrigir está na 4.ª linha do item
+  else if (corrigido) destaque = '<span class="ds-aviso-item"' + rsaRevCartaoAttr(id) + '>Corrigido</span>';
   else if (decidido) {
     var ap = e.st === 'APROVADO';
-    destaque = '<span class="ds-aviso-item ' + RSA_AVISO[ap ? 'success' : 'danger'] + '"' + motivo + rsaRevParecerAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
+    destaque = '<span class="ds-aviso-item ' + RSA_AVISO[ap ? 'success' : 'danger'] + '"' + rsaRevCartaoAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
     if (rsaRevEmAnalise()) { menuDesk = [ap ? recusar : aprovar].concat(base); menuMob = [Object.assign({}, ap ? recusar : aprovar, { principal: true })].concat(base); }
   } else destaque = rsaRevBotoesPend(q);   // no celular Aprovar/Recusar estão na 4.ª linha do item
   return '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + destaque + acoesLinhaHTML('rsa-' + id, menuDesk, { maxDireto: 0 }) + '</div>'
