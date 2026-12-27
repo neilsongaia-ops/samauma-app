@@ -132,6 +132,9 @@ main { flex: 1; min-height: 0; padding: var(--ds-main-pad-y) var(--ds-main-pad-x
   position: sticky; top: calc(var(--ds-pagina-topo) + var(--ds-pagina-faixa-h)); z-index: 41;
   background: var(--ds-color-surface);
 }
+/* Página sem faixa de abas: filtros e cabeçalho da tabela param direto no topo, sem reservar a altura da faixa */
+.ds-pagina:not(:has(.ds-pagina__faixa)) { --ds-pagina-topo-tabela: calc(var(--ds-pagina-topo) + var(--ds-pagina-filtros-h)); }
+.ds-pagina:not(:has(.ds-pagina__faixa)) .ds-pagina__filtros { top: var(--ds-pagina-topo); }
 @media (max-width: 768px) {
   .ds-pagina__hero { flex-direction: column; align-items: stretch; min-height: 0; padding-right: 0; }
   .ds-pagina__titulo-linha { display: none; }   /* no mobile o título (e o voltar) moram na barra do topo, no lugar da trilha */
@@ -715,7 +718,7 @@ body.high-contrast {
 .ds-decisao .acoes-linha { opacity: 1; }
 /* Decisão só com ícones, antes do texto de um item pequeno (causa, consequência, ação na subtabela): ✓ e ✕ quadrados. __outra = a decisão contrária à tomada (aparece no hover do item); __vazio = guarda o lugar sem oferecer a decisão, para os textos ficarem alinhados */
 /* Linha em alerta: preenchimento semântico da linha inteira (os mesmos cinco tons de estado do sistema: success, warning, danger, info, pending).
-   A ação necessária fica na célula de decisão (.ds-decisao). Seleção (abaixo) prevalece sobre o preenchimento. */
+   A ação do alerta fica na última coluna (.ds-decisao). Seleção (abaixo) prevalece sobre o preenchimento. */
 /* Preenchimento da linha em alerta: só no desktop. No celular o destaque é badge na 3ª linha + a ação na gaveta, sem pintar o item */
 @media (min-width: 769px) {
   .ds-tabela tbody tr.ds-linha--warning > td { background: var(--ds-color-warning-bg); }
@@ -730,6 +733,27 @@ body.high-contrast {
   .ds-tabela tbody tr.ds-linha--success.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-success-bg) 80%, var(--ds-color-success)); }
   .ds-tabela tbody tr.ds-linha--pending.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-pending) 26%, var(--ds-color-surface)); }
   .ds-tabela tbody tr.ds-linha--info.ds-linha-clicavel:hover > td { background: color-mix(in srgb, var(--ds-color-info-bg) 80%, var(--ds-color-info)); }
+}
+/* Coluna "Decisão" (análise, revisão e validação; uiDecisaoColuna + mrvDecisaoCelula): a última, temporária, com aspecto de componente à parte. O vão que a separa é a borda
+   esquerda transparente; o contorno (::before) e a linha de cada item (sombra interna) ficam dentro da célula, para não ocupar o vão. O fundo prevalece sobre o de alerta, seleção e mouse
+   da linha (daí o !important); no mouse, a célula acende junto com o item. data-decisao-estreita (uiTabelaCaber): os botões viram ícones. No celular a célula vira o balão abaixo do item (no bloco do celular da .ds-tabela). */
+.ds-tabela .ds-col-decisao { display: none; }
+@media (min-width: 769px) {
+  .ds-tabela .ds-col-decisao {
+    display: table-cell; box-sizing: border-box; width: 206px; min-width: 206px; padding: 0 var(--ds-space-2); text-align: center; white-space: nowrap;
+    border: 0; border-left: 12px solid transparent; background-clip: padding-box !important; box-shadow: inset 0 -1px 0 var(--ds-glass-border);
+    background-color: color-mix(in srgb, var(--ds-status-revisao-bg) 45%, var(--ds-color-surface)) !important;
+  }
+  .ds-tabela tbody .ds-col-decisao { position: relative; }
+  .ds-tabela .ds-col-decisao::before { content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid color-mix(in srgb, var(--ds-status-revisao-fg) 22%, transparent); border-inline-width: 1px; }
+  body.high-contrast .ds-tabela .ds-col-decisao::before { border-color: var(--ds-color-border-strong); }
+  .ds-tabela thead .ds-col-decisao { color: var(--ds-status-revisao-fg); box-shadow: inset 0 calc(-1 * var(--ds-borda-forte)) 0 var(--ds-color-border); }
+  .ds-tabela thead .ds-col-decisao::before { border-top-width: 1px; }
+  .ds-tabela tbody tr:last-child .ds-col-decisao { box-shadow: none; }
+  .ds-tabela tbody tr:last-child .ds-col-decisao::before { border-bottom-width: 1px; }
+  .ds-tabela tbody tr.ds-linha-lista:hover > .ds-col-decisao { background-color: var(--ds-status-revisao-bg) !important; }
+  .ds-tabela[data-decisao-estreita] .ds-col-decisao { width: 116px; min-width: 116px; }
+  .ds-tabela[data-decisao-estreita] .ds-col-decisao .ds-btn > span:last-child { display: none; }
 }
 /* Linha de detalhe (item expansível): tr logo abaixo do item com um td colspan; fundo suave, sem hover. Abre e fecha pela seta .ds-item-seta do item. */
 .ds-tabela tbody tr.ds-linha-detalhe > td { background: var(--ds-color-surface-2); padding: var(--ds-space-4) var(--ds-space-5); }
@@ -790,12 +814,6 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 .ds-tabela__cab-acoes { display: none; }
 .ds-tabela tbody tr.ds-linha-filha { display: none; }   /* descendente de um item da árvore: aparece só com o pai aberto (.is-aberta) */
 .ds-tabela tbody tr.ds-linha-filha.is-aberta { display: table-row; }
-/* Contorno colorido de um bloco aberto da lista em árvore (celular): SVG desenhado por elAtualizarGruposArvore sobre o bloco; o traço percorre a borda como uma cobrinha
-   (topo esquerdo, desce pela esquerda, base, sobe pela direita e fecha no topo) quando o bloco abre (.is-animado). A cor vem de --ds-color-borda-item (tipo do raiz). */
-.ds-item-contorno { position: absolute; pointer-events: none; overflow: visible; --ds-color-borda-item: var(--ds-color-action); }
-.ds-item-contorno path { fill: none; stroke: var(--ds-color-borda-item); stroke-width: var(--ds-borda-forte); stroke-dasharray: 1 1; stroke-dashoffset: 0; }
-.ds-item-contorno.is-animado path { stroke-dashoffset: 1; animation: ds-contorno-desenhar 700ms var(--ds-ease-standard) forwards; }
-@keyframes ds-contorno-desenhar { to { stroke-dashoffset: 0; } }
 /* Reorganizar uma lista arrastando (web: mouse; celular: a alça, com o dedo): .ds-tabela--reorganizando na tabela; .ds-item-alca é a alça; a linha arrastada leva .is-arrastando e a linha sob o ponteiro
    mostra a zona de soltura (.is-solta-antes, .is-solta-depois ou .is-solta-dentro, que a torna filha); .ds-arraste-fantasma acompanha o dedo no celular */
 .ds-item-alca { cursor: grab; user-select: none; touch-action: none; display: inline-flex; align-items: center; justify-content: center; color: var(--ds-color-text-muted); font-size: var(--ds-icon-lg); }
@@ -908,17 +926,19 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
     grid-template-rows: auto auto auto;
     gap: 4px 8px; align-items: center; padding: 10px var(--ds-space-3) 10px var(--ds-space-3); border-radius: var(--ds-r-md); background: var(--ds-color-surface-2); position: relative;
   }
-  /* lista em árvore: o item raiz e seus descendentes abertos se colam num só bloco (--ini/--meio/--fim), separados por uma linha cinza curta; o contorno colorido
-     (.ds-item-contorno) é desenhado por cima, só enquanto o bloco está aberto; a seta fica na faixa da esquerda */
-  .ds-tabela tbody tr.ds-item-grupo--ini { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  .ds-tabela tbody tr.ds-item-grupo--meio { border-radius: 0; margin-top: calc(-1 * var(--ds-space-1)); }
-  .ds-tabela tbody tr.ds-item-grupo--fim { border-top-left-radius: 0; border-top-right-radius: 0; margin-top: calc(-1 * var(--ds-space-1)); }
-  .ds-tabela tbody tr.ds-item-grupo--meio::before, .ds-tabela tbody tr.ds-item-grupo--fim::before { content: ''; position: absolute; top: 0; left: var(--ds-space-4); right: var(--ds-space-4); height: var(--ds-borda); background: var(--ds-color-border); }
-  .ds-tabela tbody tr.ds-item-cor::before { background: var(--ds-color-borda-item); }   /* divisória colorida: a tela define a cor (a do item mais profundo dos dois que ela separa, do 3.º nível em diante) */
-  .ds-tabela { --ds-color-codigo-item: var(--ds-color-text-muted); }
-  .ds-tabela tbody tr .ds-tabela__codigo { color: var(--ds-color-codigo-item); }   /* código na cor do tipo só no celular, do 3.º nível em diante (a linha define a cor); no computador é sempre cinza */
+  /* lista em árvore: itens separados, como em qualquer lista. Cada nível recua 24px, até o 3.º (dali em diante o código diz a profundidade), e uma linha guia cinza por nível liga os filhos
+     ao pai; ela passa por trás dos itens (isolation) e, no item com balão, desce até o fim dele. O texto do filho sem seta começa alinhado ao do pai */
+  .ds-tabela--arvore tbody { isolation: isolate; }
+  .ds-tabela--arvore tbody tr.ds-linha-filha, .ds-tabela--arvore tbody tr.ds-linha-mais[data-level] { margin-left: var(--ds-space-6); }
+  .ds-tabela--arvore tbody tr.ds-linha-filha:not([data-level="1"]), .ds-tabela--arvore tbody tr.ds-linha-mais[data-level]:not([data-level="1"]) { margin-left: calc(2 * var(--ds-space-6)); }
+  .ds-tabela--arvore tbody tr.ds-linha-filha::before, .ds-tabela--arvore tbody tr.ds-linha-mais[data-level]::before {
+    content: ''; position: absolute; z-index: -1; top: -12px; bottom: 0; left: calc(-1 * var(--ds-space-6)); width: var(--ds-space-6); pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0 11px, var(--ds-color-border-strong) 11px 13px, transparent 13px 24px);
+  }
+  .ds-tabela--arvore tbody tr.ds-linha-filha:not([data-level="1"])::before, .ds-tabela--arvore tbody tr.ds-linha-mais[data-level]:not([data-level="1"])::before { left: calc(-2 * var(--ds-space-6)); width: calc(2 * var(--ds-space-6)); }
+  .ds-tabela--arvore tbody tr.ds-linha-filha:has(> .ds-col-decisao .ds-btn)::before { bottom: -52px; }
   .ds-tabela--arvore tbody tr { padding-left: calc(var(--ds-space-3) + 24px); }
-  .ds-tabela--arvore tbody tr.ds-item-sem-seta { padding-left: var(--ds-space-3); }   /* raiz sem filhos: sem a faixa da seta, o conteúdo volta à esquerda e destaca quem tem filhos */
+  .ds-tabela--arvore tbody tr.ds-item-sem-seta { padding-left: var(--ds-space-3); }   /* sem filhos: sem a faixa da seta, o conteúdo volta à esquerda e destaca quem tem filhos */
   .ds-tabela tbody .ds-tabela__expandir { position: absolute; left: var(--ds-space-2); top: 50%; transform: translateY(-50%); }
   .ds-tabela tbody tr.ds-linha-filha.is-aberta { display: grid; }
   .ds-tabela tbody tr:hover { background: color-mix(in srgb, var(--ds-color-surface-2), var(--ds-color-text) 8%); }   /* destaque do item sob o dedo/cursor: mais claro que o cartão */
@@ -946,9 +966,15 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
   /* 1ª linha: o tipo/nível é texto neutro e leve, da cor da data (sem badge) */
   .ds-tabela tbody .ds-tabela__tipo { padding: 0; border: 0; border-radius: 0; background: none !important; color: var(--ds-color-text-muted) !important; font-size: var(--ds-text-xs); font-weight: var(--ds-weight-regular); }
   .ds-tabela__prog { margin-top: var(--ds-space-2); }
-  /* ação necessária na 4.ª linha (no lugar do progresso): os botões dividem a largura do item, com altura de toque */
-  .ds-tabela__prog > .ds-decisao { display: flex; width: 100%; gap: var(--ds-space-2); }
-  .ds-tabela__prog > .ds-decisao .ds-btn { flex: 1 1 0; justify-content: center; height: 36px; min-height: 36px; }
+  /* balão da decisão: a célula da coluna Decisão, só quando tem botão, sai do item e fica logo abaixo dele, com a ponta no centro; só os botões (o estado e os avisos ficam no item).
+     A margem do item reserva o lugar do balão: 8px de vão + 44px + 8px. */
+  .ds-tabela tbody tr:has(> .ds-col-decisao .ds-btn) { margin-bottom: 60px; }
+  .ds-tabela tbody .ds-col-decisao:has(.ds-btn) { display: block; position: absolute; top: calc(100% + 8px); left: 0; right: 0; box-sizing: border-box; height: 44px; padding: 6px var(--ds-space-2); border-radius: var(--ds-r-md); background: var(--ds-status-revisao-bg); }
+  .ds-tabela tbody .ds-col-decisao::before { content: ''; position: absolute; bottom: 100%; left: calc(50% - 8px); border: solid transparent; border-width: 0 8px 8px; border-bottom-color: var(--ds-status-revisao-bg); }
+  .ds-col-decisao > .ds-decisao { display: flex; gap: var(--ds-space-2); }
+  .ds-col-decisao > .ds-decisao > .ds-aviso-item { display: none; }
+  .ds-col-decisao > .ds-decisao .ds-btn { flex: 1 1 0; justify-content: center; height: 32px; min-height: 32px; position: relative; }
+  .ds-col-decisao > .ds-decisao .ds-btn::after { content: ''; position: absolute; inset: -6px 0; }   /* o toque vale na altura toda do balão */
   /* o item tem a cor surface-2: as pílulas de dentro (nível, responsável) usam a surface para continuar visíveis */
   .ds-tabela tbody .ds-resp, .ds-tabela tbody .ds-badge:not(.ds-badge--success):not(.ds-badge--warning):not(.ds-badge--danger):not(.ds-badge--info):not(.ds-badge--pending) { background: var(--ds-color-surface); }   /* todo badge neutro (inclui o de situação, só com a bolinha colorida) sai da cor do item; só o colorido (success/warning/danger/info/pending) tem fundo próprio */
   .ds-tabela tbody .ds-progresso .ds-kpi-track, .ds-tabela tbody .ds-progresso .ds-progresso__barra { flex: 1 1 auto; width: auto; }   /* na linha da lista a barra ocupa a largura disponível */
@@ -1052,7 +1078,7 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
 .ds-tabela tbody tr.ds-linha-mais.is-aberta { display: table-row; }
 .ds-tabela tbody tr.ds-linha-mais > td, .ds-tabela tbody tr.ds-linha-mais:hover > td { padding: 0; background: transparent; }
 @media (max-width: 768px) {
-  .ds-tabela tbody tr.ds-linha-mais.is-aberta { display: block; grid-column: 1 / -1; padding: 0; }   /* no bloco do ramo (uiArvoreAtualizar), com o fundo do cartão */
+  .ds-tabela tbody tr.ds-linha-mais.is-aberta { display: block; grid-column: 1 / -1; padding: 0; }   /* com o fundo do cartão */
   .ds-tabela tbody tr.ds-linha-mais.is-aberta:hover { background: var(--ds-color-surface-2); }
 }
 /* Painel lateral de detalhes (estilo Google Drive): .ds-painel-lateral(.is-aberto) fixo à direita, abaixo do cabeçalho; no celular ocupa a tela inteira.

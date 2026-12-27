@@ -977,7 +977,7 @@ body.high-contrast .gantt-row.selecionada {
 var ELM_ETAPAS = ['Identificação', 'Prazo e esforço', 'Responsáveis', 'Detalhes'];
 var ELM_ETAPA_IDENT = 0, ELM_ETAPA_PRAZO = 1, ELM_ETAPA_RESP = 2, ELM_ETAPA_DETALHES = 3;
 // o campo do formulário em que cada ponto recusável se corrige (abre a etapa dele e recebe o foco)
-var ELM_CAMPO = { TipoElemento: 'elm-nome', ContribuiPara: 'elm-selsup', Prazo: 'elm-data', CustoEstimado: 'elm-custo', Peso: 'elm-peso', Responsaveis: 'elm-selresp', Localizacao: 'elm-localizacao', Justificativa: 'elm-justificativa', ComoFazer: 'elm-comofazer', Descricao: 'elm-descricao' };
+var ELM_CAMPO = { TipoElemento: 'elm-nome', IdElementoPai: 'elm-selelem', ContribuiPara: 'elm-selsup', Prazo: 'elm-data', CustoEstimado: 'elm-custo', Peso: 'elm-peso', Responsaveis: 'elm-selresp', Localizacao: 'elm-localizacao', Justificativa: 'elm-justificativa', ComoFazer: 'elm-comofazer', Descricao: 'elm-descricao' };
 var ELM_JANELA_ESTRUTURAL = ['Em Elaboração', 'Em Análise', 'Em Revisão'];   // mesma janela do servidor (_avaliarJanelaConfig): marcos e colaboração externa
 var elmEtapa = 0, elmSaiu = {}, elmSel = null, elmTimer = null;
 var elmAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
@@ -1002,7 +1002,7 @@ function elmIniciarSeletores() {
   if (modal.dataset.montado) return;   // o app pode ser reinjetado: sem a marca, remonta
   modal.dataset.montado = '1';
   elmSel = {};
-  // posição na árvore (pai): só na criação pela opção principal; opcional
+  // posição na árvore (pai), na criação pela opção principal e na edição; opcional
   elmSel.elem = SeletorLista.criar({
     containerId: 'elm-selelem', semGrupos: true, filtrosTipo: true, unico: true,
     getOpcoes: elmOpcoesPai, getLimite: function() { return null; }, onChange: function() { elmPaiMudou(); elmMudou(); },
@@ -1092,12 +1092,12 @@ function elmMontar(el, idPai, foco) {   // foco = o campo a corrigir
   prepararDadosResponsavelEl();   // unidades e servidores do escopo do plano (cache da aba)
   elmEl('elm-titulo').textContent = el ? 'Editar elemento' : 'Novo elemento';
   elmEl('elm-contexto').dataset.base = pl.nome || pl.nomeCurto || '';   // o nome inteiro: o contexto mostra até 2 linhas (o nome curto já vem cortado)
-  // novo filho: o pai vem fixo (aviso); novo pela opção principal: escolhe a posição; edição: a posição muda por Reorganizar, então o campo some
+  // novo filho: o pai vem fixo (aviso); novo pela opção principal e edição: escolhe a posição (na edição vem o pai de hoje; o campo some se não há outro elemento onde caber)
   var pai = idPai ? elmElemento(idPai) : null;
   elmEl('elm-aviso-uso').classList.toggle('hidden', !pai);
   if (pai) elmEl('elm-aviso-uso-texto').innerHTML = 'Dentro de <strong>' + escapeHtml(((pai.codigo || '') + ' ' + pai.titulo).trim()) + '</strong>';
-  elmEl('elm-ctx-sel').classList.toggle('hidden', !!(el || pai) || !(_elElementos || []).length);
-  elmSel.elem.limpar();
+  elmEl('elm-ctx-sel').classList.toggle('hidden', !!pai || !elmOpcoesPai().length);
+  elmSel.elem.setLista(el && el.idPai ? elmOpcoesPai().filter(function(o) { return String(o.id) === String(el.idPai); }) : []);
   // campos
   elmEl('elm-nome').value = el ? (el.tipo || '') : elmTipoSugerido(idPai);
   elmEl('elm-titulo-el').value = el ? el.titulo || '' : '';
@@ -1112,7 +1112,7 @@ function elmMontar(el, idPai, foco) {   // foco = o campo a corrigir
   elmEl('elm-justificativa').value = el ? el.justificativa || '' : '';
   elmEl('elm-comofazer').value = el ? el.comoFazer || '' : '';
   elmEl('elm-descricao').value = el ? el.descricao || '' : '';
-  elmEl('elm-usar-vigencia-rotulo').textContent = idPai ? 'Datas do pai' : 'Vigência do plano';
+  elmEl('elm-usar-vigencia-rotulo').textContent = elmPaiAtual() ? 'Datas do pai' : 'Vigência do plano';
   elmSel.sup.setLista(el ? _elContribuiInfoParaSeletor(el.contribuiParaInfo) : []);
   elmSel.resp.setLista(el ? (el.responsaveis || []) : []);
   elmSel.indicar.limpar();
@@ -1154,22 +1154,23 @@ function elmCancelar() {
 }
 
 // ---------- regras do elemento (opções dos seletores, tipo, cor, datas, previsão, colaboração) ----------
+// na edição, fora ele mesmo e os que estão abaixo dele (o servidor repete)
 function elmOpcoesPai() {
-  var cores = elmCores();
-  return (_elElementos || []).slice().sort(function(a, b) { return compararCodigos(a.codigo, b.codigo); })
+  var cores = elmCores(), fora = elmEd ? elmForaDaContribuicao(elmEd.id, '') : {};
+  return (_elElementos || []).filter(function(e) { return !fora[String(e.id)]; }).sort(function(a, b) { return compararCodigos(a.codigo, b.codigo); })
     .map(function(e) { return { id: e.id, titulo: e.titulo, codigo: e.codigo, tipo: e.tipo, cor: cores[e.tipo] || COR_TIPO_PADRAO }; });
 }
-function elmPaiAtual() { return elmIdPai || (elmSel && elmSel.elem && elmSel.elem.getIds()[0]) || (elmEd && elmEd.idPai) || ''; }
+function elmPaiAtual() { return elmIdPai || (elmSel && elmSel.elem && elmSel.elem.getIds()[0]) || ''; }
 function elmPaiMudou() {
   elmEl('elm-usar-vigencia-rotulo').textContent = elmPaiAtual() ? 'Datas do pai' : 'Vigência do plano';
   if (!elmEd && !elmTipoManual) { elmEl('elm-nome').value = elmTipoSugerido(elmPaiAtual()) || elmEl('elm-nome').value; elmSeguirTipo(); }
 }
-// fora: o próprio, os ancestrais e os descendentes (a árvore já diz "é parte de")
+// fora: o próprio, os ancestrais (a partir do pai escolhido no formulário) e os descendentes (a árvore já diz "é parte de")
 function elmForaDaContribuicao(idBase, idPaiPrevisto) {
   var porId = {}, filhos = {}, fora = {};
   (_elElementos || []).forEach(function(e) { porId[String(e.id)] = e; var p = String(e.idPai || ''); if (p) (filhos[p] = filhos[p] || []).push(String(e.id)); });
   if (idBase) fora[String(idBase)] = true;
-  var atual = idBase ? porId[String(idBase)] : null, pai = atual ? String(atual.idPai || '') : String(idPaiPrevisto || '');
+  var pai = String(idPaiPrevisto || '');
   while (pai && porId[pai] && !fora[pai]) { fora[pai] = true; pai = String(porId[pai].idPai || ''); }
   var fila = idBase ? (filhos[String(idBase)] || []).slice() : [];
   while (fila.length) { var d = fila.shift(); if (fora[d]) continue; fora[d] = true; (filhos[d] || []).forEach(function(x) { fila.push(x); }); }
@@ -1522,7 +1523,7 @@ function elmDados() {
   // organizador: o que está escondido não vai; o servidor mantém o que já existia
   if (elmOrg) { delete d.inicio; delete d.fim; delete d.custo; delete d.peso; delete d.abertoColaboracao; }
   if (elmEd) { d.id = elmEd.id; d.ultimaAlteracao = elmUltimaAlteracao; }
-  else d.idPaiInterno = elmIdPai || elmSel.elem.getIds()[0] || '';
+  d.idPaiInterno = elmPaiAtual();
   return d;
 }
 function elmSalvar() {
@@ -1535,7 +1536,7 @@ function elmSalvar() {
   elmSalvando = true;
   mostrarLoader();
   _elementosSDK.chamar(edicao ? 'apiAtualizarElemento' : 'apiSalvarElemento', dados).then(function(res) {
-    var id = edicao ? dados.id : res.id, codigo = edicao ? (elmEd.codigo || '') : (res.codigo || '');
+    var id = edicao ? dados.id : res.id, codigo = res.codigo || '';
     elmIndicarColaboradores(id, function(falhas) {
       esconderLoader();
       var s = document.createElement('div');
@@ -1543,7 +1544,7 @@ function elmSalvar() {
       s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone" aria-hidden="true">check</span><h3 class="ds-wizard__titulo">' + (edicao ? 'Elemento atualizado' : 'Elemento criado') + '</h3>'
         + '<p class="ds-help">' + escapeHtml((codigo + ' ' + dados.titulo).trim()) + '</p>';
       elmEl('elm-modal').querySelector('.modal-card').appendChild(s);
-      if (!edicao) elAbrirCaminho(dados.idPaiInterno);
+      if (!edicao || String(dados.idPaiInterno) !== String(elmEd.idPai || '')) elAbrirCaminho(dados.idPaiInterno);   // criado ou mudado de lugar: aparece aberto onde ficou
       atualizarConteudoPlano();
       setTimeout(function() { elmFechar(); if (falhas) showMessage('warning', 'Algumas indicações falharam', falhas); }, 1400);
     });
@@ -1706,7 +1707,7 @@ function elmTeclado(e) {
                 </th>
                 <th class="ds-tabela__expandir"></th>
                 <th class="ds-tabela__principal">Elemento</th>
-                <th class="ds-tabela__nowrap">Responsável</th>
+                <th class="ds-tabela__nowrap" data-ocultar="1">Responsável</th>
                 <th class="ds-col-sobreposta">
                   <div class="ds-th-ferramentas">
                     <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="el.78">Prazo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true" data-ord-prazo></span></button>
@@ -2560,7 +2561,7 @@ function toggleExpandirTudo() {
       tr.setAttribute('aria-expanded', String(arvoreTotalmenteExpandida));
       if (arvoreTotalmenteExpandida) _elAbertos.add(tr.dataset.id); else _elAbertos.delete(tr.dataset.id);
     });
-    elAtualizarGruposArvore();
+    elAtualizarArvore();
   }
 
   const btnExpandir = document.getElementById('btn-expandir-arvore');
@@ -3675,19 +3676,13 @@ function elToggleFilhos(ev, parentId) {
       parentIds.add(tr.dataset.id);
     }
   });
-  elAtualizarGruposArvore();
+  elAtualizarArvore();
   if (expanded) uiCascata(novas);
 }
 
-/** Celular: cola o item raiz e seus descendentes abertos num só bloco e desenha o contorno colorido (cor do tipo do raiz) quando há itens abertos; liga a faixa da seta quando há hierarquia.
- *  O contorno anima só na primeira abertura do raiz; abrir um filho, rolar ou redimensionar o redesenham parado. */
-function elAtualizarGruposArvore() {
+/** A faixa da seta e, no celular, o recuo e a linha guia dos filhos (design system) */
+function elAtualizarArvore() {
   uiArvoreAtualizar(document.getElementById('el-tabela'), { reorganizando: _modoReorganizar });
-}
-
-if (!window._elContornoResize) {
-  window._elContornoResize = true;
-  window.addEventListener('resize', function() { if (document.getElementById('el-tbody')) elAtualizarGruposArvore(); });
 }
 
 // abre o caminho até um elemento (usado depois de criar: o item novo fica à vista)
@@ -4254,7 +4249,7 @@ function _elAoSoltar(i) {
   });
   _marcarReorgAlterado();
   _recalcularCodigosTabela();
-  if (_elMobile()) elAtualizarGruposArvore();
+  if (_elMobile()) elAtualizarArvore();
 }
 
 function _recalcularCodigosTabela() {
@@ -4609,19 +4604,23 @@ function renderizarTabelaEstrutura() {
   var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar, abaixo)
   tbody.innerHTML = '';
   if (maisWrap) maisWrap.innerHTML = '';
+  var tabela = document.getElementById('el-tabela'), comDecisao = !_modoReorganizar && elRevComColuna();
+  uiTabelaCaber(tabela);
+  uiDecisaoColuna(tabela, comDecisao);
+  var colunas = document.querySelectorAll('#el-tabela thead th').length;
 
   var elemFiltrados = _getElementosFiltrados();
   var temElems = dadosDetalhados && _elElementos && _elElementos.length > 0;
   var btnExp = document.getElementById('btn-exportar-elem');
   if (btnExp) btnExp.classList.toggle('hidden', !temElems);
 
-  if (!_elCarregado) { tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5">' + _elSemDadosHTML() + '</td></tr>'; return; }
+  if (!_elCarregado) { tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '">' + _elSemDadosHTML() + '</td></tr>'; return; }
   if (!temElems) {
-    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar a estruturar o plano.</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">inbox</span><p class="ds-vazio__titulo">Nenhum elemento cadastrado</p><p class="ds-vazio__texto">Clique em "Novo Elemento" para começar a estruturar o plano.</p></div></td></tr>';
     return;
   }
   if (elemFiltrados.length === 0) {
-    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="5"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">filter_alt_off</span><p class="ds-vazio__titulo">Nenhum resultado para os filtros</p><p class="ds-vazio__texto">Tente ampliar ou limpar os filtros aplicados.</p></div></td></tr>';
+    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">filter_alt_off</span><p class="ds-vazio__titulo">Nenhum resultado para os filtros</p><p class="ds-vazio__texto">Tente ampliar ou limpar os filtros aplicados.</p></div></td></tr>';
     return;
   }
 
@@ -4647,7 +4646,6 @@ function renderizarTabelaEstrutura() {
     tr.className = 'ds-linha-lista ds-linha-clicavel';
     tr.dataset.id = id;
     tr.dataset.level = String(nivel);
-    if (corTipo) tr.dataset.cor = uiCorTipo(corTipo);
     tr.dataset.pai = no.idPai ? String(no.idPai) : '';
     if (!isRoot) {
       tr.classList.add('ds-linha-filha');
@@ -4686,8 +4684,8 @@ function renderizarTabelaEstrutura() {
     }
     tipoHtml = tipoHtml.replace('class="ds-badge-tipo"', 'class="ds-badge-tipo ds-tabela__tipo"');
     var rec = elRevCamposRecusados(id);   // campos que o revisor recusou: riscados; o nome só é riscado quando o item foi recusado por inteiro
-    tipoHtml = elRevRiscar(rec, 'TipoElemento', tipoHtml);
-    var recusa = elRevRecusa(id);   // recusado: o que falta corrigir, na 2ª linha; no celular, no lugar do prazo
+    tipoHtml = elRevRiscar(id, rec, 'TipoElemento', tipoHtml);
+    var recusa = elRevRecusa(id);   // recusado: o que falta corrigir, no celular, no lugar do prazo
 
     // Chips de informações adicionais (estilo anexos do Gmail: pills médias com ícones)
     var custoFmt = formatarCustoElemento(no.custo);
@@ -4696,11 +4694,11 @@ function renderizarTabelaEstrutura() {
 
     var chipsList = [];
     if (custoFmt) {
-      chipsList.push(elRevRiscar(rec, 'CustoEstimado', '<span class="ds-badge ds-badge--ico-custo" data-selo="custo" data-title="Custo estimado: ' + escapeHtml(custoFmt) + '"><span class="material-symbols-outlined" aria-hidden="true">payments</span><span>' + escapeHtml(custoFmt) + '</span></span>'));
+      chipsList.push(elRevRiscar(id, rec, 'CustoEstimado', '<span class="ds-badge ds-badge--ico-custo" data-selo="custo" data-title="Custo estimado: ' + escapeHtml(custoFmt) + '"><span class="material-symbols-outlined" aria-hidden="true">payments</span><span>' + escapeHtml(custoFmt) + '</span></span>'));
     }
     var chipVinc = chipsVinculoElementoHTML(no, supInfo);
     if (chipVinc) chipsList.push(chipVinc);
-    var chipRel = elRevRiscar(rec, 'ContribuiPara', chipContribuiParaHTML(no));
+    var chipRel = elRevRiscar(id, rec, 'ContribuiPara', chipContribuiParaHTML(no));
     if (chipRel) chipsList.push(chipRel);
     if (qtdInd > 0) chipsList.push(_elChipIndicadoresHTML(qtdInd));
     if (qtdRisco > 0) chipsList.push(_elChipRiscosHTML(qtdRisco));
@@ -4708,9 +4706,8 @@ function renderizarTabelaEstrutura() {
 
     var tdElem = '<td class="ds-tabela__principal"><div class="ds-tabela__id">' +
       tipoHtml +
-      '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + (elRevRecusado(no.id) ? elRevCartaoAttr(no.id, true) + mrvNomeRecusadoAttr(elRevEstado(no.id)) : ' data-title="' + escapeHtml(no.titulo) + '"') + '>' +
-        (no.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(no.codigo) + '</span>' : '') + escapeHtml(no.titulo) + '</div>' +
-        (recusa ? '<div class="ds-aviso-item ds-aviso-item--danger ds-tabela__so-desktop" data-title="' + escapeHtml(recusa.texto) + '">' + escapeHtml(recusa.texto) + '</div>' : '') + '</div>' +
+      '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + (mrvNomeRecusadoAttr(elRevEstado(no.id)) ? elRevCartaoAttr(no.id, true) + mrvNomeRecusadoAttr(elRevEstado(no.id)) : ' data-title="' + escapeHtml(no.titulo) + '"') + '>' +
+        (no.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(no.codigo) + '</span>' : '') + escapeHtml(no.titulo) + '</div>' + '</div>' +
       '<span class="ds-tabela__so-desktop">' + _iconeAcimaDoLimiteEl(no) + '</span>' +
       (chipsHtml ? chipsHtml.replace('class="ds-selos"', 'class="ds-selos ds-tabela__so-desktop"') : '') +
       '</div></td>';
@@ -4733,9 +4730,9 @@ function renderizarTabelaEstrutura() {
         (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') +
         '</span>';
     }
-    respHtml = elRevRiscar(rec, 'Responsaveis', respHtml);
+    respHtml = elRevRiscar(id, rec, 'Responsaveis', respHtml);
     // campo vazio: "Não definido" na web; no celular a 3ª linha simplesmente não o mostra
-    var tdResp = '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + (respHtml || uiVazioHTML()) + '</td>';
+    var tdResp = '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1">' + (respHtml || uiVazioHTML()) + '</td>';
 
     // Ações
     var tbId = 'el-tb-' + id;
@@ -4749,15 +4746,15 @@ function renderizarTabelaEstrutura() {
     ];
     var acoes = acoesLinhaHTML(tbId, acoesItem, { maxDireto: 2 });
     var prazoTxt = escapeHtml(no.prazo || no.fim || '');
-    var tdVig = recusa ? '<td class="ds-tabela__vig"><span class="ds-aviso-item ds-aviso-item--danger">' + escapeHtml(recusa.texto) + '</span></td>' : elRevRiscar(rec, 'Prazo', '<td class="ds-tabela__vig">' + prazoTxt + '</td>');
-    var tdAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + elRevRiscar(rec, 'Prazo', '<span class="ds-texto-leve ds-tabela__so-desktop">' + (prazoTxt || UI_VAZIO) + '</span>') + '</div>' +
+    var tdVig = recusa ? '<td class="ds-tabela__vig"><span class="ds-aviso-item ds-aviso-item--danger">' + escapeHtml(recusa.texto) + '</span></td>' : elRevRiscar(id, rec, 'Prazo', '<td class="ds-tabela__vig">' + prazoTxt + '</td>');
+    var prazoInfo = elRevRiscar(id, rec, 'Prazo', '<span class="ds-texto-leve ds-tabela__so-desktop">' + (prazoTxt || UI_VAZIO) + '</span>');
+    var tdAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info">' + prazoInfo + '</div>' +
       '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td>';
-    if (elRev) tdAcoes = elRevCelula(no, acoesItem) || tdAcoes;   // revisão: Aprovar/Recusar (ou a decisão) no lugar do prazo
-    var linha4 = elRevLinha4(id);   // celular, só na revisão: a ação que o item pede
-    var tdCard = '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>' + (linha4 ? '<div class="ds-tabela__prog">' + linha4 + '</div>' : '') + '</td>';
-    if (elRevRecusado(id)) tr.classList.add('ds-linha--danger', 'ds-linha--recusada');   // só o recusado é preenchido
+    if (elRev) tdAcoes = elRevCelula(no, acoesItem, prazoInfo) || tdAcoes;   // revisão: a decisão contrária e "Ver parecer" no ⋮
+    var tdCard = '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div></td>';
+    if (elRevRecusado(id)) tr.classList.add('ds-linha--recusada');   // risca o que foi recusado; a decisão não preenche a linha
 
-    tr.innerHTML = tdCheck + tdExpand + tdElem + tdVig + tdResp + tdAcoes + tdCard;
+    tr.innerHTML = tdCheck + tdExpand + tdElem + tdVig + tdResp + tdAcoes + tdCard + (comDecisao ? elRevDecisao(id) : '');
     tbody.appendChild(tr);
     uiMetaPreencher(tr, elRevMeta(id, [respHtml].concat(chipsList)));
 
@@ -4771,7 +4768,7 @@ function renderizarTabelaEstrutura() {
   }
 
   visiveis.forEach(function(no) { achatarNo(no, 0, false); });
-  elAtualizarGruposArvore();
+  elAtualizarArvore();
   uiSelosBrotar(tbody, selosAntes);
   if (!tbody._elAtalhos) {
     tbody._elAtalhos = true;
@@ -4814,6 +4811,7 @@ function renderizarTabelaEstrutura() {
     maisWrap.insertAdjacentHTML('beforeend', uiCarregarMaisHTML({ qtd: Math.min(10, totalRaiz - limite), restantes: totalRaiz - limite, rotulo: 'elemento(s)' }));
     maisWrap.querySelector('.ds-carregar-mais').onclick = function() { _pagRootElementos += 10; renderizarTabelaEstrutura(); };
   }
+  uiDecisaoLinhas(tabela);
   if (typeof renderizarOrganograma === 'function') renderizarOrganograma();
 }
 // --- MODO ESTRUTURA: ORGANOGRAMA ---------------------------------
@@ -5244,6 +5242,7 @@ function elRevReceber(rev) {
     var itens = {};
     (rev.itens || []).forEach(function(i) { if (i.tipo === 'ELEMENTO') itens[String(i.id)] = i; });
     elRev = { aplicavel: !!rev.aplicavel, podeRevisar: !!rev.podeRevisar, devolvida: !!rev.devolvida, itens: itens };
+    if (!elRevComColuna() || !mrvSituacaoRotulo(elRev, _filtrosElementos.decisao)) _filtrosElementos.decisao = '';
   }
   elRevAbrirRecusados();
   elRevFiltroAtualizar();
@@ -5263,7 +5262,7 @@ function elRevPainel(id) {
   if (!elRev) return {};
   var q = "'" + id + "'";
   return { recusado: !!mrvNomeRecusadoAttr(elRevEstado(id)), campos: elRevCamposRecusados(id),
-    html: uiRevisaoPainelHTML({ id: 'el-painel-rev-' + id, estado: elRevEstado(id), corrigido: mrvCorrigido(elRev, elRevEstado(id)), emAnalise: elRevEmAnalise(), campoRotulo: elRevCampoRotulo,
+    html: uiRevisaoPainelHTML({ id: 'el-painel-rev-' + id, estado: elRevEstado(id), rev: elRev, emAnalise: elRevEmAnalise(), campoRotulo: elRevCampoRotulo,
       botoesPend: elRevBotoesPend(q), corrigir: elRevPodeCorrigir(id) ? elRevBotaoCorrigir(q) : '',
       aprovar: 'elRevAprovar(' + q + ')', recusar: 'elRevRecusar(' + q + ')', parecer: elRevCartao(id) ? 'elRevParecer(' + q + ')' : '' }) };
 }
@@ -5286,28 +5285,25 @@ function elRevEstado(id) {
 function elRevDecidido(id) { var t = elRevEstado(id).st; return t === 'APROVADO' || t === 'RECUSADO'; }
 function elRevRecusado(id) { return !!elRev && elRevEstado(id).st === 'RECUSADO'; }
 
-// ---- Filtro "Decisão" (só existe com a revisão aberta) ----
-var EL_REV_DECISOES = [['PENDENTE', 'A decidir'], ['RECUSADO', 'Recusados'], ['APROVADO', 'Aprovados']];
+// ---- Filtro "Decisão": os mesmos estados da coluna, e só para quem a vê ----
 function elRevPassa(e) {
   var d = _filtrosElementos.decisao;
-  if (!d || !elRev) return true;
-  var t = elRevEstado(e.id).st;
-  return d === 'PENDENTE' ? (t === 'PENDENTE' || t === 'ALTERADO') : t === d;
+  return !d || !elRev || mrvSituacao(elRev, elRevEstado(e.id)) === d;
 }
 var _elRevFiltro = null;   // a pílula sai do DOM fora da revisão (a barra de filtros do celular controla o hidden de todo .ds-filtro)
 function elRevFiltroAtualizar() {
   var f = _elRevFiltro || (_elRevFiltro = document.getElementById('el-filtro-decisao'));
   if (!f) return;
-  if (!elRev) f.remove();
+  if (!elRevComColuna()) f.remove();
   else if (!f.isConnected) { var limpar = document.getElementById('btn-limpar-filtros-el'); if (limpar) limpar.before(f); }
-  var d = _filtrosElementos.decisao, rot = (EL_REV_DECISOES.filter(function(x) { return x[0] === d; })[0] || [])[1];
+  var d = _filtrosElementos.decisao, rot = mrvSituacaoRotulo(elRev, d);
   f.querySelector('#el-filtro-label-decisao').textContent = rot || 'Decisão';
   f.querySelector('#el-filtro-btn-decisao').classList.toggle('ds-filtro__btn--ativo', !!d);
   f.querySelector('#el-filtro-x-decisao').classList.toggle('hidden', !d);
 }
 function elRevMenuDecisao(gatilho) {
   var d = _filtrosElementos.decisao;
-  abrirMenuSelecao(gatilho, [{ itens: EL_REV_DECISOES.map(function(x) { return { label: x[1], ativo: d === x[0], onclick: "elRevFiltrar('" + x[0] + "')" }; }) }],
+  abrirMenuSelecao(gatilho, [{ itens: mrvSituacoes(elRev).map(function(x) { return { label: x[1], ativo: d === x[0], onclick: "elRevFiltrar('" + x[0] + "')" }; }) }],
     { titulo: 'Decisão', limpar: d ? "elRevFiltrar('')" : '' });
 }
 function elRevFiltrar(valor) { _filtrosElementos.decisao = valor; elRevFiltroAtualizar(); aplicarFiltrosElementos(); }
@@ -5367,28 +5363,27 @@ function elRevCamposRecusados(id) {
   var e = elRevEstado(id); return e.st === 'RECUSADO' && e.p ? e.p.campos.filter(function(k) { return e.p.feitos.indexOf(k) < 0; }) : [];   // o já corrigido deixa de ser riscado
 }
 // campo recusado na linha: riscado (o DS risca [data-recusado] dentro da linha recusada)
-function elRevRiscar(rec, k, html) { return html && rec.indexOf(k) > -1 ? html.replace(/^<(\w+)/, '<$1 data-recusado') : html; }
+function elRevRiscar(id, rec, k, html) { return html && rec.indexOf(k) > -1 ? mrvRiscar(html, elRevCartaoAttr(id, true)) : html; }
 // Atividade do item, na barra lateral: todas as decisões dele, com o que mudou entre uma e outra
 function elRevAtividade(id) { abrirDetalhesElementoPainel(id, 'atividade'); }
 function elRevAtividadeHTML(id) { return mrvAtividadeHTML({ historico: ((elRev && elRev.itens[String(id)]) || {}).historico, campoRotulo: elRevCampoRotulo }); }
-// o que a recusa apontou: cada campo, o valor de hoje, se já foi corrigido e o lugar onde se corrige (o pai muda na reorganização da Lista: na edição, o formulário não o traz; o resto, no formulário)
+// o que a recusa apontou: cada campo, o valor de hoje, se já foi corrigido e a chamada que abre o formulário no campo dele
 function elRevApontados(id) {
   var e = _elRevElemento(id), p = elRevEstado(id).p || { campos: [], feitos: [] }, pode = elRevPodeCorrigir(id);
   return p.campos.map(function(k) {
-    var pai = k === 'IdElementoPai';
-    return { rotulo: elRevCampoRotulo(k), valor: e ? elRevCampoValor(e, k) : '', corrigido: p.feitos.indexOf(k) > -1, onde: pai ? 'LISTA' : 'FORMULARIO',
-      ir: !pode ? '' : pai ? 'elRevReorganizar()' : "elmAbrirEdicao('" + id + "', '" + k + "')" };
+    return { rotulo: elRevCampoRotulo(k), valor: e ? elRevCampoValor(e, k) : '', corrigido: p.feitos.indexOf(k) > -1, onde: 'FORMULARIO',
+      ir: !pode ? '' : "elmAbrirEdicao('" + id + "', '" + k + "')" };
   });
 }
-function elRevReorganizar() { if (document.getElementById('modo-arvore').classList.contains('hidden')) mudarModoElementos('arvore'); if (!_modoReorganizar) toggleModoReorganizar(); }
-// 2ª linha do nome no recusado: o que falta corrigir
+// Na revisão: no celular, o que falta corrigir no recusado (no lugar do prazo); no computador, a decisão, na 2ª linha do nome
 function elRevRecusa(id) { return elRev ? mrvAvisoRecusa(elRevEstado(id), elRevApontados(id)) : null; }
+function elRevFrase(id) { return elRev ? mrvFrase(elRev, elRevEstado(id), elRevApontados(id)) : null; }
 // "Corrigir": direto ao lugar quando um só resolve tudo o que falta; senão, a lista do que corrigir (Ver parecer)
 function elRevCorrigirDireto(id) { return elRevPodeCorrigir(id) ? mrvCorrigirDireto(elRevApontados(id), "elmAbrirEdicao('" + id + "')") : ''; }
 function elRevCorrigir(id) { _uiExecChamada(elRevCorrigirDireto(id) || "elRevParecer('" + id + "')"); }
 function elRevPodeCorrigir(id) { return !!elRev && elRev.devolvida && planoPermiteEdicao() && elRevEstado(id).st === 'RECUSADO'; }
 // a decisão do item: "Aprovado"/"Recusado" (e o nome do recusado, com o mouse) abre o cartão com quem decidiu, quando e por quê; o ⋮ → "Ver parecer" abre o mesmo conteúdo numa janela
-function elRevCartaoAttr(id, soMouse) { return elRevEstado(id).p ? uiCartaoAttr("elRevCartao('" + id + "')", !soMouse) : ''; }   // aprovado por não ter mudado: ninguém decidiu, não há cartão
+function elRevCartaoAttr(id, soMouse) { return mrvTemParecer(elRevEstado(id)) ? uiCartaoAttr("elRevCartao('" + id + "')", !soMouse) : ''; }   // aprovado por não ter mudado: ninguém decidiu, não há cartão
 function elRevParecer(id) { mrvParecer(elRevCartao(id), elRevNomeItem(id)); }
 function elRevCartao(id) {
   var e = elRevEstado(id), q = "('" + id + "')";
@@ -5397,47 +5392,37 @@ function elRevCartao(id) {
 }
 
 // ---- Desenho na Lista ----
-function elRevBotoesPend(q) {
-  return '<button type="button" class="ds-btn ds-btn--pendencia-rb ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevAprovar(' + q + ')"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>Aprovar</span></button>'
-    + '<button type="button" class="ds-btn ds-btn--pendencia-re ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevRecusar(' + q + ')"><span class="material-symbols-outlined" aria-hidden="true">cancel</span><span>Recusar</span></button>';
+function elRevBotoesPend(q) { return mrvBotoesDecidir('elRevAprovar(' + q + ')', 'elRevRecusar(' + q + ')'); }
+function elRevBotaoCorrigir(q) { return mrvBotaoCorrigir('elRevCorrigir(' + q + ')'); }
+// coluna "Decisão": em toda a lista, na análise para quem decide e no plano devolvido para todos
+function elRevComColuna() { return mrvMostraDecisao(elRev); }
+function elRevDecisao(id) {
+  var frase = elRevFrase(id), q = "'" + id + "'";
+  return mrvDecisaoCelula(frase, elRevCartaoAttr(id), elRevPodeCorrigir(id) ? elRevBotaoCorrigir(q) : !frase && elRevEmAnalise() ? elRevBotoesPend(q) : '');
 }
-function elRevBotaoCorrigir(q) { return '<button type="button" class="ds-btn ds-btn--pendencia ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="elRevCorrigir(' + q + ')"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Corrigir</span></button>'; }
-// 4.ª linha do celular na revisão: a ação que o item pede (pendente → Aprovar/Recusar; recusado a corrigir → Corrigir); fora disso, nada (a linha não existe)
-function elRevLinha4(id) {
-  if (!elRev) return '';
-  var e = elRevEstado(id), q = "'" + id + "'";
-  if (elRevPodeCorrigir(id)) return '<div class="ds-decisao">' + elRevBotaoCorrigir(q) + '</div>';
-  if (elRevEmAnalise() && e.st !== 'APROVADO' && e.st !== 'RECUSADO') return '<div class="ds-decisao">' + elRevBotoesPend(q) + '</div>';
-  return '';
-}
-// última coluna: pendente → Aprovar/Recusar; decidido → "Aprovado"/"Recusado" no lugar do prazo; ⋮ sempre, com a decisão contrária, "Ver parecer" e as ações do elemento
-function elRevCelula(no, acoesItem) {
+// última coluna da tabela principal: o prazo e as ações do elemento, com a decisão contrária e "Ver parecer" no ⋮
+function elRevCelula(no, acoesItem, info) {
   var e = elRevEstado(no.id), id = String(no.id), q = "'" + id + "'";
   var corrige = elRevPodeCorrigir(id), decidido = e.st === 'APROVADO' || e.st === 'RECUSADO', corrigido = mrvCorrigido(elRev, e);
   if (!elRevEmAnalise() && !corrige && !decidido && !corrigido) return '';
-  var base = (elRevCartao(id) ? [{ icone: 'rate_review', rotulo: 'Ver parecer', onclick: 'elRevParecer(' + q + ')' }] : []).concat(acoesItem.map(function(a) { return Object.assign({}, a, { principal: false }); }));
+  var parecer = elRevCartao(id) ? [{ icone: 'rate_review', rotulo: 'Ver parecer', onclick: 'elRevParecer(' + q + ')' }] : [], contraria = [];
   var aprovar = { icone: 'check', rotulo: 'Aprovar', onclick: 'elRevAprovar(' + q + ')' }, recusar = { icone: 'cancel', rotulo: 'Recusar', onclick: 'elRevRecusar(' + q + ')' };
-  var destaque, menuDesk = base, menuMob = base;
-  if (corrige) destaque = elRevBotaoCorrigir(q);
-  else if (corrigido) destaque = '<span class="ds-aviso-item"' + elRevCartaoAttr(id) + '>Corrigido</span>';
-  else if (decidido) {
-    var ap = e.st === 'APROVADO';
-    destaque = '<span class="ds-aviso-item ' + (ap ? 'ds-aviso-item--success' : 'ds-aviso-item--danger') + '"' + elRevCartaoAttr(id) + '>' + (ap ? 'Aprovado' : 'Recusado') + '</span>';
-    if (elRevEmAnalise()) { menuDesk = [ap ? recusar : aprovar].concat(base); menuMob = [Object.assign({}, ap ? recusar : aprovar, { principal: true })].concat(base); }
-  } else destaque = elRevBotoesPend(q);
-  return '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + destaque + acoesLinhaHTML('el-tb-' + id, menuDesk, { maxDireto: 0 }) + '</div>'
-    + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('el-tb-m-' + id, menuMob, { maxDireto: 0, titulo: no.titulo }) + '</div></div></div></td>';
+  if (decidido && !corrige && elRevEmAnalise()) contraria = [e.st === 'APROVADO' ? recusar : aprovar];
+  // no celular os botões da decisão estão no balão abaixo do item
+  return mrvCelula({ id: 'el-tb-' + id, titulo: no.titulo, info: info,
+    botaoAlerta: '',
+    menuDesk: contraria.concat(parecer, acoesItem),
+    menuMob: contraria.map(function(a) { return Object.assign({}, a, { principal: true }); }).concat(parecer, acoesItem.map(function(a) { return Object.assign({}, a, { principal: false }); })) });
 }
-// 3.ª linha do celular: UM só badge colorido por item; o resto vira o cinza padrão. Decidido: o destaque é "Aprovado"/"Recusado" com ícone na frente
+// 3.ª linha do celular: UM só badge colorido por item; o resto vira o cinza padrão. Decidido: o destaque é o selo da decisão (mrvSeloMobile)
 function elRevMeta(id, lista) {
   if (!elRev) return lista;
-  var e = elRevEstado(id).st, decidido = e === 'APROVADO' || e === 'RECUSADO', usou = decidido, saida = [];
+  var e = elRevEstado(id), selo = mrvSeloMobile(elRev, e, elRevCartaoAttr(id)), usou = !!selo && mrvDecidido(e), saida = [];
   lista.forEach(function(h) {
     if (/ds-badge ds-badge--(?!neutral|mais|ico-)[a-z]+/.test(h)) { if (!usou) { usou = true; saida.push(h); return; } h = h.replace(/ds-badge ds-badge--[a-z]+/, 'ds-badge ds-badge--neutral'); }
     saida.push(h);
   });
-  if (decidido) { var ap = e === 'APROVADO'; saida.unshift('<span class="ds-badge ' + (ap ? 'ds-badge--success' : 'ds-badge--danger') + '"' + elRevCartaoAttr(id) + '><span class="material-symbols-outlined" aria-hidden="true">' + (ap ? 'check_circle' : 'cancel') + '</span>' + (ap ? 'Aprovado' : 'Recusado') + '</span>'); }
-  else if (mrvCorrigido(elRev, elRevEstado(id))) saida.unshift('<span class="ds-badge ds-badge--neutral"' + elRevCartaoAttr(id) + '>Corrigido</span>');
+  if (selo) saida.unshift(selo);
   return saida;
 }
 // as decisões em lote (barra de seleção, Lista) só para quem revisa
