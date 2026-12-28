@@ -1248,9 +1248,10 @@ function imdTeclado(e) {
 // ===================== TEMPLATE MODELO: dados de exemplo e lógica mínima (troque pelas chamadas apiX da tela) =====================
 // classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
 var INA_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };
-// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = neutral, success, warning, danger, info ou pending).
-// O mais grave de todos também vai ao celular (toma o lugar do prazo na 1ª linha).
-var INA_GRAVIDADE = ['danger', 'warning', 'pending', 'info', 'success', 'neutral'];
+// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
+// Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
+var INA_GRAVIDADE = ['danger', 'warning', 'pending'];
+var INA_AVISO_ORDEM = ['nome', 'responsavel'];
 function inaAvisoCelula(i, col) {
   var a = i.avisos && i.avisos[col];
   return a ? '<div class="ds-aviso-item ' + INA_AVISO[a.tom] + ' ds-tabela__so-desktop" data-title="' + escapeHtml(a.texto) + '">' + escapeHtml(a.texto) + '</div>' : '';
@@ -1263,7 +1264,7 @@ function inaBotaoAlerta(i) {
 function inaAvisoMobile(i) {
   var recusa = inaRevRecusa(i.id);
   if (recusa) return { tom: recusa.tom, t: recusa.texto };
-  var todos = Object.keys(i.avisos || {}).map(function(c) { return i.avisos[c]; });
+  var todos = INA_AVISO_ORDEM.map(function(c) { return i.avisos[c]; }).filter(Boolean);
   todos.sort(function(a, b) { return INA_GRAVIDADE.indexOf(a.tom) - INA_GRAVIDADE.indexOf(b.tom); });
   return todos.length ? { tom: todos[0].tom, t: todos[0].texto } : null;
 }
@@ -1310,7 +1311,7 @@ function _inaMapear() {
     else if (semMeta && !rever && _indPermiteMetas(p)) alerta = { tom: 'warning', texto: 'Sem metas', acao: 'Definir metas', icone: 'add' };
     else if (caso) avisos.nome = { semvinculo: { tom: 'danger', texto: 'Sem elemento' }, rever: { tom: 'warning', texto: 'Metas a rever' }, semmeta: { tom: 'warning', texto: 'Sem metas' } }[caso];   // quem não edita vê o caso, sem a ação
     var versaoNova = _indVersaoMaisNova(p);
-    if (versaoNova && !avisos.nome) avisos.nome = { tom: 'info', texto: 'Versão ' + versaoNova.numero + ' disponível' };
+    if (versaoNova && !avisos.nome) avisos.nome = { tom: 'warning', texto: 'Versão ' + versaoNova.numero + ' disponível' };
     var elemRotulo = p.elemento ? ((p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo) : 'Sem elemento';
     var resps = _inaResponsaveis(p);
     return {
