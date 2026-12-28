@@ -886,8 +886,8 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
   .ds-tabela tbody .ds-tabela__id:has(> .ds-favorito.is-ativo) .ds-tabela__nome { padding-left: calc(24px + var(--ds-space-1)); }
 }
 .ds-tabela__nome { font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Colunas que cedem lugar na web: th e td com data-ocultar="1".."4" (1 sai primeiro). uiTabelaCaber marca a tabela com data-ocultas="N" quando ela não cabe
-   na área, e somem as colunas de prioridade ≤ N; sem caber nem assim, data-justa tira a reserva de largura da última coluna. A lista nunca estoura a margem nem rola de lado. No celular não vale (a linha é compacta). */
+/* Colunas que cedem lugar na web: th e td com data-ocultar="1".."4" (1 sai primeiro). Quando a tabela não cabe na área, uiTabelaCaber primeiro estreita o vão
+   entre as colunas (data-estreita); só se não bastar marca data-ocultas="N", e somem as colunas de prioridade ≤ N; sem caber nem assim, data-justa tira a reserva de largura da última coluna. A lista nunca estoura a margem nem rola de lado. No celular não vale (a linha é compacta). */
 @media (min-width: 769px) {
   .ds-tabela[data-ocultas="1"] [data-ocultar="1"],
   .ds-tabela[data-ocultas="2"] :is([data-ocultar="1"], [data-ocultar="2"]),
@@ -895,6 +895,7 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
   .ds-tabela[data-ocultas="4"] [data-ocultar] { display: none; }
   .ds-tabela[data-justa] .ds-col-sobreposta { width: auto; }   /* último recurso: a última coluna deixa a reserva de 176px e fica do tamanho do conteúdo, e a do nome encolhe abaixo dos 260px */
   .ds-tabela[data-justa] .ds-tabela__principal { min-width: 180px; }
+  .ds-tabela[data-estreita] > * > tr:not(.ds-linha-detalhe) > :is(th, td):not(.ds-tabela__check, .ds-tabela__expandir, .ds-col-decisao) { padding-left: var(--ds-space-2); padding-right: var(--ds-space-2); }   /* o vão entre as colunas cede antes de qualquer coluna sumir (D-150) */
 }
 @media (max-width: 768px) {
   /* lista (padrão Drive): sem painel; o fundo é o da página e cada item é um bloco arredondado de cor DIFERENTE do fundo (--ds-color-surface-2), com um pequeno vão entre eles */
@@ -5808,18 +5809,18 @@ function plwIniciarSeletores() {
   plwSel.resp = SeletorResponsaveis.criar({
     containerId: 'plw-selresp', unico: true, obrigatorio: true, label: 'Responsável principal', helpText: 'Unidade ou servidor.',
     getUnidades: function() { return cacheUnidadesPlano; }, getUsuarios: function() { return cacheUsuariosPlano; },
-    filtroUnidades: function(l) { return plwUnidadesPermitidas(l, false); }, filtroUsuarios: function(l) { return plwUsuariosPermitidos(l, false); },
+    filtroUnidades: plwUnidadesDoPrincipal, filtroUsuarios: plwUsuariosDoPrincipal,
     onChange: plwPrincipalMudou
   });
   plwSel.adic = SeletorResponsaveis.criar({
-    containerId: 'plw-seladic', label: 'Responsáveis adicionais', helpText: 'Corresponsáveis com as mesmas permissões operacionais do principal.',
+    containerId: 'plw-seladic', label: 'Responsáveis adicionais', helpText: 'Ajudam a elaborar e a conduzir o plano, sem decidir: não aprovam, não validam, não concluem nem cancelam. São unidades abaixo da principal ou servidores dessa estrutura.',
     getUnidades: function() { return cacheUnidadesPlano; }, getUsuarios: function() { return cacheUsuariosPlano; },
-    filtroUnidades: function(l) { return plwUnidadesPermitidas(l, true); }, filtroUsuarios: function(l) { return plwUsuariosPermitidos(l, true); },
+    filtroUnidades: plwUnidadesAdicionais, filtroUsuarios: plwUsuariosAdicionais,
     onChange: plwMudou
   });
   plwSel.partes = SeletorResponsaveis.criar({
     containerId: 'plw-selpartes', obrigatorio: true,
-    label: 'Partes', helpText: 'Unidades e pessoas que executam o plano, cada uma a sua parte, todas com o mesmo peso. Quem propõe precisa ser uma delas (ou dirigir uma unidade-parte). Cada parte é convidada quando o plano vai à análise.',
+    label: 'Partes', helpText: 'Unidades e pessoas que executam o plano, cada uma a sua parte, todas com o mesmo peso. A pessoa responde só por si; a unidade, por quem a dirige. Quem propõe precisa ser uma delas (ou dirigir uma unidade-parte), e ninguém pode representar todas. Cada parte é convidada quando o plano vai à análise.',
     getUnidades: function() { return cacheUnidadesPlano; }, getUsuarios: function() { return cacheUsuariosPlano; },
     onChange: function() { plwErro(plwEl('plw-partes-campo'), ''); plwMudou(); }
   });
@@ -5907,7 +5908,8 @@ function plwObrigatorios(k) {
   var oculto = function(c) { for (var n = c.parentElement; n && n !== etapa; n = n.parentElement) if (n.classList.contains('hidden')) return true; return false; };
   etapa.querySelectorAll('[required], [data-obrig-cond]').forEach(function(c) { if (!oculto(c)) lista.push({ el: c, ok: String(c.value || '').trim() !== '' }); });
   if (etapa.contains(plwEl('plw-resp-campo'))) {   // quem responde: o principal ou, na Cooperação, ao menos duas partes
-    if (plwSituacao() === 'COOPERACAO') lista.push({ el: plwEl('plw-partes-campo'), sel: true, ok: plwSel.partes.getLista().length > 1, msg: 'Escolha ao menos duas partes.' });
+    var partes = plwSel.partes.getLista();
+    if (plwSituacao() === 'COOPERACAO') lista.push({ el: plwEl('plw-partes-campo'), sel: true, ok: partes.length > 1 && plwPessoasDasPartes(partes) > 1, msg: partes.length > 1 ? 'As partes precisam ser representadas por ao menos duas pessoas diferentes.' : 'Escolha ao menos duas partes.' });
     else lista.push({ el: plwEl('plw-resp-campo'), sel: true, ok: !!plwPrincipal(), msg: 'Escolha quem responde pelo plano.' });
   }
   if (etapa.contains(plwEl('plw-cartoes-campo'))) lista.push({ el: plwEl('plw-cartoes-campo'), cartao: true, ok: plwCartao >= 0 });
@@ -6068,7 +6070,7 @@ function plwGravar() {
     visibilidade: plwEl('plw-publico').checked ? 'Público' : 'Privado'
   };
   if (coop) dados.partes = ids(plwSel.partes.getLista());
-  else { var p = plwPrincipal(); dados.idResponsavel = p.id; dados.tipoResponsavel = p.tipo; dados.responsaveisAdicionais = ids(plwSel.adic.getLista()); }
+  else { var p = plwPrincipal(); dados.idResponsavel = p.id; dados.tipoResponsavel = p.tipo; dados.responsaveisAdicionais = plwSituacao() === 'DE_UNIDADE' ? ids(plwSel.adic.getLista()) : []; }
   if (edicao) { dados.id = edicao.id; dados.ultimaAlteracao = edicao.ultimaAlteracao; }   // o servidor só grava se ninguém alterou o plano depois
   mostrarLoader();
   var rota = google.script.run
@@ -6123,26 +6125,36 @@ function plwCompetencia() {
   return (typeof usuarioLogado !== 'undefined' && usuarioLogado && Array.isArray(usuarioLogado.unidadesComCompetencia))
     ? usuarioLogado.unidadesComCompetencia.map(String) : null;   // null = ADMIN/DEV, sem filtro
 }
-function plwUnidadesPermitidas(lista, adicionais) {
-  var situacao = plwSituacao();
-  if (!adicionais && situacao && situacao !== 'DE_UNIDADE') return [];
-  var comp = plwCompetencia(), p = adicionais ? plwPrincipal() : null;
-  return lista.filter(function(u) {
-    if (comp && comp.indexOf(String(u.id)) < 0) return false;
-    return !(p && p.tipo === 'UNIDADE' && String(p.id) === String(u.id));
-  });
+function plwUnidadesDoPrincipal(lista) {
+  var situacao = plwSituacao(), comp = plwCompetencia();
+  if (situacao && situacao !== 'DE_UNIDADE') return [];
+  return lista.filter(function(u) { return !comp || comp.indexOf(String(u.id)) > -1; });
 }
-// Servidor responsável: lotação de quem indica + subunidades, salvo com RESPONSAVEL_PLANO_QUALQUER_SERVIDOR ligada.
-function plwUsuariosPermitidos(lista, adicionais) {
-  if (!adicionais && plwSituacao() === 'DE_UNIDADE') return [];
-  if (!adicionais && plwSituacao() === 'PESSOAL') { var eu = plwEu(); return lista.filter(function(u) { return !!eu && String(u.id) === String(eu.id); }); }
-  var comp = plwCompetencia(), compSet = comp ? new Set(comp) : null, p = adicionais ? plwPrincipal() : null;
-  var escopo = uiEscopoRespIdsUnidades(cacheUnidadesPlano, 'RESPONSAVEL_PLANO_QUALQUER_SERVIDOR');
-  return lista.filter(function(u) {
-    if (escopo) { if (!uiUsuarioEmUnidades(u, escopo)) return false; }
-    else if (compSet && !uiUsuarioEmUnidades(u, compSet)) return false;
-    return !(p && p.tipo === 'USER' && String(p.id) === String(u.id));
-  });
+// Servidor principal (Pessoal = eu; Negociado): lotação de quem indica + subunidades, salvo com RESPONSAVEL_PLANO_QUALQUER_SERVIDOR ligada.
+function plwUsuariosDoPrincipal(lista) {
+  if (plwSituacao() === 'DE_UNIDADE') return [];
+  if (plwSituacao() === 'PESSOAL') { var eu = plwEu(); return lista.filter(function(u) { return !!eu && String(u.id) === String(eu.id); }); }
+  var comp = plwCompetencia(), escopo = uiEscopoRespIdsUnidades(cacheUnidadesPlano, 'RESPONSAVEL_PLANO_QUALQUER_SERVIDOR') || (comp && new Set(comp));
+  return lista.filter(function(u) { return !escopo || uiUsuarioEmUnidades(u, escopo); });
+}
+// Adicional: a estrutura da unidade principal (as de baixo dela e os servidores em exercício nela), dentro do que quem indica alcança. Espelha respValidarAdicionalNaEstrutura.
+function plwEstruturaPrincipal() { var p = plwPrincipal(); return uiUnidadesComSubunidades(cacheUnidadesPlano, p ? [p.id] : []); }
+function plwUnidadesAdicionais(lista) {
+  var p = plwPrincipal(), comp = plwCompetencia(), estrutura = plwEstruturaPrincipal();
+  return lista.filter(function(u) { return estrutura.has(String(u.id)) && String(u.id) !== String(p.id) && (!comp || comp.indexOf(String(u.id)) > -1); });
+}
+function plwUsuariosAdicionais(lista) {
+  if (uiEscopoRespLiberado('RESPONSAVEL_PLANO_QUALQUER_SERVIDOR')) return lista;
+  var comp = plwCompetencia(), estrutura = plwEstruturaPrincipal();
+  var alcance = comp && new Set(comp.concat(Array.from(uiUnidadesComSubunidades(cacheUnidadesPlano, usuarioLogado.idsUnidades))));
+  return lista.filter(function(u) { return uiUsuarioEmUnidades(u, estrutura) && (!alcance || uiUsuarioEmUnidades(u, alcance)); });
+}
+// Quantas pessoas diferentes representam as partes: a própria pessoa ou o dirigente da unidade (sem dirigente, conta à parte). Espelha coopExigirPessoasDistintas.
+function plwPessoasDasPartes(partes) {
+  return new Set(partes.map(function(p) {
+    var un = p.tipo === 'UNIDADE' && cacheUnidadesPlano.find(function(u) { return String(u.id) === String(p.id); });
+    return p.tipo === 'USER' ? String(p.id) : (un && un.idDirigente) || 'U' + p.id;
+  })).size;
 }
 // O principal já escolhido só vale se combinar com a situação (Pessoal = eu; Unidade = unidade).
 function plwSituacaoMudou() {
@@ -6155,16 +6167,16 @@ function plwSituacaoMudou() {
   plwAplicarVisibilidadePadrao();
 }
 function plwAplicarEtapaResp() {
-  var coop = plwSituacao() === 'COOPERACAO';
+  var coop = plwSituacao() === 'COOPERACAO';   // só o Plano de Unidade tem adicionais
   plwEl('plw-resp-campo').classList.toggle('hidden', coop);
-  plwEl('plw-adic-campo').classList.toggle('hidden', coop);
+  plwEl('plw-adic-campo').classList.toggle('hidden', plwSituacao() !== 'DE_UNIDADE');
   plwEl('plw-partes-campo').classList.toggle('hidden', !coop);
 }
 function plwPrincipalMudou() {
   plwErro(plwEl('plw-resp-campo'), '');
-  var p = plwPrincipal();
-  // o principal não pode repetir como adicional
-  if (p) plwSel.adic.setLista(plwSel.adic.getLista().filter(function(a) { return !(a.tipo === p.tipo && String(a.id) === String(p.id)); }));
+  // trocar a unidade principal troca a estrutura: saem os adicionais que ficaram de fora dela
+  var cabem = plwUnidadesAdicionais(cacheUnidadesPlano).map(function(u) { return 'UNIDADE' + u.id; }).concat(plwUsuariosAdicionais(cacheUsuariosPlano).map(function(u) { return 'USER' + u.id; }));
+  plwSel.adic.setLista(plwSel.adic.getLista().filter(function(a) { return cabem.indexOf(a.tipo + a.id) > -1; }));
   plwMudou();
 }
 // Padrão por categoria (espelha planoVisibilidadePadrao do servidor): Privado no Pessoal e no Negociado; vale na criação, até o criador escolher.
@@ -6237,7 +6249,7 @@ function plwPrepararDados() {
   if (cacheUnidadesPlano.length) { plwReidratar(); return; }
   google.script.run
     .withSuccessHandler(function(lista) {
-      cacheUnidadesPlano = (lista || []).map(function(u) { return { id: String(u.id).trim(), nome: u.nome, sigla: u.sigla, idPai: u.idPai ? String(u.idPai).trim() : null }; });
+      cacheUnidadesPlano = (lista || []).map(function(u) { return { id: String(u.id).trim(), nome: u.nome, sigla: u.sigla, idPai: u.idPai ? String(u.idPai).trim() : null, idDirigente: String(u.idResponsavel || '') }; });
       plwReidratar();
     })
     .withFailureHandler(function(err) { showMessage('error', 'Erro ao carregar unidades', escapeHtml(err.message)); })
@@ -12639,33 +12651,30 @@ function uiDecisaoColuna(tabela, existe) {
 }
 /** Chame ao fim do desenho da lista: refaz o ajuste de uiTabelaCaber (as linhas novas podem não mudar o tamanho da tabela, e aí ninguém avisaria) */
 function uiDecisaoLinhas(tabela) { if (tabela._uiCaber) tabela._uiCaber(); }
-// Completa as linhas que não são de item e tira os selos que cortariam o nome
+// Completa, com a célula vazia da Decisão, as linhas que não são de item
 function _uiDecisaoLinhas(tabela) {
-  if (!_uiDecisaoTh(tabela) || window.innerWidth <= 768) return;
+  if (!_uiDecisaoTh(tabela)) return;
   var colunas = Array.prototype.filter.call(tabela.tHead.rows[0].cells, function (c) { return !c.classList.contains('ds-col-decisao') && getComputedStyle(c).display !== 'none'; }).length;
   Array.prototype.forEach.call(tabela.tBodies[0].querySelectorAll(':scope > .ds-linha-detalhe, :scope > .ds-linha-mais'), function (tr) {
     tr.cells[0].colSpan = colunas;
     if (tr.cells.length < 2) tr.insertAdjacentHTML('beforeend', '<td class="ds-col-decisao"></td>');
   });
-  _uiSelosCeder(tabela);
 }
-// O nome identifica o item: na linha em que ele não cabe inteiro, os selos saem um a um, na ordem em que estão (o custo é o primeiro). O que sai continua no painel de detalhes
+// O nome pode ter reticências, desde que sobre o que identifica o item (D-144): UI_NOME_MINIMO px à vista, cerca de 28 letras; o nome mais curto que isso, inteiro.
+var UI_NOME_MINIMO = 200;
+function _uiNomeCurto(nome) { return nome.clientWidth + 1 < Math.min(nome.scrollWidth, UI_NOME_MINIMO); }
+function _uiAlgumNomeCurto(tabela) { return Array.prototype.some.call(tabela.tBodies[0].querySelectorAll('.ds-tabela__nome'), _uiNomeCurto); }
+// Na linha em que as colunas já cederam e o nome segue curto, os selos saem um a um, na ordem em que estão (o custo é o primeiro). O que sai continua no painel de detalhes
 function _uiSelosVoltar(tabela) { Array.prototype.forEach.call(tabela.tBodies[0].querySelectorAll('.ds-selos > .hidden'), function (x) { x.classList.remove('hidden'); }); }
 function _uiSelosCeder(tabela) {
-  _uiSelosVoltar(tabela);
   Array.prototype.forEach.call(tabela.tBodies[0].querySelectorAll('.ds-tabela__id > .ds-selos'), function (selos) {
     var nome = selos.parentNode.querySelector('.ds-tabela__nome');
-    for (var k = 0; k < selos.children.length && nome.scrollWidth > nome.clientWidth + 1; k++) selos.children[k].classList.add('hidden');
+    for (var k = 0; k < selos.children.length && _uiNomeCurto(nome); k++) selos.children[k].classList.add('hidden');
   });
 }
-// O nome pode ter reticências, desde que sobre o que identifica o item (D-118): UI_NOME_MINIMO px à vista, cerca de 28 letras; o nome mais curto que isso, inteiro.
-var UI_NOME_MINIMO = 200;
-function _uiNomeCurto(tabela) {
-  return Array.prototype.some.call(tabela.tBodies[0].querySelectorAll('.ds-tabela__nome'), function (x) { return x.clientWidth + 1 < Math.min(x.scrollWidth, UI_NOME_MINIMO); });
-}
 
-// Tabela que cabe na área (web, >768 px): sem caber no .ds-tabela-wrap, somem as colunas com data-ocultar ≤ N (CSS de .ds-tabela[data-ocultas]), da prioridade 1 em diante,
-// até caber; se nem assim couber, a última coluna perde a reserva de largura (data-justa); nunca rolagem lateral. Observa a largura do contêiner e da tabela (nova renderização, janela redimensionada); a conta roda no próximo quadro, uma vez por mudança.
+// Tabela que cabe na área (web, >768 px): sem caber no .ds-tabela-wrap, ou com algum nome abaixo do mínimo que identifica o item, primeiro diminui o vão entre as colunas (data-estreita, D-150); se não bastar, somem as colunas com data-ocultar ≤ N (CSS de .ds-tabela[data-ocultas]), da prioridade 1 em diante,
+// até resolver; depois cedem os selos da linha; se nem assim couber, a última coluna perde a reserva de largura (data-justa); nunca rolagem lateral. Observa a largura do contêiner e da tabela (janela redimensionada) e as linhas (nova renderização); a conta roda no próximo quadro, uma vez por mudança.
 // Na última coluna, que guarda as ferramentas e as ações da linha, quem cede é só o conteúdo (data-ocultar no rótulo e no dado); o selo do tipo, na coluna do nome, também pode ceder. data-se-oculta="N" na subtabela: aparece só enquanto a coluna N está fora.
 // Ligada sozinha em toda .ds-tabela-wrap > .ds-tabela ao carregar; chame só para tabela montada depois.
 function uiTabelaCaber(tabela) {
@@ -12675,6 +12684,7 @@ function uiTabelaCaber(tabela) {
     quadro = 0;
     var wrap = tabela.parentNode, max = 0, n = 0;
     Array.prototype.forEach.call(tabela.querySelectorAll('[data-ocultar]'), function (x) { max = Math.max(max, Number(x.dataset.ocultar)); });
+    tabela.removeAttribute('data-estreita');
     tabela.removeAttribute('data-ocultas');
     tabela.removeAttribute('data-justa');
     _uiSelosVoltar(tabela);   // as colunas cedem antes dos selos
@@ -12682,15 +12692,19 @@ function uiTabelaCaber(tabela) {
     var th = _uiDecisaoTh(tabela);
     tabela.toggleAttribute('data-decisao-estreita', !!th && wrap.clientWidth < 870);   // tela estreita: os botões da decisão viram ícones
     Array.prototype.forEach.call(tabela.querySelectorAll('.ds-col-decisao .ds-btn'), function (b) { if (tabela.hasAttribute('data-decisao-estreita')) b.dataset.title = b.getAttribute('aria-label'); else delete b.dataset.title; });
-    while (n < max && tabela.offsetWidth > wrap.clientWidth) { n++; tabela.setAttribute('data-ocultas', String(n)); }
-    while (th && n < max && _uiNomeCurto(tabela)) { n++; tabela.setAttribute('data-ocultas', String(n)); }   // com a coluna Decisão, as outras só cedem quando o nome ficaria sem o mínimo que identifica o item
+    var falta = function () { return tabela.offsetWidth > wrap.clientWidth || _uiAlgumNomeCurto(tabela); };
+    if (falta()) tabela.setAttribute('data-estreita', '');
+    while (n < max && falta()) { n++; tabela.setAttribute('data-ocultas', String(n)); }
     Array.prototype.forEach.call(tabela.querySelectorAll('[data-se-oculta]'), function (x) { x.classList.toggle('hidden', Number(x.dataset.seOculta) > n); });
     _uiDecisaoLinhas(tabela);
+    _uiSelosCeder(tabela);
     if (tabela.offsetWidth > wrap.clientWidth) tabela.setAttribute('data-justa', '');   // último recurso: a última coluna sem a reserva de largura
   }
-  var obs = new ResizeObserver(function () { if (!quadro) quadro = requestAnimationFrame(ajustar); });
+  function agendar() { if (!quadro) quadro = requestAnimationFrame(ajustar); }
+  var obs = new ResizeObserver(agendar);
   obs.observe(tabela.parentNode);
   obs.observe(tabela);
+  new MutationObserver(agendar).observe(tabela.tBodies[0], { childList: true });
   tabela._uiCaber = ajustar;
 }
 document.addEventListener('DOMContentLoaded', function () {
@@ -13562,8 +13576,7 @@ function _isoParaBR(iso) {
 }
 
 // --- Escopo de responsável (espelho do servidor, só para não oferecer opção que será recusada) ---
-// Padrão: unidade de lotação de quem indica + subunidades. Liberado (qualquer servidor ativo) quando a chave
-// global indicada está ligada. As chaves chegam em usuarioLogado.chavesResponsavel (
+// Chave global que libera o escopo (qualquer servidor ativo). As chaves chegam em usuarioLogado.chavesResponsavel (
 //   { RESPONSAVEL_PLANO_QUALQUER_SERVIDOR: bool, NEGOCIADO_RESPONSAVEIS_LIVRES: bool }).
 // Enquanto o servidor não mandar a chave (undefined), não filtra: o servidor revalida de qualquer jeito.
 function uiEscopoRespLiberado(chave) {
@@ -13583,20 +13596,45 @@ function uiSiglasUnidadesUsuario(usuario, unidades) {
   (unidades || []).forEach(function(x) { porId[String(x.id)] = x.sigla; });
   return ((usuario && usuario.idsUnidades) || []).map(function(id) { return porId[String(id)]; }).filter(Boolean).join(' · ');
 }
-// Ids (string) das unidades no escopo: lotações do usuário logado + descendentes (via idPai). null = sem filtro.
+// Ids (string, em Set) das unidades informadas e de todas as que estão abaixo delas (via idPai), na ordem da estrutura: cada unidade e logo as suas, por sigla.
+function uiUnidadesComSubunidades(unidades, raizes) {
+  var filhas = {}, ids = new Set();
+  (unidades || []).forEach(function(x) { var pai = x.idPai ? String(x.idPai) : ''; if (pai) (filhas[pai] = filhas[pai] || []).push(x); });
+  var pilha = (raizes || []).map(String).reverse();
+  while (pilha.length) {
+    var id = pilha.pop();
+    if (ids.has(id)) continue;
+    ids.add(id);
+    (filhas[id] || []).slice().sort(function(a, b) { return (b.sigla || '').localeCompare(a.sigla || ''); }).forEach(function(f) { pilha.push(String(f.id)); });
+  }
+  return ids;
+}
+// Ids (string) das unidades no escopo de quem indica: lotações do usuário logado + descendentes. null = sem filtro.
 function uiEscopoRespIdsUnidades(unidades, chave) {
   if (uiEscopoRespLiberado(chave)) return null;
-  var u = (typeof usuarioLogado !== 'undefined') ? usuarioLogado : null;
-  var raizes = ((u && u.idsUnidades) || []).map(String);
-  if (!raizes.length) return null;
-  var filhos = {};
-  (unidades || []).forEach(function(x) {
-    var pai = x.idPai ? String(x.idPai) : '';
-    if (pai && pai !== String(x.id)) (filhos[pai] = filhos[pai] || []).push(String(x.id));
-  });
-  var ids = new Set(raizes), pilha = raizes.slice();
-  while (pilha.length) (filhos[pilha.pop()] || []).forEach(function(f) { if (!ids.has(f)) { ids.add(f); pilha.push(f); } });
-  return ids;
+  var u = (typeof usuarioLogado !== 'undefined') ? usuarioLogado : null, raizes = (u && u.idsUnidades) || [];
+  return raizes.length ? uiUnidadesComSubunidades(unidades, raizes) : null;
+}
+// Quem pode responder pelos itens do plano (elemento, indicador, risco, ação de tratamento): { unidades: Set, pessoas: Set } ou null = sem restrição.
+// Espelha respEscopoDoPlano e respValidarHerdado do servidor. Unidade: a estrutura da principal. Cooperação: a estrutura das unidades que são parte e as pessoas
+// que são parte. Pessoal e Negociado: a pessoa do plano. `doPai`: a lista de responsáveis de cada item acima (os elementos do indicador, os riscos da ação); se
+// todos têm responsável, vale a estrutura deles.
+function uiEscopoRespItens(plano, unidades, doPai) {
+  var p = plano || {}, unids = [], pessoas = [];
+  if (p.categoria === 'NEGOCIADO' && uiEscopoRespLiberado('NEGOCIADO_RESPONSAVEIS_LIVRES')) return null;
+  var lista = p.categoria === 'COOPERACAO' ? (p.partes || []) : [{ tipo: p.tipoResponsavel, id: p.idUnidade }];   // idUnidade = o responsável principal, unidade ou pessoa
+  if (doPai && doPai.length && doPai.every(function(l) { return l.length; }) && lista.some(function(r) { return r.tipo === 'UNIDADE'; })) lista = [].concat.apply([], doPai);
+  lista.forEach(function(r) { (r.tipo === 'USER' ? pessoas : unids).push(String(r.id)); });
+  return { unidades: uiUnidadesComSubunidades(unidades, unids), pessoas: new Set(pessoas) };
+}
+function uiUnidadesDoEscopo(unidades, escopo) {
+  if (!escopo) return unidades || [];
+  var porId = {};
+  (unidades || []).forEach(function(u) { porId[String(u.id)] = u; });
+  return Array.from(escopo.unidades).map(function(id) { return porId[id]; }).filter(Boolean);
+}
+function uiPessoasDoEscopo(usuarios, escopo) {
+  return !escopo ? (usuarios || []) : (usuarios || []).filter(function(u) { return escopo.pessoas.has(String(u.id)) || uiUsuarioEmUnidades(u, escopo.unidades); });
 }
 
 // --- Trava de envio (duplo clique / Enter repetido) ---
@@ -22455,7 +22493,7 @@ uiRegistrarAcoes('pages_modelo_scratch', {
 </script>
 <!-- SCRATCH temporário -->
        <!-- ARQUIVO: pages_indicadores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,carregar-mais,codigo-item,coluna-extra,exercicio,exercicio-todos,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,painel-item,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,arvore-subtabela,aviso-item,badges-extras,busca,carregar-mais,codigo-item,coluna-extra,exercicio,exercicio-todos,expandir-tudo,expansao-arvore,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,painel-item,prazo,responsavel,situacao-item,tipo-item,voltar colunas:qtdUso=numero/badge;criador=texto/badge ordem:qtdUso;criador;responsavel;situacao avisos:nome;prazo ocultar:qtdUso+criador;responsavel;situacao]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-indicadores" class="js-pagina ds-pagina hidden">
@@ -25447,8 +25485,8 @@ function _appResumoPlano(plano) {
     nome: plano.nome, tipo: plano.tipo, categoria: plano.categoria,
     status: plano.status, dataInicio: plano.dataInicio, dataFim: plano.dataFim,
     nomeUnidade: plano.nomeUnidade, visibilidade: plano.visibilidade,
-    // Escopo de Unidade (Plano de Unidade): Riscos/Tratamentos filtram responsáveis por ele
-    tipoResponsavel: plano.tipoResponsavel, idUnidade: plano.idUnidade
+    // quem pode responder pelos itens do plano sai destes campos (uiEscopoRespItens)
+    tipoResponsavel: plano.tipoResponsavel, idUnidade: plano.idUnidade, partes: plano.partes
   };
 }
 
@@ -25857,7 +25895,7 @@ uiRegistrarAcoes('plano', {
 </script>
 
        <!-- ARQUIVO: pages_execucao_planos.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,aviso-item,busca,codigo-item,coluna-extra,exercicio,favorito,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,prazo,responsavel,selecao,tipo-item,voltar colunas:tarefas=texto/badge ordem:responsavel;tarefas avisos:tarefas]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,alerta-linha,aviso-item,busca,codigo-item,coluna-extra,exercicio,favorito,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,prazo,responsavel,selecao,tipo-item,voltar colunas:tarefas=texto/badge ordem:responsavel;tarefas avisos:tarefas ocultar:tarefas;responsavel]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-execucao-planos" class="js-pagina ds-pagina hidden">
@@ -26439,7 +26477,7 @@ uiRegistrarAcoes('pages_execucao_planos', {
 </script>
 
        <!-- ARQUIVO: pages_execucao_tarefas.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,area-gaveta,aviso-item,botao-detalhes,busca,codigo-item,coluna-extra,exercicio,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,modos,painel-item,prazo,progresso,responsavel,selo-situacao,tipo-item,voltar colunas:elemento=texto/longo;tarefas=texto/icone ordem:elemento;responsavel;tarefas;progresso avisos:progresso]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:abas,abas-contador,acoes-linha,area-gaveta,aviso-item,botao-detalhes,busca,codigo-item,coluna-extra,exercicio,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,menu-topo,modos,painel-item,prazo,progresso,responsavel,selo-situacao,tipo-item,voltar colunas:elemento=texto/longo;tarefas=texto/icone ordem:elemento;responsavel;tarefas;progresso avisos:progresso ocultar:progresso;tarefas;responsavel;elemento]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <style>
@@ -27535,7 +27573,7 @@ uiRegistrarAcoes('pages_execucao_tarefas', {
 </script>
 
        <!-- ARQUIVO: pages_validacao_resultados.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acoes-linha,area-gaveta,aviso-item,badges-extras,busca,codigo-item,coluna-extra,decisao-linha,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,prazo,responsavel,selecao,tipo-item,voltar colunas:plano=texto/leve;lancado=texto/badge ordem:plano;lancado;responsavel avisos:nome;lancado;prazo fixo:lancado]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acoes-linha,area-gaveta,aviso-item,badges-extras,busca,codigo-item,coluna-extra,decisao-linha,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,prazo,responsavel,selecao,tipo-item,voltar colunas:plano=texto/leve;lancado=texto/badge ordem:plano;lancado;responsavel avisos:nome;lancado;prazo fixo:lancado ocultar:responsavel;plano]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <style>

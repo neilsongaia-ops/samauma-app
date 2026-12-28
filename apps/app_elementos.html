@@ -1026,14 +1026,9 @@ function elmIniciarSeletores() {
     getLimite: function() { return _elConfigElementos.respElementoLimite; },
     copiarDe: { rotulo: 'Os do pai', dica: 'Acrescentar os responsáveis do elemento pai', getLista: function() { return uiRespDosElementos(_elElementos, [elmPaiAtual()]); } },
     textoLimite: function(l) { return 'Este plano permite até ' + l + ' responsáve' + (l === 1 ? 'l' : 'is') + ' pela execução por elemento (colaboradores não contam). Remova um para incluir outro.'; },
-    getUnidades: function() { return unidadesContextoPermitidoEl; }, getUsuarios: function() { return cacheUsuariosEl; },
-    filtroUsuarios: function(lista) {
-      var idsPessoal = _elIdsRespPlanoPessoal();
-      if (idsPessoal) return lista.filter(function(u) { return idsPessoal.has(String(u.id)); });
-      var unidades = new Set(unidadesContextoPermitidoEl.map(function(u) { return String(u.id); }));
-      var partes = new Set(_elPartesCooperacao().filter(function(p) { return p.tipo === 'USER'; }).map(function(p) { return String(p.id); }));
-      return lista.filter(function(u) { return partes.has(String(u.id)) || uiUsuarioEmUnidades(u, unidades); });
-    },
+    getUnidades: function() { return cacheUnidadesEl; }, getUsuarios: function() { return cacheUsuariosEl; },
+    filtroUnidades: function(lista) { return uiUnidadesDoEscopo(lista, uiEscopoRespItens(dadosDetalhados.plano, cacheUnidadesEl)); },
+    filtroUsuarios: function(lista) { return uiPessoasDoEscopo(lista, uiEscopoRespItens(dadosDetalhados.plano, cacheUnidadesEl)); },
     onChange: elmMudou
   });
   // indicar colaboradores: busca deliberadamente irrestrita (fora do escopo do plano); cada indicado recebe um convite
@@ -1921,7 +1916,6 @@ var _elFalhou = '';                      // mensagem da última carga que falhou
 // Caches de unidades e servidores (escopo de responsáveis do modal de elemento, app_elementos_modal)
 let cacheUnidadesEl = [];
 let cacheUsuariosEl = [];
-let unidadesContextoPermitidoEl = [];
 // configElementos do último apiGetAbaElementos (limites/interruptores já resolvidos pelo servidor)
 var _elConfigElementos = { vinculoElementoLimite: null, vinculoInternoLimite: null };
 const COR_TIPO_PADRAO = 'azul';
@@ -2057,13 +2051,9 @@ function prepararDadosResponsavelEl() {
         id: String(u.id).trim(), nome: u.nome, sigla: u.sigla,
         idPai: u.idPai ? String(u.idPai).trim() : null
       }));
-      definirContextoPermitidoEl();
       carregarUsuariosEl();
     });
-  } else {
-    definirContextoPermitidoEl();
-    if(cacheUsuariosEl.length === 0) carregarUsuariosEl();
-  }
+  } else if (cacheUsuariosEl.length === 0) carregarUsuariosEl();
 }
 
 function carregarUsuariosEl() {
@@ -2331,60 +2321,6 @@ function _ddmmyyyyParaISO(str) {
 // Sobe na hierarquia a partir de idPai até achar um ancestral com início E fim
 // definidos; sem ancestral com datas, usa a vigência do plano.
 
-function _elIdsRespPlanoPessoal() {
-  const p = dadosDetalhados && dadosDetalhados.plano;
-  if (!p || p.categoria !== 'PESSOAL') return null;
-  const ids = new Set();
-  if (p.tipoResponsavel === 'USER' && p.idUnidade) ids.add(String(p.idUnidade));
-  (p.responsaveisAdicionais || []).forEach(a => { if (a.tipo === 'USER') ids.add(String(a.id)); });
-  return ids;
-}
-// Partes do Plano de Cooperação (vazio nos demais planos).
-function _elPartesCooperacao() {
-  const plano = dadosDetalhados && dadosDetalhados.plano;
-  return plano && plano.categoria === 'COOPERACAO' ? (plano.partes || []) : [];
-}
-function definirContextoPermitidoEl() {
-  if (_elIdsRespPlanoPessoal()) { unidadesContextoPermitidoEl = []; return; }
-  // Plano de Cooperação: o escopo é a árvore de cada parte (unidade, ou a unidade de exercício da pessoa que é parte); espelha respRaizesDeEscopo do servidor
-  const partes = _elPartesCooperacao();
-  if (partes.length) {
-    const raizes = new Set();
-    partes.forEach(p => {
-      if (p.tipo === 'UNIDADE') { raizes.add(String(p.id)); return; }
-      const usuario = cacheUsuariosEl.find(u => String(u.id) === String(p.id));
-      ((usuario && usuario.idsUnidades) || []).forEach(id => raizes.add(String(id)));
-    });
-    const { mapa } = processarHierarquiaEl(cacheUnidadesEl);
-    const vistas = new Set();
-    unidadesContextoPermitidoEl = [];
-    raizes.forEach(id => { if (mapa[id]) achatarArvoreEl(mapa[id], 0).forEach(u => { if (!vistas.has(String(u.id))) { vistas.add(String(u.id)); unidadesContextoPermitidoEl.push(u); } }); });
-    return;
-  }
-  // Plano NEGOCIADO: responsável do elemento no escopo de quem indica (lotação + subunidades),
-  // salvo com NEGOCIADO_RESPONSAVEIS_LIVRES ligada (app_ui_utils: uiEscopoRespIdsUnidades)
-  if (dadosDetalhados && dadosDetalhados.plano && dadosDetalhados.plano.categoria === 'NEGOCIADO') {
-    const escopo = uiEscopoRespIdsUnidades(cacheUnidadesEl, 'NEGOCIADO_RESPONSAVEIS_LIVRES');
-    unidadesContextoPermitidoEl = escopo ? cacheUnidadesEl.filter(u => escopo.has(String(u.id))) : cacheUnidadesEl;
-    return;
-  }
-  if (!dadosDetalhados || !dadosDetalhados.plano || dadosDetalhados.plano.tipoResponsavel !== 'UNIDADE') {
-    unidadesContextoPermitidoEl = cacheUnidadesEl;
-    return;
-  }
-  const idUnidadePlano = String(dadosDetalhados.plano.idUnidade).trim();
-  const { mapa, raizesGlobais } = processarHierarquiaEl(cacheUnidadesEl);
-  let listaPermitida = [];
-
-  if (mapa[idUnidadePlano]) {
-    listaPermitida = achatarArvoreEl(mapa[idUnidadePlano], 0);
-  } else {
-    raizesGlobais.forEach(no => {
-      listaPermitida = listaPermitida.concat(achatarArvoreEl(no, 0));
-    });
-  }
-  unidadesContextoPermitidoEl = listaPermitida;
-}
 // Itens gravados vêm de contribuiParaInfo (campos *Destino); o seletor lê *Origem para agrupar e rotular o plano.
 function _elContribuiInfoParaSeletor(infos) {
   return (infos || []).map(function (i) {
@@ -2403,21 +2339,6 @@ function _selsupSepararErroEl(mensagem) {
 
 
 
-
-function processarHierarquiaEl(lista) {
-  let mapa = {};
-  let raizesGlobais = [];
-  lista.forEach(u => { u.children = []; mapa[u.id] = u; });
-  lista.forEach(u => {
-    if (u.id === u.idPai) u.idPai = null;
-    if (u.idPai && mapa[u.idPai]) {
-      mapa[u.idPai].children.push(u);
-    } else {
-      raizesGlobais.push(u);
-    }
-  });
-  return { mapa, raizesGlobais };
-}
 
 // Para cada colaborador indicado na Etapa 3 (0, 1 ou vários — chips do
 // SeletorResponsaveis), chama apiIndicarColaboradorElemento como requisição(ões)
@@ -3782,30 +3703,6 @@ function _elImpDecisaoValida() {
 function _elImpAtualizarBotao() {
   var b = document.getElementById('elimp-confirmar');
   if (b) b.disabled = !_elImpDecisaoValida();
-}
-
-function achatarArvoreEl(noRaiz, nivelInicial) {
-  let resultado = [];
-  let stack = [{ no: noRaiz, nivel: nivelInicial }];
-  let visitados = new Set();
-  while (stack.length > 0) {
-    let atual = stack.pop();
-    let no = atual.no;
-    let nivel = atual.nivel;
-    if (visitados.has(no.id)) continue;
-    visitados.add(no.id);
-    no.nivel = nivel;
-    resultado.push(no);
-    if (no.children && no.children.length > 0) {
-      let filhos = [...no.children];
-      if (filhos[0].sigla) filhos.sort((a, b) => (a.sigla || '').localeCompare(b.sigla || ''));
-      else filhos.sort((a,b) => (a.codigo||'').localeCompare(b.codigo||''));
-      for (let i = filhos.length - 1; i >= 0; i--) {
-        stack.push({ no: filhos[i], nivel: nivel + 1 });
-      }
-    }
-  }
-  return resultado;
 }
 
 // --- TIPO DE ELEMENTO: texto livre com tags do próprio plano ---

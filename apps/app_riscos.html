@@ -141,7 +141,7 @@ function rsmIniciarSeletores() {
     containerId: 'rsm-selresp', label: 'Responsáveis pelo risco', getObrigatorio: function() { return _rscRespObrigatorio; },
     copiarDe: { rotulo: 'Os do elemento', dica: 'Acrescentar os responsáveis do elemento', getLista: function() { return uiRespDosElementos(dadosDetalhados && dadosDetalhados.elementos, rsmSel.elem.getIds()); } },
     getUnidades: function() { return cacheUnidadesRisco; }, getUsuarios: function() { return cacheUsuariosRisco; },
-    filtroUnidades: function(lista) { return _unidadesContextoPermitidoRisco(lista); }, filtroUsuarios: function(lista) { return _filtroUsuariosPorContexto(cacheUnidadesRisco, lista); }, onChange: rsmMudou
+    filtroUnidades: function(lista) { return uiUnidadesDoEscopo(lista, _rscEscopoRisco()); }, filtroUsuarios: function(lista) { return uiPessoasDoEscopo(lista, _rscEscopoRisco()); }, onChange: rsmMudou
   });
   modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);
   var form = rsmEl('rsm-form');
@@ -605,7 +605,7 @@ function rtmIniciarSeletores() {
     containerId: 'rtm-selresp', label: 'Responsáveis', getObrigatorio: function() { return _rscRespObrigatorio; },
     copiarDe: { rotulo: 'Os do risco', dica: 'Acrescentar os responsáveis do risco', getLista: function() { return uiJuntarResponsaveis(rtmRiscosEscolhidos().map(function(r) { return r.responsaveis; })); } },
     getUnidades: function() { return cacheUnidadesTrat; }, getUsuarios: function() { return cacheUsuariosTrat; },
-    filtroUnidades: function(lista) { return _unidadesContextoPermitidoTrat(lista); }, filtroUsuarios: function(lista) { return _filtroUsuariosPorContextoTrat(cacheUnidadesTrat, lista); }, onChange: rtmMudou
+    filtroUnidades: function(lista) { return uiUnidadesDoEscopo(lista, _rscEscopoAcao()); }, filtroUsuarios: function(lista) { return uiPessoasDoEscopo(lista, _rscEscopoAcao()); }, onChange: rtmMudou
   });
   modal.querySelectorAll('select.ds-select').forEach(SeletorOpcao.melhorar);
   var form = rtmEl('rtm-form');
@@ -935,7 +935,7 @@ function rtmTeclado(e) {
 
 <!-- A ABA RISCOS (gerada do modelo da aba: resumo com a matriz, filtros, tabela, causas, painel e revisão item a item) -->
 <!-- ARQUIVO: app_riscos_aba.html
-     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas-colunas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome]
+     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas-colunas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome ocultar:responsavel;situacao]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <!-- A ABA: a seção que o app injeta na página hospedeira -->
@@ -2334,60 +2334,9 @@ function _opcoesElementosRisco() {
   }).map(function(e) { return { id: e.id, titulo: e.titulo, codigo: e.codigo, tipo: e.tipo, cor: cores[e.tipo] || '' }; });
 }
 
-// Hierarquia e autocomplete de responsáveis pelo Risco
-function _processarHierarquiaUnidadeRisco(lista) {
-  var mapa = {}, raizesGlobais = [];
-  lista.forEach(function(u) { u.children = []; mapa[u.id] = u; });
-  lista.forEach(function(u) {
-    if (u.id === u.idPai) u.idPai = null;
-    if (u.idPai && mapa[u.idPai]) mapa[u.idPai].children.push(u);
-    else raizesGlobais.push(u);
-  });
-  return { mapa: mapa, raizesGlobais: raizesGlobais };
-}
-function _unidadesContextoPermitidoRisco(cacheUnidadesLocal) {
-  var planoObj = _rscCtx && _rscCtx.plano;
-  if (!planoObj || planoObj.tipoResponsavel !== 'UNIDADE') {
-    return cacheUnidadesLocal;
-  }
-  var idUnidadePlano = String(planoObj.idUnidade).trim();
-  var h = _processarHierarquiaUnidadeRisco(cacheUnidadesLocal);
-  if (h.mapa[idUnidadePlano]) return _achatarArvoreRisco(h.mapa[idUnidadePlano]);
-  var listaPermitida = [];
-  h.raizesGlobais.forEach(function(no) { listaPermitida = listaPermitida.concat(_achatarArvoreRisco(no)); });
-  return listaPermitida;
-}
-
-// Responsáveis da ação: a união dos responsáveis dos riscos tratados; se algum deles não tem responsável (ou nenhum risco foi escolhido ainda), vale o escopo do plano (o servidor confere igual)
-function _responsaveisHerdadosTrat() {
-  var riscos = (typeof rtmRiscosEscolhidos === 'function') ? rtmRiscosEscolhidos() : [];
-  if (!riscos.length || riscos.some(function(r) { return !(r.responsaveis || []).length; })) return [];
-  return riscos.reduce(function(acc, r) { return acc.concat(r.responsaveis || []); }, []);
-}
-function _unidadesContextoPermitidoTrat(cacheUnidadesLocal) {
-  var herdados = _responsaveisHerdadosTrat();
-  var unidadesHerdadas = herdados.filter(function(r) { return r.tipo === 'UNIDADE'; }).map(function(r) { return r.id; });
-  var usuariosHerdados = herdados.filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { return r.id; });
-  if (unidadesHerdadas.length === 0 && usuariosHerdados.length === 0) {
-    return _unidadesContextoPermitidoRisco(cacheUnidadesLocal);
-  }
-  if (unidadesHerdadas.length === 0) return [];
-  var h = _processarHierarquiaUnidadeRisco(cacheUnidadesLocal);
-  var vistos = {};
-  var listaPermitida = [];
-  unidadesHerdadas.forEach(function(idUnidade) {
-    if (h.mapa[idUnidade]) {
-      _achatarArvoreRisco(h.mapa[idUnidade]).forEach(function(no) {
-        if (!vistos[no.id]) { vistos[no.id] = true; listaPermitida.push(no); }
-      });
-    }
-  });
-  return listaPermitida;
-}
-
-function _usuariosExclusivosContextoTrat() {
-  return _responsaveisHerdadosTrat().filter(function(r) { return r.tipo === 'USER'; }).map(function(r) { return String(r.id); });
-}
+// Quem pode responder pelo risco e, na ação, a estrutura dos responsáveis dos riscos tratados (sem risco escolhido, vale a do plano; o servidor confere igual)
+function _rscEscopoRisco() { return uiEscopoRespItens(_rscCtx && _rscCtx.plano, cacheUnidadesRisco); }
+function _rscEscopoAcao() { return uiEscopoRespItens(_rscCtx && _rscCtx.plano, cacheUnidadesTrat, rtmRiscosEscolhidos().map(function(r) { return r.responsaveis || []; })); }
 
 function atualizarRiscos() { carregarRiscos(null, true); }   // Atualizar: a lista volta à ordem escolhida
 function imprimirRiscos() { window.print(); }
@@ -2443,36 +2392,6 @@ function _riscoPorId(id) {
 // Texto para comparar descrições (sem acento, minúsculas, espaços colapsados); igual ao do servidor.
 function _riscoTextoComparavel(t) {
   return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-}
-
-// app_riscos_modais — auxiliares dos modais (contexto dos responsáveis)
-
-function _achatarArvoreRisco(noRaiz) {
-  var resultado = [], stack = [noRaiz], visitados = {};
-  while (stack.length > 0) {
-    var no = stack.pop();
-    if (visitados[no.id]) continue;
-    visitados[no.id] = true;
-    resultado.push(no);
-    if (no.children && no.children.length > 0) {
-      var filhos = no.children.slice().sort(function(a, b) { return (a.sigla || '').localeCompare(b.sigla || ''); });
-      for (var i = filhos.length - 1; i >= 0; i--) stack.push(filhos[i]);
-    }
-  }
-  return resultado;
-}
-function _filtroUsuariosPorContexto(cacheUnidadesLocal, listaUsuarios) {
-  var permitidas = _unidadesContextoPermitidoRisco(cacheUnidadesLocal);
-  var setIds = new Set(permitidas.map(function(u) { return String(u.id); }));
-  return listaUsuarios.filter(function(u) { return uiUsuarioEmUnidades(u, setIds); });
-}
-
-function _filtroUsuariosPorContextoTrat(cacheUnidadesLocal, listaUsuarios) {
-  var permitidas = _unidadesContextoPermitidoTrat(cacheUnidadesLocal);
-  var setIds = new Set(permitidas.map(function(u) { return String(u.id); }));
-  var setExclusivos = {};
-  _usuariosExclusivosContextoTrat().forEach(function(id) { setExclusivos[id] = true; });
-  return listaUsuarios.filter(function(u) { return uiUsuarioEmUnidades(u, setIds) || setExclusivos[String(u.id)]; });
 }
 
 </script>
