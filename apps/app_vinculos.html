@@ -487,14 +487,6 @@ function vincPedirDeNovo(chave) {
   );
 }
 
-function definirPlanoSuperiorPrincipal(idVinculo, nomeAlvo) {
-  mostrarLoader();
-  google.script.run
-    .withSuccessHandler(function() { esconderLoader(); carregarAbaVinculos(); })
-    .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message || String(err))); })
-    .apiDefinirPlanoSuperiorPrincipal(idVinculo);
-}
-
 function cancelarPropostaVinculo(idVinculo, nomeAlvo) {
   showConfirm(
     'Cancelar Proposta?',
@@ -647,16 +639,11 @@ function carregarAbaVinculos(silencioso) {
 }
 
 // app_vinculos_regras — regras de tela e utilitários (sem render de lista)
-// Ícone da situação: o superior PRINCIPAL é uma estrela (um só ícone); os demais seguem o ícone do tipo.
-function _vincIconeSituacao(p) {
-  return p.vtipo === 'superior' && p.papel === 'PRINCIPAL' ? 'star' : _VINC_TIPO[p.vtipo].ico;
-}
-
 function _vincTipSituacao(p) {
   if (p.vtipo === 'desvinculado' || p.vtipo === 'recusado') return p.subTxt;
   var D = _VINC_DIR[p.direcao];
   if (D) return D.txt;
-  if (p.vtipo === 'superior') return 'Plano superior' + (p.papel === 'PRINCIPAL' ? ' principal' : p.papel === 'ADICIONAL' ? ' adicional' : '');
+  if (p.vtipo === 'superior') return 'Plano superior';
   return 'Plano subordinado';
 }
 
@@ -679,7 +666,7 @@ function _vincMapSuperior(p) {
     idVinculo: p.idVinculo, id: p.id, nome: p.nome || '(sem nome)', tipo: p.tipo || '', status: p.status || '',
     responsavel: p.responsavel || p.resp || '', tipoResponsavel: p.tipoResponsavel || p.tipoResp || '',
     respAdicionaisNomes: p.respAdicionaisNomes || [],
-    statusVinculo: p.statusVinculo, papel: p.papel, anoInicio: p.anoInicio || '', anoFim: p.anoFim || '',
+    statusVinculo: p.statusVinculo, anoInicio: p.anoInicio || '', anoFim: p.anoFim || '',
     progresso: (p.progresso !== undefined && p.progresso !== null) ? p.progresso : null
   };
 }
@@ -796,7 +783,7 @@ function vincAbrirDetalhesPlano(chave) {
     ? '<div class="detp-resp-item"><span class="material-symbols-outlined" aria-hidden="true">' + (p.tipoResponsavel === 'USER' ? 'person' : 'apartment') + '</span><span data-title="' + escapeHtml(p.responsavel) + '">' + escapeHtml(nomeRespExibicao(p.responsavel, p.tipoResponsavel)) + '</span><span class="detp-resp-papel">Principal</span></div>'
       + (p.respAdicionaisNomes || []).map(function(n) { return '<div class="detp-resp-item"><span class="material-symbols-outlined" aria-hidden="true">person</span><span>' + escapeHtml(n) + '</span><span class="detp-resp-papel">Adicional</span></div>'; }).join('')
     : '';
-  var sit = '<span class="vinc-detp-sit vinc-row--' + p.vtipo + '"><span class="material-symbols-outlined" aria-hidden="true">' + _vincIconeSituacao(p) + '</span>' + escapeHtml(T.rot) + '</span>';
+  var sit = '<span class="vinc-detp-sit vinc-row--' + p.vtipo + '"><span class="material-symbols-outlined" aria-hidden="true">' + _VINC_TIPO[p.vtipo].ico + '</span>' + escapeHtml(T.rot) + '</span>';
   var vinc = _detpLinha('Situação', sit);
   var guardados = '';
   if (p.vtipo === 'desvinculado') {
@@ -815,8 +802,6 @@ function vincAbrirDetalhesPlano(chave) {
       + (!p.podePedirDeNovo && p.motivoNaoPodePedirDeNovo ? _detpLinha('Pedir de novo', escapeHtml(p.motivoNaoPodePedirDeNovo)) : '');
   } else if (D) {
     vinc += _detpLinha('Pedido', escapeHtml(D.txt.split(' · ')[0]));
-  } else if (p.papel) {
-    vinc += _detpLinha('Papel', p.papel === 'PRINCIPAL' ? 'Principal' : 'Adicional');
   }
   var cab = '<div class="vinc-detp-cab">' + (p.tipo ? '<span class="ds-badge-tipo vinc-nivel">' + escapeHtml(p.tipo) + '</span>' : '')
     + '<h3>' + escapeHtml(p.nome || '') + '</h3></div>';
@@ -1177,8 +1162,6 @@ function _vincItensAcao(p, podeEditar) {
     default: // superior e subordinado aprovados
       return [
         det, Object.assign({ principal: true }, abrir),
-        { icone: 'star', rotulo: 'Definir como principal', onclick: "definirPlanoSuperiorPrincipal('" + idv + "','" + nome + "')",
-          oculto: !(podeEditar && p.vtipo === 'superior' && p.papel && p.papel !== 'PRINCIPAL') },
         { icone: 'link_off', rotulo: 'Desvincular', onclick: "desvincularVinculo('" + idv + "','" + nome + "')", perigo: true, oculto: !podeEditar }
       ];
   }
@@ -1230,7 +1213,7 @@ function _vincLinhaHTML(p, podeEditar) {
     + '<td class="el-col-expand">' + (desv
         ? '<button type="button" class="el-toggle-btn' + (aberto ? ' expanded' : '') + '" data-on-click="vinc.36" data-aclick0="' + idj + '" aria-expanded="' + aberto + '" aria-label="Vínculos guardados">'
           + '<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>' : '') + '</td>'
-    + '<td class="vinc-c-sit"><span class="vinc-sit" tabindex="0" role="img" data-title="' + tip + '" aria-label="' + escapeHtml(T.rot) + ': ' + tip + '"><span class="material-symbols-outlined" aria-hidden="true">' + _vincIconeSituacao(p) + '</span></span></td>'
+    + '<td class="vinc-c-sit"><span class="vinc-sit" tabindex="0" role="img" data-title="' + tip + '" aria-label="' + escapeHtml(T.rot) + ': ' + tip + '"><span class="material-symbols-outlined" aria-hidden="true">' + _VINC_TIPO[p.vtipo].ico + '</span></span></td>'
     + '<td class="vinc-c-nome"><div class="vinc-plano">' + nivel + '<span class="vinc-nome" data-title="' + escapeHtml(p.nome || '') + '">' + escapeHtml(p.nome || '(sem nome)') + '</span>'
       + (p.vtipo === 'recusado' && !p.podePedirDeNovo && p.motivoNaoPodePedirDeNovo
         ? '<span class="material-symbols-outlined vinc-info" tabindex="0" data-title="' + escapeHtml(p.motivoNaoPodePedirDeNovo) + '" aria-label="' + escapeHtml(p.motivoNaoPodePedirDeNovo) + '">info</span>' : '')

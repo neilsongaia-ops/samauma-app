@@ -85,6 +85,12 @@
               </div>
               <div class="js-imd-seletor" id="imd-selelemextra"></div>
               <div class="js-imd-seletor" id="imd-selsup"></div>
+              <!-- Cooperação com mais de uma parte executando o elemento: qual delas é a dona -->
+              <div class="ds-field ds-wizard__largo hidden" id="imd-dono-campo">
+                <label class="ds-label" for="imd-dono">Parte dona do indicador <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Só a dona pode mudar o nome e a medida do indicador.">info</span></label>
+                <select id="imd-dono" class="ds-select" data-obrig-cond="1"></select>
+                <div class="ds-campo-rodape"></div>
+              </div>
               <label class="ds-switch-linha ds-wizard__largo" id="imd-linha-compartilhar">
                 <span class="ds-switch"><input type="checkbox" role="switch" id="imd-compartilhar"><span class="ds-switch__trilho"></span></span>
                 <span>Disponibilizar para outros planos <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Ligado, outros planos podem usar este indicador, com o mesmo nome e a mesma medida, mas não podem alterá-los.">info</span></span>
@@ -255,7 +261,7 @@ var imdConsOriginal = '';   // assinatura dos obrigados ao abrir a edição: só
 var imdVinculosMapa = {}, imdVinculosEscolhidos = {}, imdVinculosDe = '';   // vínculos a escolher: { idUsuario: [{ idServidor, matricula, unidade }] }
 var imdExistente = null, imdExistentes = null, imdPromExistentes = null, imdSusp = null, imdSuspFiltro = '';
 var imdSugDispensada = false, imdSuspAuto = false;
-var imdPodeCompartilhar = null;   // o dono do indicador novo é uma unidade (vem de apiGetIndicadoresUsaveis; null = ainda não se sabe)
+var imdDonos = null;   // quem pode ser dono do indicador novo: [{ tipo, id, nome }] (vem de apiGetIndicadoresUsaveis; null = ainda não se sabe)
 var imdAlterado = false;   // algo foi preenchido ou trocado desde a abertura: fechar pede confirmação
 
 function imdEl(id) { return document.getElementById(id); }
@@ -383,7 +389,7 @@ function imdAtualizarGrupos() {
 function imdAoMudarElemento() {
   var principal = imdElementoPrincipal();
   imdSel.elem.setErro('');
-  imdPromExistentes = null; imdExistentes = null; imdVinculosDe = ''; imdPodeCompartilhar = null;
+  imdPromExistentes = null; imdExistentes = null; imdVinculosDe = ''; imdDonos = null;
   var ids = imdSel.extra.getIds(), manter = ids.filter(function(id) { return String(id) !== String(principal); });
   if (manter.length !== ids.length) {
     var op = imdOpcoesElementos(principal);
@@ -392,6 +398,7 @@ function imdAoMudarElemento() {
   var atuais = imdSel.sup.getIds(), ficam = imdOpcoesSuperiores().filter(function(o) { return atuais.indexOf(String(o.id)) > -1; });
   if (ficam.length !== atuais.length) imdSel.sup.setLista(ficam);
   imdAtualizarGrupos();
+  imdAtualizarSwitches();   // na Cooperação, o dono depende de quem executa o elemento
 }
 
 // ---------- seletores ----------
@@ -442,6 +449,7 @@ function imdIniciarSeletores() {
   form.addEventListener('change', function(e) {
     imdLimparErro(e.target);
     if (e.target.id === 'imd-freq') { imdContinuo(); imdAtualizarSwitches(); }
+    if (e.target.id === 'imd-dono') imdAtualizarSwitches();
     imdMudou();
   });
   modal.addEventListener('click', function() { setTimeout(imdTrilha, 0); });
@@ -469,7 +477,7 @@ function imdAbrir(op) {
 
   imdSaiu = {}; imdSalvando = false;
   imdEdicao = !!ind; imdIdEdicao = ind ? String(ind.id) : ''; imdUltimaAlteracao = ind ? ind.ultimaAlteracao : 0;
-  imdExistente = null; imdExistentes = null; imdPromExistentes = null; imdSugDispensada = false; imdPodeCompartilhar = null;
+  imdExistente = null; imdExistentes = null; imdPromExistentes = null; imdSugDispensada = false; imdDonos = null;
   imdEl('imd-form').reset();
   var modal = imdEl('imd-modal');
   modal.querySelectorAll('.ds-campo-rodape > .ds-help--error').forEach(function(e) { e.remove(); });   // só as do modal: o erro dos seletores é deles
@@ -608,15 +616,18 @@ function imdAvisoVersao() {
 function imdIndEmEdicao() { return imdEdicao ? imdIndicadorPorId(imdIdEdicao) : null; }
 function imdConsolidacaoGravada() { var i = imdIndEmEdicao(); return (i && i.consolidacao) || null; }
 
-// Disponibilizar: só na criação de indicador próprio cujo dono é uma unidade (plano de unidade; na Cooperação, conforme as partes do elemento, que o
-// servidor diz em podeCompartilhar). Consolidar: indicador próprio (criação ou edição) em plano de unidade com frequência que as partes possam repetir
+// Disponibilizar: só na criação de indicador próprio cujo dono é uma unidade (plano de unidade; na Cooperação, a parte dona, entre as que executam
+// o elemento). Consolidar: indicador próprio (criação ou edição) em plano de unidade com frequência que as partes possam repetir
 // (espelha consExigirConsolidavel) ou, no plano de unidade, um consolidado existente em uso, para obrigar quem cumpre por baixo; o servidor decide de novo.
 // Já consolidado com obrigados: o interruptor fica ligado e travado (não volta a ser comum). As variáveis são da medida: não se editam na edição nem no uso.
 function imdAtualizarSwitches() {
   var pl = imdPlano() || {}, proprio = !imdEdicao && !imdExistente, grav = imdConsolidacaoGravada(), consExistente = imdUsandoConsolidado();
-  if (proprio && pl.categoria === 'COOPERACAO' && imdPodeCompartilhar === null) imdExistentesCarregar().then(imdAtualizarSwitches);
+  var coop = proprio && pl.categoria === 'COOPERACAO';
+  if (coop && imdDonos === null && imdElementoPrincipal()) imdExistentesCarregar().then(imdAtualizarSwitches);
+  indPreencherDonos(imdEl('imd-dono'), coop ? imdDonos : null);
+  var dono = coop ? imdDonoEscolhido() : null;
   var defEd = imdDefinicaoEmEdicao();
-  var compartilhar = (proprio && (pl.categoria === 'DE_UNIDADE' || (pl.categoria === 'COOPERACAO' && imdPodeCompartilhar === true))) || !!(defEd && defEd.ehDono && defEd.deUnidade);
+  var compartilhar = (proprio && (pl.categoria === 'DE_UNIDADE' || (dono && dono.tipo === 'UNIDADE'))) || !!(defEd && defEd.ehDono && defEd.deUnidade);
   var consolidar = pl.categoria === 'DE_UNIDADE' && (imdExistente ? consExistente : imdEl('imd-freq').value !== 'Personalizada');
   imdEl('imd-linha-compartilhar').classList.toggle('hidden', !compartilhar);
   if (!compartilhar) imdEl('imd-compartilhar').checked = false;
@@ -626,6 +637,10 @@ function imdAtualizarSwitches() {
   if (consolidar && raiz) imdEl('imd-consolidar').checked = true;
   imdEl('imd-consolidar').disabled = raiz;
   imdEl('imd-linhas-campo').classList.toggle('hidden', !!grav || consExistente);
+}
+// o dono do indicador novo na Cooperação: o único possível ou o escolhido no campo
+function imdDonoEscolhido() {
+  return imdDonos && imdDonos.length === 1 ? imdDonos[0] : indDonoDoCampo(imdEl('imd-dono'));
 }
 function imdUsandoConsolidado() { return !!(imdExistente && imdExistente.def.consolidado); }
 // Quem compõe o consolidado, em texto comparável: unidades, pessoas e o vínculo escolhido de cada uma
@@ -859,12 +874,13 @@ function imdExistentesCarregar() {
       _indicadoresSDK.chamar('apiGetIndicadoresConsolidadosUsaveis', pl.id, elemento),
       _indicadoresSDK.chamar('apiGetIndicadoresCompartilhados', pl.id, elemento)
     ]).then(function(r) {
+      if (imdElementoPrincipal() !== elemento) return [];   // o elemento mudou enquanto a lista vinha: a resposta é de outro
       var vistos = {};
-      imdPodeCompartilhar = !!(r[0] && r[0].podeCompartilhar);
+      imdDonos = (r[0] && r[0].donos) || [];
       imdExistentes = imdItensExistentes(r[0], 'meus').concat(imdItensExistentes(r[1], 'consolidados'), imdItensExistentes(r[2], 'outras'))
         .filter(function(x) { if (vistos[x.id]) return false; vistos[x.id] = true; return true; });
       return imdExistentes;
-    }, function(err) { imdPromExistentes = null; imdPodeCompartilhar = false; imdErroServidor(err); return []; });
+    }, function(err) { imdPromExistentes = null; imdDonos = []; imdErroServidor(err); return []; });
   }
   return imdPromExistentes;
 }
@@ -958,6 +974,7 @@ function imdPayload() {
   if (!imdEl('imd-selsup').classList.contains('hidden')) dados.idsIndicadoresSuperiores = imdSel.sup.getIds();
   if (!imdEl('imd-selelemextra').classList.contains('hidden')) dados.idsElementosAdicionais = imdSel.extra.getIds();
   if (imdExistente) dados.idDefinicao = imdExistente.def.idDefinicao;   // nome, medida e linha de base são da definição; o servidor os impõe
+  if (!imdEl('imd-dono-campo').classList.contains('hidden')) dados.dono = indDonoDoCampo(imdEl('imd-dono'));
   if (!imdExistente && !imdEl('imd-linha-compartilhar').classList.contains('hidden')) dados.compartilhado = imdEl('imd-compartilhar').checked;
   // usar consolidado: os obrigados deste uso (lista vazia = ninguém; a medida e as variáveis são da definição)
   // criação: tudo; edição de comum que passa a consolidar: tudo; edição de consolidado: só os obrigados, e só se mudaram (editar o resto vale em qualquer fase)
@@ -1042,6 +1059,7 @@ function imdTeclado(e) {
     </div>
     <div class="modal-body">
       <div class="ds-field"><label class="ds-label" for="ind-derivar-nome">Nome <span class="ds-obrig">obrigatório</span></label><input type="text" id="ind-derivar-nome" class="ds-input" maxlength="200"></div>
+      <div class="ds-field hidden" id="ind-derivar-dono-campo"><label class="ds-label" for="ind-derivar-dono">Parte dona do indicador <span class="ds-obrig">obrigatório</span></label><select id="ind-derivar-dono" class="ds-select"></select></div>
     </div>
     <div class="modal-footer">
       <button type="button" class="ds-btn ds-btn--ghost" data-on-click="ind.66">Cancelar</button>
@@ -2847,8 +2865,25 @@ function indConfirmarMetasRevistas(idIndicador) {
   });
 }
 
+// O dono de um indicador novo na Cooperação: o campo só aparece quando mais de uma parte executa o elemento. donos = [{ tipo, id, nome }]
+function indPreencherDonos(campo, donos) {
+  var varios = !!donos && donos.length > 1, antes = campo.value;
+  campo.closest('.ds-field').classList.toggle('hidden', !varios);
+  campo.innerHTML = !varios ? '' : '<option value="">Escolha</option>' + donos.map(function(d) { return '<option value="' + escapeHtml(d.tipo + '|' + d.id) + '">' + escapeHtml(d.nome) + '</option>'; }).join('');
+  if (varios && donos.some(function(d) { return d.tipo + '|' + d.id === antes; })) campo.value = antes;
+}
+function indDonoDoCampo(campo) {
+  var v = campo.value.split('|');
+  return v.length === 2 ? { tipo: v[0], id: v[1] } : null;
+}
+
 function indAbrirDerivar(idIndicador) {
   _indDerivarId = String(idIndicador);
+  var dono = document.getElementById('ind-derivar-dono'), pl = imdPlano() || {}, ind = imdIndicadorPorId(idIndicador);
+  indPreencherDonos(dono, null);
+  if (pl.categoria === 'COOPERACAO' && ind) {
+    _indicadoresSDK.chamar('apiGetIndicadoresUsaveis', pl.id, ind.idElemento).then(function(r) { if (_indDerivarId === String(idIndicador)) indPreencherDonos(dono, r && r.donos); }, _indVersaoErro);
+  }
   var campo = document.getElementById('ind-derivar-nome');
   campo.value = '';
   document.getElementById('modal-derivar-ind').classList.remove('hidden');
@@ -2865,8 +2900,13 @@ function fecharModalDerivarInd() {
 function indDerivarSalvar() {
   var nome = (document.getElementById('ind-derivar-nome').value || '').trim();
   if (nome.length < 2) { showMessage('error', 'Atenção', 'Informe o nome do novo indicador.'); return; }
+  var campoDono = document.getElementById('ind-derivar-dono'), dados = { idIndicador: _indDerivarId, nome: nome };
+  if (campoDono.options.length) {
+    dados.dono = indDonoDoCampo(campoDono);
+    if (!dados.dono) { showMessage('error', 'Atenção', 'Escolha qual das partes é a dona do indicador.'); return; }
+  }
   mostrarLoader();
-  _indicadoresSDK.chamar('apiDerivarIndicador', { idIndicador: _indDerivarId, nome: nome }).then(function() {
+  _indicadoresSDK.chamar('apiDerivarIndicador', dados).then(function() {
     esconderLoader();
     fecharModalDerivarInd();
     carregarAbaIndicadores();

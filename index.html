@@ -4310,7 +4310,8 @@ uiRegistrarAcoes('components_header', {
                                          // elemento'); getLista: fn()=>[{id, tipo, nome}]. Nada entra sem o clique; some quando não há a quem copiar
     });
     sel.getLista()  -> [{id, tipo, nome}]; sel.atualizarCopiar() -> chame quando o item de cima puder ter mudado (ao mostrar a etapa)
-    sel.setLista(arr); sel.limpar(); sel.setDisabled(true/false); sel.setErro('mensagem' | '')
+    sel.setLista(arr) -> item com convite:true (convite sem resposta) sai no chip como "convite pendente" e o X vira "Cancelar convite"
+    sel.limpar(); sel.setDisabled(true/false); sel.setErro('mensagem' | '')
   Chip de Unidade mostra só a sigla (tooltip com o nome por extenso); chip de
   Servidor mostra "Primeiro Último" (tooltip com o nome completo).
 -->
@@ -4463,8 +4464,8 @@ var SeletorResponsaveis = (function() {
           ico = 'apartment';
         }
         return '<span class="ds-resp" data-title="' + esc(titulo) + '"><span class="material-symbols-outlined" aria-hidden="true">' + ico + '</span>' +
-          '<span>' + esc(curto) + '</span>' +
-          (estado.disabled ? '' : '<button type="button" class="ds-seletor__remover" data-remover="' + idx + '" aria-label="' + esc('Remover ' + curto) + '">' +
+          '<span>' + esc(curto) + '</span>' + (r.convite ? '<span class="ds-seletor__chip-plano">· convite pendente</span>' : '') +
+          (estado.disabled ? '' : '<button type="button" class="ds-seletor__remover" data-remover="' + idx + '"' + (r.convite ? ' data-title="Cancelar convite"' : '') + ' aria-label="' + esc((r.convite ? 'Cancelar convite de ' : 'Remover ') + curto) + '">' +
             '<span class="material-symbols-outlined" aria-hidden="true">close</span></button>') + '</span>';
       }).join('');
     }
@@ -4633,6 +4634,7 @@ var SeletorResponsaveis = (function() {
         estado.lista = (arr || []).map(function(r) {
           var o = { id: String(r.id), tipo: r.tipo === 'USER' ? 'USER' : 'UNIDADE', nome: r.nome || '' };
           if (r.colaborador) o.colaborador = true;
+          if (r.convite) o.convite = true;
           return o;
         });
         renderChips();
@@ -4822,7 +4824,7 @@ var SeletorLista = (function () {
     var trecho = String(g.curto || '').replace(/…$/, '');
     return !trecho || String(g.nome).indexOf(trecho) === 0 ? (g.nome || g.curto) : g.curto + ' · ' + g.nome;
   }
-  // Principal primeiro; adicionais em ordem alfabética
+  // Primeiro o plano que a tela marcou (planoPrincipal/grupoPrimeiro); os demais em ordem alfabética
   function agrupar(opcoes) {
     var mapa = {}, ordem = [];
     opcoes.forEach(function (o) {
@@ -5772,7 +5774,7 @@ var PLW_CARTOES = [
   { cat: 'PESSOAL', icone: 'person', t: 'Só eu vou executar', x: 'Plano seu: você elabora e executa, sem etapa de análise.' },
   { cat: 'DE_UNIDADE', icone: 'apartment', t: 'A minha unidade', x: 'Conduzido por uma unidade; passa por análise e segue a hierarquia dela.' },
   { cat: 'NEGOCIADO', icone: 'badge', t: 'Alguém que eu supervisiono, ou o meu superior', x: 'Pactuado entre o servidor e a chefia: cancelar, concluir ou prorrogar exige a concordância dos dois.' },
-  { cat: 'COOPERACAO', icone: 'groups', t: 'Várias partes, cada uma com a sua tarefa', x: 'Unidades e pessoas que executam, cada uma a sua parte. Todas precisam aceitar o plano na análise e concordar para cancelar, concluir ou prorrogar.' }
+  { cat: 'COOPERACAO', icone: 'groups', t: 'Várias partes, cada uma com a sua tarefa', x: 'Unidades e pessoas que executam, cada uma a sua parte. Todas precisam aprovar o plano na análise e concordar para cancelar, concluir ou prorrogar.' }
 ];
 // Espelha TIPOS_PLANO_SUPERIOR_ACEITOS do backend: o mesmo nível e o nível imediatamente acima.
 var PLW_SUP_DE = { 'Estratégico': ['Estratégico'], 'Tático': ['Tático', 'Estratégico'], 'Operacional': ['Operacional', 'Tático'] };
@@ -5820,7 +5822,7 @@ function plwIniciarSeletores() {
   });
   plwSel.partes = SeletorResponsaveis.criar({
     containerId: 'plw-selpartes', obrigatorio: true,
-    label: 'Partes', helpText: 'Unidades e pessoas que executam o plano, cada uma a sua parte, todas com o mesmo peso. A pessoa responde só por si; a unidade, por quem a dirige. Quem propõe precisa ser uma delas (ou dirigir uma unidade-parte), e ninguém pode representar todas. Cada parte é convidada quando o plano vai à análise.',
+    label: 'Partes', helpText: 'Unidades e pessoas que executam o plano, cada uma a sua parte, todas com o mesmo peso. A pessoa responde só por si; a unidade, por quem a dirige. Quem propõe precisa ser uma delas (ou dirigir uma unidade-parte), e ninguém pode representar todas. Cada uma recebe o convite ao salvar e passa a editar o plano quando aceita. Só quem propôs muda as partes.',
     getUnidades: function() { return cacheUnidadesPlano; }, getUsuarios: function() { return cacheUsuariosPlano; },
     onChange: function() { plwErro(plwEl('plw-partes-campo'), ''); plwMudou(); }
   });
@@ -6238,7 +6240,8 @@ function plwCarregarConfigVinculo(idPlano) {
 // "Em Revisão": só nome, sigla e observações mudam. Os demais ficam travados e são reenviados como estão (o servidor também valida).
 function plwBloquear(v) {
   ['plw-nivel', 'plw-ini', 'plw-fim', 'plw-publico'].forEach(function(id) { plwEl(id).disabled = v; });
-  [plwSel.resp, plwSel.adic, plwSel.partes].forEach(function(s) { s.setDisabled(v); });
+  [plwSel.resp, plwSel.adic].forEach(function(s) { s.setDisabled(v); });
+  plwSel.partes.setDisabled(v || !!(plwEdicao && !plwEdicao.definePartes));   // só quem propôs muda as partes (espelha a permissão definirPartes)
   plwEl('plw-aviso-revisao').classList.toggle('hidden', !v);
 }
 // Carrega Unidades e Servidores em paralelo; os campos se reidratam quando cada lista chega.
@@ -6282,7 +6285,7 @@ function abrirModalEdicaoPlano(idPlano) {
 }
 function plwPreencher(plano) {
   var item = function(r) { return { id: String(r.id), tipo: r.tipo === 'USER' ? 'USER' : 'UNIDADE', nome: r.nome || '' }; };
-  plwEdicao = { id: String(plano.id), categoria: plano.categoria || '', ultimaAlteracao: plano.ultimaAlteracao, visibilidade: plano.visibilidade };
+  plwEdicao = { id: String(plano.id), categoria: plano.categoria || '', ultimaAlteracao: plano.ultimaAlteracao, visibilidade: plano.visibilidade, definePartes: !!(plano.permissoes && plano.permissoes.definirPartes) };
   plwBloq = plano.status === 'Em Revisão';
   plwCartao = PLW_CARTOES.findIndex(function(c) { return c.cat === plwEdicao.categoria; });
   plwEl('plw-titulo').textContent = 'Editar plano';
@@ -6297,7 +6300,7 @@ function plwPreencher(plano) {
   plwNivel = plwEl('plw-nivel').value;
   plwSel.sup.setLista((plano.planosSuperiores || []).map(function(r) { return { id: String(r.id), titulo: r.nome || '', codigo: '', tipo: '', meta: '' }; }));
   plwSel.adic.setLista((plano.responsaveisAdicionais || []).map(item));
-  plwSel.partes.setLista((plano.partes || []).map(item));
+  plwSel.partes.setLista((plano.partes || []).map(function(r) { var o = item(r); o.convite = !!r.convite; return o; }));
   // mostra o nome que já veio do servidor; quando os caches chegam, o campo se reidrata com sigla e nome completos
   if (plano.idUnidade) plwSel.resp.setLista([item({ id: plano.idUnidade, tipo: plano.tipoResponsavel, nome: plano.nomeUnidade })]);
   PLW_ETAPAS.forEach(function(n, k) { plwSaiu[k] = true; });
@@ -11201,6 +11204,11 @@ uiRegistrarAcoes('components_acoes_linha', {
       </div>
       <h3 id="sys-title">Título da Mensagem</h3>
       <p id="sys-text">Conteúdo da mensagem vai aqui.</p>
+      <div id="sys-campo-motivo" class="ds-field hidden">
+        <label class="ds-label" for="sys-motivo">Motivo <span class="ds-obrig">obrigatório</span></label>
+        <textarea id="sys-motivo" class="ds-textarea" rows="3" maxlength="1000" aria-describedby="sys-motivo-erro"></textarea>
+        <div class="ds-campo-rodape"><span class="ds-help ds-help--error hidden" id="sys-motivo-erro"></span><span class="ds-contador"></span></div>
+      </div>
     </div>
 
     <!-- Rodapé com Botões -->
@@ -11250,12 +11258,8 @@ uiRegistrarAcoes('components_acoes_linha', {
   text-align: center;
 }
 
-.sys-icon-box {
-  margin-bottom: 15px;
-}
-.sys-icon-box span {
-  font-size: 48px;
-}
+.sys-icon-box { margin-bottom: 15px; }
+.sys-icon-box span { font-size: 48px; }
 
 .sys-body h3 {
   margin-bottom: 10px; color: var(--ds-color-text); font-size: 1.2rem;
@@ -11263,6 +11267,8 @@ uiRegistrarAcoes('components_acoes_linha', {
 .sys-body p {
   color: var(--ds-color-text-muted); font-size: 0.95rem; line-height: 1.5; margin: 0;
 }
+
+#sys-campo-motivo { margin-top: var(--ds-space-4); text-align: left; }
 
 .sys-footer {
   padding: 15px 20px;
@@ -11276,6 +11282,7 @@ uiRegistrarAcoes('components_acoes_linha', {
 .sys-type-error #sys-icon { color: var(--ds-color-danger); }
 .sys-type-warning #sys-icon { color: var(--ds-color-warning); }
 .sys-type-info #sys-icon { color: var(--ds-color-action); }
+.sys-type-error #sys-btn-confirm, .sys-overlay[data-perigo] #sys-btn-confirm { background: var(--ds-color-danger); }
 
 /* Animações */
 @keyframes sysFadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -11311,6 +11318,7 @@ body.high-contrast .sys-type-error #sys-icon { color: var(--ds-color-danger-fg);
 
 <script>
 let sysOnConfirm = null; // Armazena a função de callback
+let sysMotivo = null;     // { minimo }: a confirmação pede o motivo e só segue com ele preenchido
 let sysFocoAnterior = null; // quem tinha o foco antes de a janela abrir
 
 /**
@@ -11330,11 +11338,7 @@ function showMessage(tipo, titulo, texto, callback = null) {
   // Configura botão único
   const btnConfirm = document.getElementById('sys-btn-confirm');
   btnConfirm.innerText = "Entendi";
-  btnConfirm.className = "btn btn-primary"; // Restaura estilo padrão
   
-  // Se for erro, botão fica vermelho
-  if(tipo === 'error') btnConfirm.style.backgroundColor = 'var(--ds-color-danger)';
-  else btnConfirm.style.backgroundColor = ''; // Remove inline para usar CSS class
 
   sysOnConfirm = callback; // No modo message, o confirm roda o callback de fechamento
   
@@ -11345,10 +11349,13 @@ function showMessage(tipo, titulo, texto, callback = null) {
  * Mostra modal de confirmação (Sim/Não)
  * @param {string} titulo
  * @param {string} texto
- * @param {function} onConfirmAction - Executa SOMENTE se clicar em Confirmar
+ * @param {function} onConfirmAction - Executa SOMENTE se clicar em Confirmar; recebe o motivo digitado quando a janela o pede
  * @param {string} [verbo] - Texto do botão que confirma; o padrão é "Sim, confirmar"
+ * @param {object} [opcoes] - perigo: botão que confirma em vermelho (recusar, cancelar, sair); voltar: texto do botão que desiste (padrão "Cancelar");
+ *   motivo: true ou { minimo: N }, campo "Motivo" obrigatório na própria janela, que só fecha com ele preenchido (com ao menos N caracteres)
  */
-function showConfirm(titulo, texto, onConfirmAction, verbo) {
+function showConfirm(titulo, texto, onConfirmAction, verbo, opcoes) {
+  const o = opcoes || {};
   resetSysModal();
   applySysStyle('warning'); // Confirmação geralmente é um alerta/atenção
   
@@ -11359,11 +11366,19 @@ function showConfirm(titulo, texto, onConfirmAction, verbo) {
   document.getElementById('sys-text').innerHTML = texto.replace(/\n/g, '<br>');
   
   // Mostra botão cancelar
-  document.getElementById('sys-btn-cancel').classList.remove('hidden');
+  const btnCancelar = document.getElementById('sys-btn-cancel');
+  btnCancelar.classList.remove('hidden');
+  if (o.voltar) btnCancelar.innerText = o.voltar;
   
   // Configura botão confirmar
   const btnConfirm = document.getElementById('sys-btn-confirm');
   btnConfirm.innerText = verbo || "Sim, confirmar";
+  document.getElementById('sys-modal-overlay').toggleAttribute('data-perigo', !!o.perigo);
+  if (o.motivo) {
+    sysMotivo = { minimo: o.motivo.minimo || 1 };
+    document.getElementById('sys-campo-motivo').classList.remove('hidden');
+    uiContadoresAtualizar(document.getElementById('sys-campo-motivo'));
+  }
   
   sysOnConfirm = onConfirmAction;
   
@@ -11373,10 +11388,29 @@ function showConfirm(titulo, texto, onConfirmAction, verbo) {
 // --- FUNÇÕES INTERNAS ---
 
 function handleSysConfirm() {
+  let motivo = '';
+  if (sysMotivo) {
+    const campo = document.getElementById('sys-motivo');
+    motivo = campo.value.trim();
+    if (motivo.length < sysMotivo.minimo) {
+      sysErroMotivo(sysMotivo.minimo > 1 ? 'Informe o motivo, com ao menos ' + sysMotivo.minimo + ' caracteres.' : 'Informe o motivo.');
+      campo.focus();
+      return;
+    }
+  }
   closeSysModalDOM();
   if (typeof sysOnConfirm === 'function') {
-    sysOnConfirm();
+    sysOnConfirm(motivo);
   }
+}
+
+// Erro do campo Motivo ('' = sem erro): some quando se volta a digitar
+function sysErroMotivo(texto) {
+  const campo = document.getElementById('sys-motivo'), erro = document.getElementById('sys-motivo-erro');
+  campo.classList.toggle('ds-input--error', !!texto);
+  campo.setAttribute('aria-invalid', texto ? 'true' : 'false');
+  erro.textContent = texto;
+  erro.classList.toggle('hidden', !texto);
 }
 
 function fecharMensagemSistema() {
@@ -11394,15 +11428,23 @@ function closeSysModalDOM() {
 
 function openSysModal() {
   document.getElementById('sys-modal-overlay').classList.remove('hidden');
-  // Foca no botão principal
-  setTimeout(() => document.getElementById('sys-btn-confirm').focus(), 100);
+  // Foca no motivo, quando a janela o pede, ou no botão principal
+  const alvo = document.getElementById(sysMotivo ? 'sys-motivo' : 'sys-btn-confirm');
+  setTimeout(() => alvo.focus(), 100);
 }
 
 function resetSysModal() {
   const overlay = document.getElementById('sys-modal-overlay');
   if (overlay.classList.contains('hidden')) sysFocoAnterior = document.activeElement;   // uma mensagem sobre a outra mantém o primeiro
   overlay.className = 'sys-overlay hidden'; // Remove classes de tipo antigas
-  document.getElementById('sys-btn-cancel').classList.add('hidden');
+  const btnCancelar = document.getElementById('sys-btn-cancel');
+  btnCancelar.classList.add('hidden');
+  btnCancelar.innerText = 'Cancelar';
+  overlay.removeAttribute('data-perigo');
+  sysMotivo = null;
+  document.getElementById('sys-campo-motivo').classList.add('hidden');
+  document.getElementById('sys-motivo').value = '';
+  sysErroMotivo('');
 }
 
 function applySysStyle(tipo) {
@@ -11420,6 +11462,8 @@ function applySysStyle(tipo) {
 }
 
 // Ações dos antigos handlers inline (fase c — docs/refatoracao_frontend.md). `this` = elemento; delegação em app_ui_utils.
+document.getElementById('sys-motivo').addEventListener('input', () => sysErroMotivo(''));
+
 uiRegistrarAcoes('components_message', {
   '1': function (event) { if(event.target===this) window[this.dataset.fechar](); },
   '2': function (event) { fecharMensagemSistema(); },
@@ -13622,7 +13666,7 @@ function uiEscopoRespIdsUnidades(unidades, chave) {
 function uiEscopoRespItens(plano, unidades, doPai) {
   var p = plano || {}, unids = [], pessoas = [];
   if (p.categoria === 'NEGOCIADO' && uiEscopoRespLiberado('NEGOCIADO_RESPONSAVEIS_LIVRES')) return null;
-  var lista = p.categoria === 'COOPERACAO' ? (p.partes || []) : [{ tipo: p.tipoResponsavel, id: p.idUnidade }];   // idUnidade = o responsável principal, unidade ou pessoa
+  var lista = p.categoria === 'COOPERACAO' ? (p.partes || []).filter(function(a) { return !a.convite; }) : [{ tipo: p.tipoResponsavel, id: p.idUnidade }];   // idUnidade = o responsável principal, unidade ou pessoa
   if (doPai && doPai.length && doPai.every(function(l) { return l.length; }) && lista.some(function(r) { return r.tipo === 'UNIDADE'; })) lista = [].concat.apply([], doPai);
   lista.forEach(function(r) { (r.tipo === 'USER' ? pessoas : unids).push(String(r.id)); });
   return { unidades: uiUnidadesComSubunidades(unidades, unids), pessoas: new Set(pessoas) };
@@ -13643,7 +13687,7 @@ function uiPessoasDoEscopo(usuarios, escopo) {
 // rota de escrita feita nesse trecho síncrono prende o alvo até responder. Fluxos com etapa assíncrona antes
 // de gravar (consulta, confirmação) usam uiTravarBotao(btn) direto e chamam o liberar() devolvido.
 // Lista = rotas "escrita" de docs/referencia_rotas.md.
-var _UI_ROTAS_ESCRITA = new Set(['apiDecidirLancamentos', 'apiIniciarCargaPessoas', 'apiEnviarLoteCargaPessoas', 'apiConcluirCargaPessoas', 'apiConfirmarCargaRetida', 'apiCancelarCargaPessoas', 'apiValidarResultado', 'apiValidarRegistroExecucao', 'apiCorrigirRegistroExecucao', 'apiExcluirRegistroExecucao', 'apiCorrigirResultado', 'apiExcluirResultado', 'apiSalvarTarefaElemento', 'apiConcluirTarefaElemento', 'apiReordenarTarefaElemento', 'apiExcluirTarefaElemento', 'apiSalvarEventoCalendario', 'apiCancelarEventoCalendario', 'apiAuthSair', 'apiAuthSolicitarCodigo', 'apiAuthVerificarCodigo', 'apiMarcarNotificacoes', 'apiSalvarConfigEmailNotificacoes', 'apiSalvarConfigNotificacoes', 'apiSalvarPreferenciaNotificacao', 'apiCancelarMensagemSistema', 'apiExcluirMensagemEnviada', 'apiExcluirMensagemSistema', 'apiLerMensagemSistema', 'apiPublicarMensagemSistema', 'apiSalvarMensagemSistema', 'apiSalvarConfigArmazenamento', 'apiSalvarLimitesArmazenamento', 'apiSalvarConfigAlertasNotificacoes', 'apiInativarUnidade', 'apiReativarUnidade', 'apiSalvarUnidade', 'apiAtualizarUsuarioCompleto', 'apiExcluirUsuario', 'apiExcluirUsuariosEmLote', 'apiSalvarNovoUsuarioCompleto', 'apiToggleAtivoUsuario', 'apiToggleAtivoUsuariosEmLote', 'apiImportarServidores', 'apiAprovarUsuarioPendente', 'apiRecusarUsuarioPendente', 'apiSalvarConfigCadastroUsuarios', 'apiEscolherVinculo', 'apiAuthConfirmarPrimeiroAcesso', 'apiAuthPrimeiroAcesso', 'apiAtualizarPlano', 'apiSalvarPlano', 'apiExcluirPlano', 'apiProrrogarPlano', 'apiTramitarPlano', 'apiExcluirPlanoDefinitivo', 'apiFecharRevisao', 'apiSolicitarRevisaoPlano', 'apiCancelarSolicitacao', 'apiResponderSolicitacao', 'apiAprovarVinculoPlano', 'apiCancelarPropostaVinculo', 'apiDefinirPlanoSuperiorPrincipal', 'apiDesvincularVinculo', 'apiDispensarVinculoRecusado', 'apiExcluirVinculosOrfaos', 'apiPropoQuerVinculoSubordinado', 'apiResponderPropostaVinculoSubordinado', 'apiVincularASuperior', 'apiSalvarConfigGlobal', 'apiSalvarConfigPlano', 'apiAtualizarStatusApp', 'apiDesinstalarApp', 'apiInstalarApp', 'apiReordenarAppsPlano', 'apiIndicarParesAvaliacao', 'apiRemoverParIndicado', 'apiSalvarConfigAvaliacao', 'apiAlterarContribuicoesElementos', 'apiAtualizarElemento', 'apiReordenarElementos', 'apiRestaurarLayoutDiagrama', 'apiSalvarElemento', 'apiSalvarPosicoesDiagrama', 'apiAlternarColaboracaoElemento', 'apiCancelarSolicitacaoColaboracao', 'apiIndicarColaboradorElemento', 'apiResponderSolicitacaoColaboracao', 'apiSolicitarColaboracao', 'apiSalvarMetasPeriodo', 'apiRevisarItens', 'apiAtualizarIndicador', 'apiExcluirIndicador', 'apiExcluirMeta', 'apiSalvarIndicador', 'apiSalvarExecucaoEResultado', 'apiValidarResultado', 'apiExcluirElemento', 'apiReanexarIndicador', 'apiRestaurarItemPlano', 'apiAdicionarCausaConsequencia', 'apiAtualizarCausaConsequencia', 'apiExcluirCausaConsequencia', 'apiAtualizarRisco', 'apiExcluirRegistroTratamento', 'apiExcluirRisco', 'apiExcluirTratamento', 'apiSalvarRegistroTratamento', 'apiCorrigirRegistroTratamento', 'apiValidarRegistroTratamento', 'apiLancarProgressoPelaLista', 'apiSalvarRisco', 'apiSalvarTratamento', 'apiAdicionarTopicoALista', 'apiArquivarTopicoForum', 'apiCriarListaForum', 'apiCriarTopicoForum', 'apiEditarMensagemForum', 'apiEnviarMensagemForum', 'apiExcluirListaForum', 'apiExcluirMensagemForum', 'apiExcluirTopicoForum', 'apiFavoritarTopicoForum', 'apiFixarTopicoForum', 'apiMarcarTopicoLido', 'apiMarcarTopicoNaoLido', 'apiRemoverTopicoDaLista', 'apiRenomearListaForum', 'apiRenomearTopicoForum', 'apiReordenarCatalogoOpcoes', 'apiSalvarOpcaoCatalogo', 'apiSalvarConfigSistemaSecao', 'apiSalvarPreferenciaUsuario', 'apiAvaliarPlano', 'apiCancelarAvaliacao', 'apiRecorrerAvaliacao', 'apiResponderRecurso', 'apiSalvarRascunhoAvaliacao']);
+var _UI_ROTAS_ESCRITA = new Set(['apiDecidirLancamentos', 'apiIniciarCargaPessoas', 'apiEnviarLoteCargaPessoas', 'apiConcluirCargaPessoas', 'apiConfirmarCargaRetida', 'apiCancelarCargaPessoas', 'apiValidarResultado', 'apiValidarRegistroExecucao', 'apiCorrigirRegistroExecucao', 'apiExcluirRegistroExecucao', 'apiCorrigirResultado', 'apiExcluirResultado', 'apiSalvarTarefaElemento', 'apiConcluirTarefaElemento', 'apiReordenarTarefaElemento', 'apiExcluirTarefaElemento', 'apiSalvarEventoCalendario', 'apiCancelarEventoCalendario', 'apiAuthSair', 'apiAuthSolicitarCodigo', 'apiAuthVerificarCodigo', 'apiMarcarNotificacoes', 'apiSalvarConfigEmailNotificacoes', 'apiSalvarConfigNotificacoes', 'apiSalvarPreferenciaNotificacao', 'apiCancelarMensagemSistema', 'apiExcluirMensagemEnviada', 'apiExcluirMensagemSistema', 'apiLerMensagemSistema', 'apiPublicarMensagemSistema', 'apiSalvarMensagemSistema', 'apiSalvarConfigArmazenamento', 'apiSalvarLimitesArmazenamento', 'apiSalvarConfigAlertasNotificacoes', 'apiInativarUnidade', 'apiReativarUnidade', 'apiSalvarUnidade', 'apiAtualizarUsuarioCompleto', 'apiExcluirUsuario', 'apiExcluirUsuariosEmLote', 'apiSalvarNovoUsuarioCompleto', 'apiToggleAtivoUsuario', 'apiToggleAtivoUsuariosEmLote', 'apiImportarServidores', 'apiAprovarUsuarioPendente', 'apiRecusarUsuarioPendente', 'apiSalvarConfigCadastroUsuarios', 'apiEscolherVinculo', 'apiAuthConfirmarPrimeiroAcesso', 'apiAuthPrimeiroAcesso', 'apiAtualizarPlano', 'apiSalvarPlano', 'apiExcluirPlano', 'apiProrrogarPlano', 'apiTramitarPlano', 'apiExcluirPlanoDefinitivo', 'apiFecharRevisao', 'apiSolicitarRevisaoPlano', 'apiCancelarSolicitacao', 'apiResponderSolicitacao', 'apiAprovarVinculoPlano', 'apiCancelarPropostaVinculo', 'apiResponderConvite', 'apiCancelarConvite', 'apiSairDoPlano', 'apiDesvincularVinculo', 'apiDispensarVinculoRecusado', 'apiExcluirVinculosOrfaos', 'apiPropoQuerVinculoSubordinado', 'apiResponderPropostaVinculoSubordinado', 'apiVincularASuperior', 'apiSalvarConfigGlobal', 'apiSalvarConfigPlano', 'apiAtualizarStatusApp', 'apiDesinstalarApp', 'apiInstalarApp', 'apiReordenarAppsPlano', 'apiIndicarParesAvaliacao', 'apiRemoverParIndicado', 'apiSalvarConfigAvaliacao', 'apiAlterarContribuicoesElementos', 'apiAtualizarElemento', 'apiReordenarElementos', 'apiRestaurarLayoutDiagrama', 'apiSalvarElemento', 'apiSalvarPosicoesDiagrama', 'apiAlternarColaboracaoElemento', 'apiCancelarSolicitacaoColaboracao', 'apiIndicarColaboradorElemento', 'apiResponderSolicitacaoColaboracao', 'apiSolicitarColaboracao', 'apiSalvarMetasPeriodo', 'apiRevisarItens', 'apiAtualizarIndicador', 'apiExcluirIndicador', 'apiExcluirMeta', 'apiSalvarIndicador', 'apiSalvarExecucaoEResultado', 'apiValidarResultado', 'apiExcluirElemento', 'apiReanexarIndicador', 'apiRestaurarItemPlano', 'apiAdicionarCausaConsequencia', 'apiAtualizarCausaConsequencia', 'apiExcluirCausaConsequencia', 'apiAtualizarRisco', 'apiExcluirRegistroTratamento', 'apiExcluirRisco', 'apiExcluirTratamento', 'apiSalvarRegistroTratamento', 'apiCorrigirRegistroTratamento', 'apiValidarRegistroTratamento', 'apiLancarProgressoPelaLista', 'apiSalvarRisco', 'apiSalvarTratamento', 'apiAdicionarTopicoALista', 'apiArquivarTopicoForum', 'apiCriarListaForum', 'apiCriarTopicoForum', 'apiEditarMensagemForum', 'apiEnviarMensagemForum', 'apiExcluirListaForum', 'apiExcluirMensagemForum', 'apiExcluirTopicoForum', 'apiFavoritarTopicoForum', 'apiFixarTopicoForum', 'apiMarcarTopicoLido', 'apiMarcarTopicoNaoLido', 'apiRemoverTopicoDaLista', 'apiRenomearListaForum', 'apiRenomearTopicoForum', 'apiReordenarCatalogoOpcoes', 'apiSalvarOpcaoCatalogo', 'apiSalvarConfigSistemaSecao', 'apiSalvarPreferenciaUsuario', 'apiAvaliarPlano', 'apiCancelarAvaliacao', 'apiRecorrerAvaliacao', 'apiResponderRecurso', 'apiSalvarRascunhoAvaliacao']);
 var _uiTravaAlvo = null;
 function _uiTravaCss() {
   if (document.getElementById('ui-trava-css')) return;
@@ -15009,13 +15053,14 @@ uiRegistrarAcoes('pages_home', {
 // ---- Constantes ---------------------------------------------------------
 
 // "Todos os planos" é a 1ª aba (aprovado pelo usuário) — não é uma categoria de
-// _classificarPlano, é a união de meus/unidade/outras (tudo, exceto a Lixeira).
+// _classificarPlano, é a união de meus/unidade/colaborações/outras (tudo, exceto a Lixeira).
 const ABAS_BASE = [
   { key: 'todos',   label: 'Todos os planos', icon: 'apps'      },
   { key: 'meus',    label: 'Meus planos',     icon: 'person'    },
   { key: 'unidade', label: 'Minha unidade',   icon: 'apartment' },
   { key: 'outras',  label: 'Outras unidades', icon: 'public'    },
 ];
+const ABA_COLABORACOES = { key: 'colaboracoes', label: 'Colaborações', icon: 'group' };
 const ABA_LIXEIRA = { key: 'lixeira', label: 'Lixeira', icon: 'delete_sweep' };
 
 // Definição dos filtros Nível/Status: cada um vira um botão que, com valor
@@ -15048,9 +15093,8 @@ let estadoPlanos = {
 
 // ---- Inicialização -------------------------------------------------------
 
-// A classificação das abas (Meus/Minha unidade/Outras) e a aba Lixeira dependem do usuário logado
-// (usuarioLogado, carregado por initHeader). Com a lista vinda do cache ela pode chegar ANTES do
-// usuário — então espera (até ~5s) antes de montar/classificar, senão tudo cai em "Outras unidades".
+// A aba Lixeira depende dos papéis do usuário logado (usuarioLogado, carregado por initHeader). A lista
+// pode chegar ANTES dele — então espera (até ~5s) antes de montar as abas.
 function initPlanos() {
   uiAcoesPaginaMontar(document.getElementById('page-planos'), 'pagina-planos', [{ icone: 'add', rotulo: 'Novo plano', onclick: 'abrirModalNovoPlano()', principal: true }]);
   var tentativas = 0;
@@ -15149,24 +15193,18 @@ function _montarAbas() {
     (usuarioLogado.papeis || []).some(function(p) { return p === 'ADMIN' || p === 'DEV'; });
   // dono do plano também vê seus planos excluídos (o servidor só devolve a quem pode restaurar)
   const temExcluidos = (estadoPlanos.dadosBrutos || []).some(function(p) { return p.status === 'Excluído'; });
-  estadoPlanos.abas = (isAdminDev || temExcluidos)
-    ? ABAS_BASE.concat([ABA_LIXEIRA])
-    : ABAS_BASE.slice();
-  // a Lixeira some quando esvazia (restaurou o último): quem estava nela volta a Todos
+  estadoPlanos.abas = ABAS_BASE.slice();
+  if ((estadoPlanos.dadosBrutos || []).some(function(p) { return _classificarPlano(p) === 'colaboracoes'; })) estadoPlanos.abas.splice(3, 0, ABA_COLABORACOES);   // antes de "Outras unidades"
+  if (isAdminDev || temExcluidos) estadoPlanos.abas.push(ABA_LIXEIRA);
+  // Colaborações e Lixeira somem quando esvaziam: quem estava nela volta a Todos
   if (!estadoPlanos.abas.some(function(a) { return a.key === estadoPlanos.abaAtiva; })) estadoPlanos.abaAtiva = 'todos';
 }
 
 // ---- Classificação -------------------------------------------------------
 
-function _classificarPlano(p) {
-  if (p.status === 'Excluído') return 'lixeira';
-  var email = ((usuarioLogado && usuarioLogado.email) || '').toLowerCase().trim();
-  var setUnidades = new Set(((usuarioLogado && usuarioLogado.idsUnidades) || []).map(function(x) { return String(x).trim(); }));
-  if (email && (p.criadoPor || '').toLowerCase().trim() === email) return 'meus';
-  if (setUnidades.size && p.tipoResponsavel === 'UNIDADE' &&
-      setUnidades.has(String(p.idResponsavelRaw || '').trim())) return 'unidade';
-  return 'outras';
-}
+// A relação com o plano vem decidida do servidor (planoRelacaoCom, regras/planos_regras.js)
+var PLL_ABA_DA_RELACAO = { MEUS: 'meus', UNIDADE: 'unidade', COLABORACAO: 'colaboracoes', OUTRAS: 'outras' };
+function _classificarPlano(p) { return p.status === 'Excluído' ? 'lixeira' : PLL_ABA_DA_RELACAO[p.relacao]; }
 
 // "todos" = tudo, exceto a Lixeira (que é seu próprio espaço, à parte)
 function _planoNaAba(p, abaKey) {
@@ -15175,7 +15213,7 @@ function _planoNaAba(p, abaKey) {
 }
 
 function _contarPorAba() {
-  var contagem = { todos: 0, meus: 0, unidade: 0, outras: 0, lixeira: 0 };
+  var contagem = { todos: 0, meus: 0, unidade: 0, colaboracoes: 0, outras: 0, lixeira: 0 };
   estadoPlanos.dadosBrutos.forEach(function(p) {
     if (!_pllNoExercicio(p)) return;   // o exercício é o contexto da página: a contagem é a do ano
     var key = _classificarPlano(p);
@@ -15580,7 +15618,7 @@ function _renderizarTabela(planos) {
     var perm     = p.permissoes || {};
     var iconResp = (p.tipoResponsavel === 'USER') ? 'person' : 'apartment';
     var sel      = estadoPlanos.selecionados.has(String(p.id));
-    var nAdic    = (p.respAdicionaisNomes && p.respAdicionaisNomes.length) ? p.respAdicionaisNomes.length : 0;
+    var nAdic    = (p.respAdicionaisNomes || []).length;
     // plano na lixeira: o prazo de exclusão ocupa o lugar da vigência
     var prazoLixeira = pllLixeiraPrazoTexto(p);
     var vigencia = prazoLixeira ? '<span class="ds-help ds-help--error">' + escapeHtml(prazoLixeira) + '</span>' : ((p.anoInicio || '?') + '–' + (p.anoFim || '?'));
@@ -15596,7 +15634,12 @@ function _renderizarTabela(planos) {
 
     var nomeResp = p.nomeResponsavel || 'Não definido';
     var nomeRespExib = nomeRespExibicao(nomeResp, p.tipoResponsavel);  // servidor: 1º e último nome (global, index.html)
-    var tituloResp = nAdic
+    var nomes    = function(lista) { return lista.map(function(a) { return a.nome; }).join(', '); };
+    var aceitas  = (p.partes || []).filter(function(a) { return !a.convite; });
+    var convites = (p.partes || []).filter(function(a) { return a.convite; });
+    var tituloResp = (p.partes || []).length
+      ? [aceitas.length ? 'Partes: ' + nomes(aceitas) : '', convites.length ? (convites.length > 1 ? 'Convites pendentes: ' : 'Convite pendente: ') + nomes(convites) : ''].filter(Boolean).join(' | ')
+      : nAdic
       ? 'Principal: ' + nomeResp + ' | Adicionais: ' + p.respAdicionaisNomes.join(', ')
       : (nomeRespExib !== nomeResp ? nomeResp : '');
     var respHtml = '<span class="ds-resp"' +
@@ -23834,7 +23877,7 @@ function detAcoesPagina() {
   if (!dadosDetalhados || !dadosDetalhados.plano) return [];
   var lista = _detAcoesPlano(dadosDetalhados.plano);
   if (!detRevLido) return [];   // a fase decide o trâmite: até a revisão chegar, nenhum
-  if (detRev) lista = detRevTramites(lista);   // na revisão item a item o principal é o trâmite da fase
+  if (detRev && !(dadosDetalhados.plano.permissoes || {}).responderConvite) lista = detRevTramites(lista);   // na revisão item a item o principal é o trâmite da fase
   return lista;
 }
 function detPublicarAcoes() {
@@ -23858,10 +23901,10 @@ function detMenuPagina() {
 // Formato: { status, emRevisao (há revisão aberta), aplicavel (em análise), podeRevisar, devolvida, numeroRevisao, contagens{total,aprovados,recusados,aRevisar}, mudancas, desde (de quando se comparam), itens[] }
 var detRev = null, detRevLido = false, _detRevSeq = 0, _detRevTimer = null;   // o botão principal espera a primeira leitura (nada de trâmite provisório)
 // Lê a revisão item a item do plano e as mudanças da fase: na análise de uma revisão e em revisão, desde a abertura dela (apiGetMudancasRevisao);
-// na primeira análise e na volta à elaboração, desde a última devolução (apiGetMudancasAnalise). Fora disso, e na cooperação, não há faixa
+// na primeira análise e na volta à elaboração, desde a última devolução (apiGetMudancasAnalise). Fora disso não há faixa. Na cooperação, cada parte vê só as próprias decisões até o plano voltar
 function _detRevLer() {
   var p = dadosDetalhados && dadosDetalhados.plano;
-  if (!p || p.categoria === 'COOPERACAO' || ['Em Elaboração', 'Em Análise', 'Em Revisão'].indexOf(p.status) < 0) return Promise.resolve(null);
+  if (!p || ['Em Elaboração', 'Em Análise', 'Em Revisão'].indexOf(p.status) < 0) return Promise.resolve(null);
   var id = String(p.id), daRevisao = p.status === 'Em Revisão' || !!(p.revisao && p.revisao.emAnalise);
   var chamar = function(rota) { return new Promise(function(ok, falha) { google.script.run.withSuccessHandler(ok).withFailureHandler(falha)[rota](id); }); };
   return Promise.all([chamar('apiGetRevisaoItens'), chamar(daRevisao ? 'apiGetMudancasRevisao' : 'apiGetMudancasAnalise')]).then(function(r) {
@@ -23888,11 +23931,12 @@ function detRevAplicar() {
   detPublicarAcoes();
   Object.keys(DET_REVISAO_ABA).forEach(function(id) { DET_REVISAO_ABA[id](detRev); });   // todas as abas registradas, também as que não estão abertas
 }
-// Uma faixa por vez: a da análise ou da revisão; sem ela, o aviso de que o período de revisão do calendário está aberto
+// Uma faixa por vez: a do convite à espera de resposta; a da análise ou da revisão; sem elas, o aviso de que o período de revisão do calendário está aberto
 function detRevFaixa() {
-  var b = document.getElementById('det-rev-faixa'), ate = detRev ? '' : detRevPeriodo();
-  b.classList.toggle('hidden', !detRev && !ate);
-  if (detRev) b.innerHTML = uiRevisaoFaixaHTML(detRev, 'detRevVerMudancas()');
+  var b = document.getElementById('det-rev-faixa'), convite = detConviteFrase(), ate = detRev ? '' : detRevPeriodo();
+  b.classList.toggle('hidden', !convite && !detRev && !ate);
+  if (convite) b.innerHTML = uiFaixaHTML({ icone: 'group_add', frase: convite });
+  else if (detRev) b.innerHTML = uiRevisaoFaixaHTML(detRev, 'detRevVerMudancas()');
   else b.innerHTML = ate ? uiFaixaHTML({ icone: 'event_available', frase: 'Período de revisão aberto até ' + ate, fechar: 'detRevPeriodoFechar()' }) : '';
 }
 // O aviso é de quem pode iniciar a revisão. Fechado no X, volta uma vez, nos últimos dias do período; fechado de novo, não volta.
@@ -24849,21 +24893,14 @@ function tramitarPlano(acao, opcoes) {
   if(acao === 'CONCLUIR') msg = 'Concluir a execução deste plano e enviá-lo para avaliação de resultados?';
   if(acao === 'CANCELAR') msg = 'Tem certeza que deseja cancelar este plano? Ele perde a eficácia e sai do fluxo de planejamento.';
   if(acao === 'RESTAURAR') msg = 'Restaurar este plano para o status anterior à exclusão/cancelamento?';
-  // Administrador cancelando um plano que não é seu: justificativa obrigatória (o servidor confere)
-  const pedeJustificativa = acao === 'CANCELAR' && !!(dadosDetalhados.plano.permissoes && dadosDetalhados.plano.permissoes.cancelarPorAdmin);
-  // Cooperação: recusar o plano na análise é uma decisão da parte e exige o motivo (o servidor confere)
-  const recusaCooperacao = acao === 'DEVOLVER' && dadosDetalhados.plano.categoria === 'COOPERACAO' && !emAnaliseRevisao;
-  const pedeTexto = pedeJustificativa || recusaCooperacao;
-  if (recusaCooperacao) msg = 'Recusar o plano? Ele volta para a elaboração e quem propôs é avisado do motivo.';
+  // Administrador cancelando um plano que não é seu: motivo obrigatório (o servidor confere)
+  const pedeMotivo = acao === 'CANCELAR' && !!(dadosDetalhados.plano.permissoes && dadosDetalhados.plano.permissoes.cancelarPorAdmin);
   if (opcoes && opcoes.aviso) msg = opcoes.aviso;
-  if (pedeTexto) msg += '<br><br><textarea id="tramitar-justificativa" class="ds-input" rows="3" maxlength="500" placeholder="' + (recusaCooperacao ? 'Motivo da recusa' : 'Justificativa (mínimo de 10 caracteres)') + '" aria-label="' + (recusaCooperacao ? 'Motivo da recusa' : 'Justificativa do cancelamento') + '" style="width:100%"></textarea>';
 
   // título e botão com o mesmo verbo do botão que abriu a confirmação
   const daRevisao = emAnaliseRevisao || dadosDetalhados.plano.status === 'Em Revisão';
-  const verbo = recusaCooperacao ? 'Recusar' : { SUBMETER: iniciaExecucao ? 'Iniciar execução' : 'Submeter', APROVAR: 'Aprovar', DEVOLVER: 'Devolver', INICIAR_REVISAO: 'Revisar', SUBMETER_REVISAO: dadosDetalhados.plano.categoria === 'PESSOAL' ? 'Concluir' : 'Submeter', CONCLUIR: 'Concluir', CANCELAR: 'Cancelar plano', RESTAURAR: 'Restaurar' }[acao];
-  showConfirm(acao === 'CANCELAR' || iniciaExecucao ? verbo : verbo + (daRevisao && acao !== 'CANCELAR' && acao !== 'RESTAURAR' ? ' revisão' : ' plano'), msg, function() {
-    const campoJust = pedeTexto ? document.getElementById('tramitar-justificativa') : null;
-    const justificativa = campoJust ? campoJust.value : '';
+  const verbo = { SUBMETER: iniciaExecucao ? 'Iniciar execução' : 'Submeter', APROVAR: 'Aprovar', DEVOLVER: 'Devolver', INICIAR_REVISAO: 'Revisar', SUBMETER_REVISAO: dadosDetalhados.plano.categoria === 'PESSOAL' ? 'Concluir' : 'Submeter', CONCLUIR: 'Concluir', CANCELAR: 'Cancelar plano', RESTAURAR: 'Restaurar' }[acao];
+  showConfirm(acao === 'CANCELAR' || iniciaExecucao ? verbo : verbo + (daRevisao && acao !== 'CANCELAR' && acao !== 'RESTAURAR' ? ' revisão' : ' plano'), msg, function(motivo) {
     mostrarLoader();
     google.script.run
       .withSuccessHandler(function(res) {
@@ -24871,7 +24908,7 @@ function tramitarPlano(acao, opcoes) {
         invalidarCacheListaPlanos();
         carregarDetalhesPlano(dadosDetalhados.plano.id, _metaOtimistaDoAtual());
         if (res && res.status === 'pendente' && res.faltam) {
-          showMessage('success', 'Aceite registrado', 'Seu aceite foi registrado. O plano segue em análise até todas as partes aceitarem.');
+          showMessage('success', 'Aprovação registrada', 'O plano entra em execução quando todas as partes aprovarem.');
         } else if (res && res.status === 'pendente') {
           showMessage('success', 'Solicitação registrada', 'Solicitação registrada — aguardando confirmação da outra parte.');
         } else {
@@ -24883,8 +24920,73 @@ function tramitarPlano(acao, opcoes) {
         if (err.codigo === 'CONFLITO') carregarDetalhesPlano(dadosDetalhados.plano.id, _metaOtimistaDoAtual());   // outra pessoa já moveu o plano: a tela passa à situação atual
         showMessage('error', 'Erro', escapeHtml(err.message));
       })
-      .apiTramitarPlano(dadosDetalhados.plano.id, acao, justificativa, dadosDetalhados.plano.ultimaAlteracao);
-  }, verbo);
+      .apiTramitarPlano(dadosDetalhados.plano.id, acao, motivo, dadosDetalhados.plano.ultimaAlteracao);
+  }, verbo, acao === 'CANCELAR' ? { perigo: true, voltar: 'Voltar', motivo: pedeMotivo ? { minimo: 10 } : null } : null);
+}
+
+// --- COOPERAÇÃO: responder ao convite, cancelar um convite e sair do plano ---
+
+// Quem decide por mais de uma parte (dirige duas unidades, por exemplo) escolhe por qual delas responde; com uma só, nada se pergunta
+function _detMinhasPartes(convite) { return (dadosDetalhados.plano.partes || []).filter(function(a) { return a.minha && !!a.convite === convite; }); }
+function _detEscolhaParteHTML(minhas) {
+  return minhas.length < 2 ? '' : '<br><br><select id="det-parte" class="ds-select" aria-label="Parte">'
+    + minhas.map(function(a) { return '<option value="' + escapeHtml(a.tipo + '|' + a.id) + '">' + escapeHtml(a.nome) + '</option>'; }).join('') + '</select>';
+}
+function _detParteEscolhida(minhas, dados) {
+  if (minhas.length < 2) return dados;
+  const v = document.getElementById('det-parte').value.split('|');
+  dados.parte = { tipo: v[0], id: v[1] };
+  return dados;
+}
+// Frase da faixa para quem ainda não respondeu ao convite ('' = não há convite a responder)
+function detConviteFrase() {
+  const p = dadosDetalhados && dadosDetalhados.plano;
+  if (!p || !p.permissoes || !p.permissoes.responderConvite) return '';
+  const minhas = _detMinhasPartes(true), unidades = minhas.filter(function(a) { return a.tipo === 'UNIDADE'; }).map(function(a) { return a.nome; });
+  const quem = unidades.length && unidades.length === minhas.length ? escapeHtml(unidades.join(' e ')) : 'você';
+  return escapeHtml(p.convidadoPor) + ' convidou ' + quem + ' para ser uma das partes deste plano';
+}
+// Grava e relê o plano; aoGravar substitui a releitura quando a pessoa pode ter deixado de ver o plano
+function _detGravarParte(rota, dados, titulo, texto, aoGravar) {
+  const p = dadosDetalhados.plano, reler = function() { carregarDetalhesPlano(p.id, _metaOtimistaDoAtual()); };
+  mostrarLoader();
+  google.script.run
+    .withSuccessHandler(function() {
+      esconderLoader();
+      invalidarCacheListaPlanos();
+      (aoGravar || reler)();
+      showMessage('success', titulo, texto);
+    })
+    .withFailureHandler(function(err) {
+      esconderLoader();
+      if (err.codigo === 'CONFLITO') reler();
+      showMessage('error', 'Erro', escapeHtml(err.message));
+    })[rota](p.id, dados, p.ultimaAlteracao);
+}
+function detAceitarConvite() {
+  const minhas = _detMinhasPartes(true);
+  showConfirm('Aceitar convite', 'Você passa a ser uma das partes e já pode editar o plano. O texto final ainda passa pela sua aprovação na análise.' + _detEscolhaParteHTML(minhas), function() {
+    _detGravarParte('apiResponderConvite', _detParteEscolhida(minhas, { aceitar: true }), 'Convite aceito', 'Você já pode editar o plano.');
+  }, 'Aceitar convite');
+}
+function detRecusarConvite() {
+  const minhas = _detMinhasPartes(true);
+  showConfirm('Recusar convite', 'Quem convidou é avisado do motivo.' + _detEscolhaParteHTML(minhas), function(motivo) {
+    _detGravarParte('apiResponderConvite', _detParteEscolhida(minhas, { aceitar: false, motivo: motivo }), 'Convite recusado', 'Quem convidou foi avisado.', function() { navigate('planos'); });
+  }, 'Recusar convite', { perigo: true, motivo: true });
+}
+function detCancelarConvite(tipo, id) {
+  const parte = (dadosDetalhados.plano.partes || []).find(function(a) { return a.convite && a.tipo === tipo && String(a.id) === String(id); });
+  if (!parte) return;
+  showConfirm('Cancelar convite', escapeHtml(parte.nome) + ' deixa de ser convidado e é avisado.', function() {
+    _detGravarParte('apiCancelarConvite', { tipo: tipo, id: id }, 'Convite cancelado', escapeHtml(parte.nome) + ' foi avisado.');
+  }, 'Cancelar convite', { perigo: true, voltar: 'Voltar' });
+}
+function detSairDoPlano() {
+  const minhas = _detMinhasPartes(false);
+  showConfirm('Sair do plano', 'As outras partes são avisadas do motivo.' + _detEscolhaParteHTML(minhas), function(motivo) {
+    _detGravarParte('apiSairDoPlano', _detParteEscolhida(minhas, { motivo: motivo }), 'Você saiu do plano', 'As outras partes foram avisadas.', function() { navigate('planos'); });
+  }, 'Sair', { perigo: true, motivo: true });
 }
 
 // --- PRORROGAÇÃO ---
@@ -25205,6 +25307,7 @@ function _detAcaoTramitePrincipal(plano) {
     return { onclick: "abrirModalResponderSolicitacao('CONFIRMAR')", rotulo: 'Confirmar solicitação', icone: 'check_circle' };
   }
   if (status === 'Em Elaboração' || status === 'Rascunho') {
+    if (perm.responderConvite) return { onclick: 'detAceitarConvite()', rotulo: 'Aceitar convite', icone: 'check_circle' };   // Cooperação: convite sem resposta
     if (perm.submeter) {
       return (categoria === 'PESSOAL')
         ? { onclick: "tramitarPlano('SUBMETER')", rotulo: 'Iniciar execução', icone: 'play_circle' }
@@ -25610,6 +25713,8 @@ function _detAcoesPlano(p) {
     acoes.push({ icone: 'add_circle', rotulo: 'Instalar ' + aba.app.nomeAppSubstituto, onclick: "_appInstalarSubstituto('" + escapeJsAttr(String(aba.app.idAppSubstituto)) + "', '" + escapeJsAttr(aba.app.nomeAppSubstituto) + "')" });
   }
   if (p.status !== 'Excluído') acoes.push({ icone: 'delete_sweep', rotulo: 'Lixeira do plano', onclick: 'lxpAbrirNoPainel()' });
+  if (perm.responderConvite) perigo.push({ icone: 'block', rotulo: 'Recusar convite', onclick: 'detRecusarConvite()', perigo: true });
+  if (perm.sairDoPlano) perigo.push({ icone: 'logout', rotulo: 'Sair do plano', onclick: 'detSairDoPlano()', perigo: true });
   if (p.status === 'Em Análise' && perm.devolver && !revisaoDecide) perigo.push({ icone: 'undo', rotulo: 'Devolver', onclick: "tramitarPlano('DEVOLVER')", perigo: true });
   if (emExecucao && perm.cancelar && !temPendente) perigo.push({ icone: 'cancel', rotulo: 'Cancelar', onclick: "tramitarPlano('CANCELAR')", perigo: true });
   return acoes.concat(perigo, window.matchMedia('(max-width: 768px)').matches ? [] : _detAcoesExcluir(p));
@@ -25716,15 +25821,17 @@ function _detpRenderDetalhes() {
       (p.planosSuperiores || []).map(function(s) { return escapeHtml(s.nome || ''); }).join(', ')) +
     _detpLinha('Visibilidade', escapeHtml(p.visibilidade || 'Público'));
 
-  const DECISAO_PARTE = { ACEITOU: 'Aceitou', RECUSOU: 'Recusou' };
+  const DECISAO_PARTE = { ACEITOU: 'Aprovou', RECUSOU: 'Devolveu' };
   const responsaveis = p.categoria === 'COOPERACAO'
-    ? (p.partes || []).map(function(a) { return { nome: a.nome, tipo: a.tipo, papel: p.status === 'Em Análise' ? (DECISAO_PARTE[a.decisao] || 'Aguardando') : 'Parte' }; })
+    ? (p.partes || []).map(function(a) { return { id: a.id, nome: a.nome, tipo: a.tipo, convite: a.convite, papel: a.convite ? 'Convite pendente' : p.status === 'Em Análise' ? (DECISAO_PARTE[a.decisao] || 'Aguardando') : 'Parte' }; })
     : [{ nome: p.nomeUnidade, tipo: p.tipoResponsavel, papel: 'Principal' }]
       .concat((p.responsaveisAdicionais || []).map(function(a) { return { nome: a.nome, tipo: a.tipo, papel: 'Adicional' }; }));
   const htmlResp = responsaveis.map(function(r) {
     const icone = r.tipo === 'USER' ? 'person' : 'apartment';
     return '<div class="detp-resp-item"><span class="material-symbols-outlined" aria-hidden="true">' + icone + '</span>'
-      + '<span>' + (r.nome ? escapeHtml(r.nome) : uiVazioHTML()) + '</span><span class="detp-resp-papel">' + r.papel + '</span></div>';
+      + '<span>' + (r.nome ? escapeHtml(r.nome) : uiVazioHTML()) + '</span><span class="detp-resp-papel">' + r.papel + '</span>'
+      + (r.convite && (p.permissoes || {}).definirPartes ? '<button type="button" class="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="detCancelarConvite(\'' + r.tipo + '\', \'' + escapeJsAttr(String(r.id)) + '\')" data-title="Cancelar convite" aria-label="' + escapeHtml('Cancelar convite de ' + r.nome) + '"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>' : '')
+      + '</div>';
   }).join('');
 
   // Alterado* só existe de fato após uma edição real (nasce em branco na criação do
@@ -29816,8 +29923,8 @@ body.high-contrast #page-avaliacao-executar .ax-kpis { border-color: #fff; }
 // ===================== PÁGINA DE AVALIAÇÃO =====================
 // Três instâncias por plano — sempre por elemento: 'AUTOAVALIACAO' e 'PARES' (multi-autor;
 // não mudam o status do plano) e 'SUPERIOR' ("Avaliação gerencial" — finaliza o plano; só
-// libera depois de existir ao menos 1 autoavaliação — Pares NUNCA é pré-requisito). O plano
-// Pessoal não tem gerencial: a autoavaliação da própria pessoa o finaliza (d.instanciaFinal). Cada
+// libera depois de existir ao menos 1 autoavaliação — Pares NUNCA é pré-requisito). Plano
+// sem gerencial (o Pessoal e o da unidade do topo) é finalizado pela autoavaliação (d.instanciaFinal). Cada
 // instância tem seu "formulário" em memória (notas/justificativas), independente.
 // Contextos: 'avaliar' | 'ver' | 'responder' (recurso — só instância SUPERIOR).
 function _axFormularioVazio() { return { carregado: false, notasElementos: {}, justEl: {} }; }
@@ -30278,6 +30385,7 @@ function _axHtmlLeituraSuperior() {
   const d = estadoAxAval.dados;
   if (_axSuperiorBloqueada()) return _axVazioHTML('lock_clock', 'Aguardando autoavaliação', 'A avaliação gerencial é liberada assim que houver ao menos uma autoavaliação registrada.');
   const av = d.avaliacaoVigente;
+  if (!av && d.unidadeSemDirigente) return _axVazioHTML('grading', 'Ainda não avaliado', 'A unidade ' + d.unidadeSemDirigente + ' está sem dirigente cadastrado. Até o cadastro, um administrador faz a avaliação gerencial.');
   if (!av) return _axVazioHTML('grading', 'Ainda não avaliado', 'Este plano ainda não recebeu a avaliação gerencial.');
   return '<div class="ax-leitura">' + _axCardAvaliacaoHTML(av, false, _axRecursoHTML(av)) + '</div>';
 }
