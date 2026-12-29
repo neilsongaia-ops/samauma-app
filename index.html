@@ -938,7 +938,7 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-icon-action .material-symbols-outlined { font-size: var(--ds-icon-md); }
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-exercicio { min-height: 0; height: 28px; padding: 0 4px 0 10px; gap: 0; border: 0; border-radius: var(--ds-r-pill); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }   /* exercício no celular: pílula da altura dos botões circulares, ano + seta discreta */
   .ds-tabela thead th.ds-tabela__cab-acoes .ds-exercicio .material-symbols-outlined { font-size: var(--ds-icon-sm); }
-  /* corpo: lista de linhas compactas (padrão Gmail), uma coluna: 1ª linha = badge do tipo à esquerda + vigência à direita (leve); 2ª = título; 3ª = badges, responsável e progresso; ⋮ centrado na altura.
+  /* corpo: lista de linhas compactas (padrão Gmail), uma coluna: 1ª linha = badge do tipo à esquerda + vigência à direita (leve); 2ª = título; 3ª = só selos (situação, responsável…); nunca há 4ª linha; ⋮ centrado na altura.
      A caixa de seleção só aparece no modo de seleção (.ds-tabela--selecionando, ligado pelo toque longo), no lugar do ⋮: toque abre o item; com a seleção ligada, toque marca/desmarca. */
   .ds-tabela tbody { display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; margin-top: var(--ds-space-1); }
   .ds-tabela tbody tr {
@@ -985,7 +985,6 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
   .ds-badge--mais .material-symbols-outlined { display: block; line-height: var(--ds-leading-tight); }   /* o ícone sozinho tem a mesma altura de linha (16,8px) que o texto dos outros badges: pílula de altura única */
   /* 1ª linha: o tipo/nível é texto neutro e leve, da cor da data (sem badge) */
   .ds-tabela tbody .ds-tabela__tipo { padding: 0; border: 0; border-radius: 0; background: none !important; color: var(--ds-color-text-muted) !important; font-size: var(--ds-text-xs); font-weight: var(--ds-weight-regular); }
-  .ds-tabela__prog { margin-top: var(--ds-space-2); }
   /* balão da decisão: a célula da coluna Decisão, só quando tem botão, sai do item e fica logo abaixo dele, com a ponta no centro; só os botões (o estado e os avisos ficam no item).
      A margem do item reserva o lugar do balão: 8px de vão + 44px + 8px. */
   .ds-tabela tbody tr:has(> .ds-col-decisao .ds-btn) { margin-bottom: 60px; }
@@ -1036,7 +1035,8 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
 .ds-fab.is-aberto .ds-fab__fundo { display: block; }
 @media (max-width: 768px) {
   .ds-fab { display: flex; }
-  .ds-pagina:has(> .ds-fab) > .ds-pagina__acoes, .ds-pagina:has(> .ds-fab) .ds-pagina__hero > .ds-pagina__acoes { display: none; }
+  .ds-pagina:has(> .ds-fab) > .ds-pagina__acoes, .ds-pagina:has(> .ds-fab) .ds-pagina__hero > .ds-pagina__acoes,
+  .ds-pagina[data-topo-menu] > .ds-pagina__acoes { display: none; }   /* página com o ⋮ na barra do topo (uiTopoMenuRegistrar): as opções dela, Detalhes inclusive, ficam nele, haja ou não botão flutuante */
 }
 
 /* Submenus do módulo no celular — botão em pilha (.ds-fab-stack) e grade do módulo (.ds-modulo-grade). Nunca à mão: uiModuloBotaoAtualizar monta o botão dentro do .ds-fab (acima do botão principal;
@@ -2403,9 +2403,8 @@ body.high-contrast .ds-grade-metas__ano { border-color: var(--ds-color-text); }
 .ds-aviso-item--info { color: var(--ds-color-info-fg); }
 .ds-aviso-item--pending { color: var(--ds-color-pending); }
 /* Cobertura por ano (uiCoberturaHTML): um traço por ano (cheio = tem, vazio = falta) e o texto ao lado; o texto fica em aviso quando falta algum ano.
-   Na web, a informação da última coluna; no celular, a 4ª linha do item (texto "com/total"). */
+   Só na web, a informação da última coluna; no celular, a falta em alguns anos é o alerta da 1ª linha (uiCoberturaAviso). */
 .ds-cobertura { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }   /* web: o texto na 2ª linha, sob os traços */
-.ds-tabela__prog .ds-cobertura { flex-direction: row; align-items: center; gap: 8px; }   /* celular (4ª linha): "com/total" ao lado dos traços */
 .ds-cobertura__anos { display: flex; gap: 2px; flex-shrink: 0; }
 .ds-cobertura__ano { width: 11px; height: 5px; border-radius: 2px; background: var(--ds-color-border); }
 .ds-cobertura__ano--tem { background: var(--ds-color-action); }
@@ -13006,7 +13005,11 @@ function _uiTopoBusca() {
 }
 // Menu da página no topo (⋮, só celular, ao lado da lupa): a página registra uma função que abre as opções dela (o botão flutuante fica só com as ações da aba/tela).
 var _uiTopoMenus = {};
-function uiTopoMenuRegistrar(paginaId, abrir) { _uiTopoMenus[paginaId] = abrir; }
+// A marca data-topo-menu diz ao design system que, no celular, nada fica no cabeçalho da página: as opções dela (Detalhes inclusive) estão no ⋮, haja ou não botão flutuante.
+function uiTopoMenuRegistrar(paginaId, abrir) {
+  _uiTopoMenus[paginaId] = abrir;
+  document.getElementById('page-' + paginaId).setAttribute('data-topo-menu', '');
+}
 // Título da página na barra do topo: é o título das gavetas abertas pelo ⋮ (uiTopoMenuAbrir)
 function uiTopoTitulo() { var t = document.querySelector('#topbar-crumbs .bc-current'); return t ? t.textContent.trim() : ''; }
 function uiTopoMenuAbrir() { var p = _uiTopoPagina(), f = p && _uiTopoMenus[p.id.replace(/^page-/, '')]; if (f) f(); }
@@ -13646,14 +13649,20 @@ function uiGradeRodapeHTML(itens) {
     return '<span class="ds-grade-rodape__item"><span class="material-symbols-outlined" aria-hidden="true">' + i.icone + '</span>' + escapeHtml(i.texto) + '</span>';
   }).join('') + '</div>';
 }
-// Cobertura por ano (.ds-cobertura): c = { anos: [{ ano, tem }], texto, dica }. Web: os traços e o texto da tela; compacto (celular): os traços e "com/total".
+// Cobertura por ano (.ds-cobertura): c = { anos: [{ ano, tem }], texto, dica }. Só na web (última coluna): os traços e o texto da tela.
 // O texto fica em aviso quando falta algum ano; dica padrão = "ano: com/sem" por ano.
-function uiCoberturaHTML(c, compacto) {
+function uiCoberturaHTML(c) {
   var anos = c.anos || [], com = anos.filter(function (a) { return a.tem; }).length, falta = !anos.length || com < anos.length;
   var dica = c.dica || anos.map(function (a) { return a.ano + ': ' + (a.tem ? 'com' : 'sem'); }).join(' · ');
   return '<div class="ds-cobertura" data-title="' + escapeHtml(dica) + '"><span class="ds-cobertura__anos">'
     + anos.map(function (a) { return '<span class="ds-cobertura__ano' + (a.tem ? ' ds-cobertura__ano--tem' : '') + '"></span>'; }).join('')
-    + '</span><span class="ds-cobertura__texto' + (falta ? ' ds-cobertura__texto--lacuna' : '') + '">' + escapeHtml(compacto ? com + '/' + anos.length : c.texto) + '</span></div>';
+    + '</span><span class="ds-cobertura__texto' + (falta ? ' ds-cobertura__texto--lacuna' : '') + '">' + escapeHtml(c.texto) + '</span></div>';
+}
+/** Celular: o alerta da 1ª linha do item quando só alguns anos têm o que se espera (o texto da cobertura, em âmbar). Cede ao aviso que já houver, salvo o que só aguarda
+ *  outra pessoa (roxo). Nenhum ano: é o alerta próprio da linha (ex.: "Sem metas"), não este. aviso = { tom, t } ou null. */
+function uiCoberturaAviso(c, aviso) {
+  var sem = c.anos.filter(function (a) { return !a.tem; }).length;
+  return sem && sem < c.anos.length && (!aviso || aviso.tom === 'pending') ? { tom: 'warning', t: c.texto } : aviso;
 }
 // Selos ao lado do nome (.ds-selos): selos = [{ icone, texto, tom: 'vinculo' | 'pendente' | 'perigo', dica }]. Os que passam de max viram "+N",
 // com o tom e o ícone do mais grave (perigo > pendente > vinculo) e as dicas juntas. Sem selos, nada.
@@ -15657,7 +15666,7 @@ function pllAbrirMenuOrdenar(ev, gatilho) {
     { valor: 'responsavel', label: 'Responsável' },
     { valor: 'status',      label: 'Status' },
     { valor: 'progresso',   label: 'Progresso' }
-  ];
+  ].filter(function(c) { return c.valor !== 'progresso' || window.innerWidth > 768; });   // o item do celular não mostra o progresso
   var colAtual = estadoPlanos.ordenacao.coluna || 'nome';
   var dirAtual = estadoPlanos.ordenacao.direcao;
   abrirMenuSelecao(gatilho, [
@@ -15888,8 +15897,8 @@ function _renderizarTabela(planos) {
       '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progHtml + '</td>' +
       '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__info"><span class="ds-texto-leve ds-tabela__so-desktop">' + vigencia + '</span></div>' +
         '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div></div></td>' +
-      // Linha do celular: status + responsável + progresso, tudo numa linha só
-      '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div><div class="ds-tabela__prog">' + progHtml + '</div></td>';
+      // 3ª linha do celular: status + responsável
+      '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div></td>';
     tbody.appendChild(tr);
     uiMetaPreencher(tr, [uiStatusPlanoHTML(p.status), respHtml]);
   });
@@ -17299,7 +17308,7 @@ uiRegistrarAcoes('pages_calendario', {
        4. FILTROS ......... busca expansível, filtros em lista suspensa (cada um se remove no próprio ×), barra de seleção em lote e, à direita, os modos de visualização, o filtro de exercício e o botão secundário
        5. TABELA .......... seleção, cabeçalho ordenável, linha com ações sobrepostas no hover, estados de carregando e vazio.
                             REGRA DA LINHA DO ITEM (web): a coluna do nome tem UMA linha principal (o nome, com o tipo e o código) e, abaixo, no máximo um aviso (.ds-aviso-item: texto pequeno, sem selo, sem botão, sem ícone). Selo/badge nunca entra na 2ª linha. Situação do item (Novo, Alterado nesta revisão, Venceu há n dias, Apaga em n dias…) é aviso; no celular o aviso toma o lugar do prazo.
-                            ITEM NO CELULAR (4 linhas): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª badges e responsável · 4ª progresso (ou a ação da revisão).
+                            ITEM NO CELULAR (3 linhas, nunca uma 4ª): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª só selos, com o responsável. Barra de progresso só na web.
        6. PAGINADOR ....... o único do sistema (.ds-paginador-rodape), na base da tabela (a árvore pagina pelos itens de nível 0)
      Todo modal que a página tiver vai para o body sozinho (index.html); modal novo nunca precisa ser movido à mão. -->
 <div id="page-modelo" class="js-pagina ds-pagina hidden">
@@ -17996,8 +18005,6 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
     tipoHtml = mdlRiscar(i.id, rec, 'TipoElemento', tipoHtml);   // [bloco:tipo-item&revisao-recusa-campo]
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';   // [bloco:prazo|aviso-item]
     tdVig = mdlRiscar(i.id, rec, 'Prazo', tdVig);   // [bloco:prazo&revisao-recusa-campo|aviso-item&revisao-recusa-campo]
-    var linha4 = '';   // [bloco:progresso]   (4ª linha do celular)
-    linha4 = progresso;   // [bloco:progresso]
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
       + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + prazo + '</div>'   // [bloco:prazo]
@@ -18072,7 +18079,6 @@ function _mdlAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + '</td>'   // [bloco:progresso] {aviso:progresso}
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
-      + '<div class="ds-tabela__prog">' + linha4 + '</div>'   // [bloco:progresso]
       + '</td>';
     if (mrvMostraDecisao(mdlRevContexto())) tr.insertAdjacentHTML('beforeend', mdlRevDecisao(i.id));   // [bloco:revisao]
     if (mdlDecisaoLinha) tr.insertAdjacentHTML('beforeend', mrvDecisaoCelula(null, '', mdlDecBotoes(i.id)));   // [variante:decisao-linha]
@@ -19061,7 +19067,8 @@ uiRegistrarAcoes('pages_modelo', {
        2. TABELA .......... seleção, cabeçalho ordenável, linha com ações sobrepostas no hover, estados de carregando e vazio.
                             REGRA DA LINHA DO ITEM (web): a coluna do nome tem UMA linha principal (o nome, com o tipo, o código e os selos ao lado do nome) e,
                             abaixo, no máximo um aviso (.ds-aviso-item).
-                            ITEM NO CELULAR (4 linhas): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª badges e responsável · 4ª progresso ou cobertura.
+                            ITEM NO CELULAR (3 linhas, nunca uma 4ª): 1ª tipo à esquerda + prazo (ou aviso) à direita · 2ª título · 3ª só selos, com o responsável.
+                            Barra de progresso e traços da cobertura só na web; a falta em alguns anos é aviso da 1ª linha (uiCoberturaAviso).
        3. PAGINADOR ....... o único do sistema (.ds-paginador-rodape), na base da tabela.
      Modal e painel lateral da aba ficam fora da seção, com data-app-portal="1" (o carregador do app os põe no body). -->
 <!-- [bloco:demo] -->
@@ -19271,7 +19278,7 @@ uiRegistrarAcoes('pages_modelo', {
 <script>
 // ===================== TEMPLATE MODELO: dados de exemplo e lógica mínima (troque pelas chamadas apiX da tela) =====================
 // classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
-var MDA_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };   // [bloco:aviso-item|atraso]
+var MDA_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };   // [bloco:aviso-item|atraso|cobertura-ano]
 // [bloco:aviso-item]
 // Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
 // Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
@@ -19685,14 +19692,15 @@ function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
     var venceu = 'Venceu há ' + (i.id % 5 + 1) + (i.id % 5 ? ' dias' : ' dia');   // [bloco:atraso]
     if (i.atrasado) prazo += '<div class="ds-aviso-item ds-aviso-item--danger">' + venceu + '</div>';   // [bloco:atraso]
     // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
-    var avisoMob = null;   // [bloco:aviso-item|atraso]
+    var avisoMob = null;   // [bloco:aviso-item|atraso|cobertura-ano]
     avisoMob = mdaAvisoMobile(i);   // [bloco:aviso-item]
     if (i.atrasado) avisoMob = { tom: 'danger', t: venceu };   // [bloco:atraso]
-    avisoMob = mdaRevAvisoMobile(i.id) || avisoMob;   // [bloco:aviso-item&revisao|atraso&revisao]   (o que falta corrigir vem primeiro)
-    var vigMob = '';   // [bloco:prazo|aviso-item|info-celular]
+    if (mdaUltima === 'cobertura') avisoMob = uiCoberturaAviso(i.cobertura, avisoMob);   // [variante:cobertura-ano]   (só alguns anos têm: o texto da cobertura)
+    avisoMob = mdaRevAvisoMobile(i.id) || avisoMob;   // [bloco:aviso-item&revisao|atraso&revisao|cobertura-ano&revisao]   (o que falta corrigir vem primeiro)
+    var vigMob = '';   // [bloco:prazo|aviso-item|info-celular|cobertura-ano]
     if (mdaUltima === 'prazo') vigMob = escapeHtml(i.prazo);   // [variante:prazo]
     if (mdaUltima === 'cobertura') vigMob = '<span class="ds-texto-leve">' + escapeHtml(i.info) + '</span>';   // [variante:info-celular]   (sem data na última coluna: uma informação curta no lugar dela)
-    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + MDA_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';   // [bloco:aviso-item|atraso]
+    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + MDA_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';   // [bloco:aviso-item|atraso|cobertura-ano]
     var rec = mdaRevCamposRecusados(i.id);   // [bloco:revisao-recusa-campo]   (campos que o revisor recusou: riscados; o nome só é riscado quando o item foi recusado por inteiro)
     prazo = mdaRiscar(i.id, rec, 'Prazo', prazo);   // [bloco:prazo&revisao-recusa-campo]
     var progresso = uiProgressoHTML(i.progresso, 'Média do % de conclusão');   // [bloco:progresso]
@@ -19704,11 +19712,8 @@ function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
     var tipoHtml = '<span class="ds-badge-tipo ds-tabela__tipo">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-item&!tipo-so-celular]
     var tipoHtml = '<span class="ds-tabela__tipo ds-tabela__so-mobile">' + escapeHtml(i.tipo) + '</span>';   // [bloco:tipo-so-celular]   (no computador a informação já está numa coluna)
     tipoHtml = mdaRiscar(i.id, rec, 'TipoElemento', tipoHtml);   // [bloco:tipo-item&revisao-recusa-campo]
-    var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';   // [bloco:prazo|aviso-item|info-celular]
+    var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';   // [bloco:prazo|aviso-item|info-celular|cobertura-ano]
     tdVig = mdaRiscar(i.id, rec, 'Prazo', tdVig);   // [bloco:prazo&revisao-recusa-campo|aviso-item&revisao-recusa-campo]
-    var linha4 = '';   // [bloco:progresso|cobertura-ano]   (4ª linha do celular)
-    linha4 = progresso;   // [bloco:progresso]
-    if (mdaUltima === 'cobertura') linha4 = uiCoberturaHTML(i.cobertura, true);   // [variante:cobertura-ano]   (celular: os traços e "com/total")
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var info = '';   // [bloco:prazo|cobertura-ano]
     if (mdaUltima === 'prazo') info = prazo;   // [variante:prazo]
@@ -19779,14 +19784,13 @@ function _mdaAnexarLinhas(tbody, pag, inicio, colunas) {
       + '</div>'
       + '<span class="ds-tabela__so-desktop">' + uiSelosHTML(i.selos) + '</span>'   // [bloco:selos-nome]
       + '</div></td>'
-      + tdVig   // [bloco:prazo|aviso-item|info-celular]
+      + tdVig   // [bloco:prazo|aviso-item|info-celular|cobertura-ano]
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="coluna">' + uiBadgeHTML(i.coluna, 'neutral') + '</td>'   // [bloco:coluna-extra]
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + resp + '</td>'   // [bloco:responsavel] {aviso:responsavel}
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4">' + stBadge + '</td>'   // [bloco:situacao-item] {aviso:situacao}
       + '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + '</td>'   // [bloco:progresso] {aviso:progresso}
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
-      + '<div class="ds-tabela__prog">' + linha4 + '</div>'   // [bloco:progresso|cobertura-ano]
       + '</td>';
     if (mrvMostraDecisao(mdaRev)) tr.insertAdjacentHTML('beforeend', mdaRevDecisao(i.id));   // [bloco:revisao]
     tbody.appendChild(tr);
@@ -20404,7 +20408,7 @@ function mdaRevCartao(id) {
     itens: (e.p.campos || []).map(function(k) { return { rotulo: mdaCampoRotulo(k), valor: mdaCampoValor({ id: id }, k), corrigido: e.st !== 'RECUSADO' || e.p.feitos.indexOf(k) > -1, ir: mdaRevPodeCorrigir(id) ? 'mdaRevCorrigir' + q : '' }; }),   // [bloco:revisao-recusa-campo]   (ir = onde se corrige; com mais de um lugar, `onde` e mrvCorrigirDireto, como em app_riscos_aba)
   });
 }
-// [bloco:aviso-item|atraso]
+// [bloco:aviso-item|atraso|cobertura-ano]
 // celular: o que falta corrigir no recusado, no lugar do prazo
 function mdaRevAvisoMobile(id) {
   var c = mdaRevCartao(id), recusa = c && mrvAvisoRecusa(mdaRevEstado(id), c.itens);
@@ -22225,7 +22229,7 @@ function mrsRender() {
       '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + stBadge + '</td>' +
       '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + '</td>' +
       celulaAcoes +
-      '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div><div class="ds-tabela__prog">' + progresso + '</div></td>' +
+      '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div></td>' +
       (mrvMostraDecisao(mrsRevContexto()) ? mrsRevDecisao(i.id) : '');
     tbody.appendChild(tr);
     if (aberto && !temFilhos) {   // item com filhos expande os filhos; só o item com área (ou da lista plana) abre a área de detalhe
@@ -27245,8 +27249,6 @@ function _extAnexarLinhas(tbody, pag, inicio, colunas) {
     var tarefas = i.tarefas ? uiBadgeHTML(i.tarefas, 'neutral', i.tarefasIcone).replace('<span', '<span role="button" tabindex="0" data-title="Ver lançamentos" data-on-click="ui.chamar" data-chamada-click="extLancamentos(\'' + i.id + '\')"') : '';
     var tipoHtml = uiBadgeTipoHTML(i.tipo, i.corTipo).replace('class="ds-badge-tipo"', 'class="ds-badge-tipo ds-tabela__tipo"');   // a cor é a do tipo no plano
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
-    var linha4 = '';   // 4ª linha do celular
-    linha4 = progresso;
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
       + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + prazo + '</div>'
@@ -27277,12 +27279,12 @@ function _extAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<td class="ds-tabela__so-desktop" data-ocultar="1">' + progresso + extAvisoCelula(i, 'progresso') + '</td>'
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
-      + '<div class="ds-tabela__prog ds-stack ds-stack--2">' + linha4 + '</div>'
       + '</td>';
     tbody.appendChild(tr);
-    // 3ª linha do celular: as tarefas e o responsável
+    // 3ª linha do celular: as tarefas, o percentual (exceção à D-127: na web é a barra) e o responsável
     var metaItens = [];
     if (i.tarefas) metaItens.push(tarefas);
+    if (i.status) metaItens.push(uiBadgeHTML(Math.round(i.progresso || 0) + '%', 'neutral'));
     if (i.resp) metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
   });
@@ -27295,22 +27297,25 @@ function _extAnexarTarefa(tbody, i) {
   var acoes = _extAcoesDaTarefa(i.item, i.it, ref);
   acoes.push({ icone: 'checklist', rotulo: 'Lançamentos do elemento', onclick: "extLancamentos('" + i.item.id + "')" }, { icone: 'right_panel_open', rotulo: 'Detalhes do elemento', onclick: "extDetalhes('" + i.item.id + "')" });
   var resp = i.resp ? uiRespHTML(i.resp, i.respTipo, i.respAdicionais) : '';
+  // o progresso não tem nome próprio: na web a coluna Elemento diz de qual é; no celular, sem colunas, o título é o elemento (exceção à D-127)
+  var nome = escapeHtml(i.nome);
+  if (i.it.frente === 'PROGRESSO') nome = '<span class="ds-tabela__so-desktop">' + nome + '</span><span class="ds-tabela__so-mobile">' + (i.item.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.item.codigo) + '</span>' : '') + escapeHtml(i.item.nome) + '</span>';
   var tr = document.createElement('tr');
   tr.classList.add('ds-linha-lista', 'ds-linha-clicavel');
   tr.dataset.id = i.id; tr.tabIndex = 0;
   tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "extCliqueLinha(event, '" + i.id + "')");
   tr.innerHTML = '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
     + uiBadgeTipoHTML(i.tipo).replace('class="ds-badge-tipo"', 'class="ds-badge-tipo ds-tabela__tipo"')
-    + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(_extDicaTarefa(i.it)) + '">' + escapeHtml(i.nome) + '</div></div></div></td>'
+    + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome" data-title="' + escapeHtml(_extDicaTarefa(i.it)) + '">' + nome + '</div></div></div></td>'
     + '<td class="ds-tabela__vig">' + pendencia + '</td>'
     + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="4" data-col-extra="elemento">' + '<span class="ds-tabela__texto-longo" data-title="' + escapeHtml(i.elemento) + '">' + escapeHtml(i.elemento) + '</span>' + '</td>'
     + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="3">' + (resp || uiVazioHTML()) + '</td>'
     + '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
     + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + pendencia + '</div>'
     + '<div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('ext-' + i.id, acoes, { maxDireto: 2, titulo: i.nome }) + '</div></div></td>'
-    + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div><div class="ds-tabela__prog ds-stack ds-stack--2"><span class="ds-tabela__texto-longo ds-texto-leve">' + escapeHtml(i.elemento) + '</span></div></td>';
+    + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div></td>';
   tbody.appendChild(tr);
-  uiMetaPreencher(tr, [resp]);   // 3ª linha do celular: o responsável; 4ª: o elemento
+  uiMetaPreencher(tr, [resp]);   // 3ª linha do celular: o responsável
 }
 // Clique (ou Enter) na tarefa: o lançamento dela; quem não lança vê o que já foi lançado no elemento
 function extTarefaAbrir(chave) {
