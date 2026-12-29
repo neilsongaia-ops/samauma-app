@@ -137,65 +137,6 @@ body.high-contrast .vinc-nivel { flex: none; box-sizing: border-box; width: 96px
 <!-- Container principal da aba Vínculos (injetado em #vinculos-conteudo pelo host) -->
 <div id="vinc-corpo-wrap"></div>
 
-<!-- Modal "Vincular Plano" marcado como portal para document.body -->
-<div id="modal-vincular-plano" class="modal-overlay hidden" data-app-portal="1" data-fechar="fecharModalVincularPlano" data-on-click="vinc.1">
-  <div class="modal-card" style="max-width:640px">
-    <div class="modal-header">
-      <h3>Vincular Plano</h3>
-      <button class="btn-icon-close" data-on-click="vinc.2" aria-label="Fechar">
-        <span class="material-symbols-outlined" aria-hidden="true">close</span>
-      </button>
-    </div>
-    <div class="modal-body">
-      <div class="view-mode-toggle" style="margin-bottom:14px">
-        <button class="mode-btn active" id="vp-toggle-superior" data-on-click="vinc.3">
-          <span class="material-symbols-outlined icon-sm" aria-hidden="true">arrow_upward</span> Subordinante
-        </button>
-        <button class="mode-btn" id="vp-toggle-subordinado" data-on-click="vinc.4">
-          <span class="material-symbols-outlined icon-sm" aria-hidden="true">arrow_downward</span> Subordinado
-        </button>
-      </div>
-
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-        <div class="filtro-busca-wrap" style="flex:1;min-width:160px">
-          <span class="material-symbols-outlined filtro-search-icon" aria-hidden="true">search</span>
-          <input type="text" class="filtro-input" id="vp-filtro-busca" placeholder="Buscar por nome…" data-on-input="vinc.5">
-          <button class="filtro-clear-btn" id="vp-btn-clear" data-on-click="vinc.6" style="display:none" aria-label="Limpar">
-            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px">close</span>
-          </button>
-        </div>
-        <select class="filtro-select" id="vp-filtro-resp" data-on-change="vinc.7">
-          <option value="">Todos os responsáveis</option>
-        </select>
-      </div>
-
-      <div id="vp-lista-wrap" style="border:1px solid var(--ds-color-border);border-radius:8px;overflow:hidden">
-        <div style="overflow-x:auto">
-          <table class="table-full" style="min-width:480px">
-            <thead>
-              <tr>
-                <th>Tipo</th><th>Nome</th><th>Vigência</th><th>Responsável</th><th>Status</th><th></th>
-              </tr>
-            </thead>
-            <tbody id="vp-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="vp-pagination" class="pagination-bar hidden" style="margin-top:0;border-radius:0 0 7px 7px;border:none;border-top:1px solid var(--ds-color-border);box-shadow:none">
-        <div class="pag-center"><span id="vp-pag-counter">0–0 de 0</span></div>
-        <div class="pag-right">
-          <button class="btn-pag" data-on-click="vinc.8" data-title="Anterior" aria-label="Anterior">
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
-          <select id="vp-pag-selector" data-on-change="vinc.9" class="form-control form-control-sm pag-selector"><option value="1">1</option></select>
-          <button class="btn-pag" data-on-click="vinc.10" data-title="Próximo" aria-label="Próximo">
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script>
 // Dividido por responsabilidade (fase d — docs/refatoracao_frontend.md). Mesmo <script>, mesmo escopo global;
 // instruções de topo ficam em _estado na ordem original; funções são içadas, então a ordem entre arquivos não importa.
@@ -228,11 +169,7 @@ var estadoVinculos = {
 };
 var _vincUltimaChaveClicada = null;
 
-var estadoVincModal = {
-  aba: 'superior', busca: '', filtroResp: '',
-  paginaAtual: 1, itensPorPagina: 10,
-  candidatosSuperior: [], candidatosSubordinado: []
-};
+var estadoVincModal = null;   // a janela "Vincular plano" aberta: { aba, busca, escolhido (id), superior, subordinado (os planos que se pode vincular; null = carregando) }
 
 // Tipos de vínculo: ordem padrão, rótulo (filtro/painel), ícone e cor (via classe .vinc-row--<tipo>)
 var _VINC_TIPO = {
@@ -353,7 +290,6 @@ window.carregarAbaVinculos = carregarAbaVinculos;
 window.atualizarAbaVinculos = atualizarAbaVinculos;
 window.renderizarTabelaVinculos = renderizarTabelaVinculos;
 window.abrirModalVincularPlano = abrirModalVincularPlano;
-window.fecharModalVincularPlano = fecharModalVincularPlano;
 window.vincToggleSelecionarTodos = vincToggleSelecionarTodos;
 window.vincCancelarSelecao = vincCancelarSelecao;
 window.vincExcluirOrfaos = vincExcluirOrfaos;
@@ -521,82 +457,35 @@ function responderPropostaVinculo(idVinculo, nomeProponente, resposta) {
     }
   );
 }
+// Vincular plano: escolhe um plano da lista (superior ou subordinado) e confirma em "Vincular"; a outra parte ainda aprova
 function abrirModalVincularPlano(abaInicial) {
-  var idPlanoAtual = _vincCtx && _vincCtx.idPlano;
-  if (!idPlanoAtual) return;
-
-  var aba = (abaInicial === 'subordinado') ? 'subordinado' : 'superior';
-  estadoVincModal.aba = aba;
-  estadoVincModal.busca = ''; estadoVincModal.filtroResp = '';
-  estadoVincModal.paginaAtual = 1;
-  estadoVincModal.candidatosSuperior = [];
-  estadoVincModal.candidatosSubordinado = [];
-
-  var fb = document.getElementById('vp-filtro-busca'); if (fb) fb.value = '';
-  var bc = document.getElementById('vp-btn-clear'); if (bc) bc.style.display = 'none';
-  var ts = document.getElementById('vp-toggle-superior'); if (ts) ts.classList.toggle('active', aba === 'superior');
-  var tb = document.getElementById('vp-toggle-subordinado'); if (tb) tb.classList.toggle('active', aba === 'subordinado');
-  var tbody = document.getElementById('vp-tbody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="padding:0">' + spinnerListaHTML() + '</td></tr>';
-
-  var modal = document.getElementById('modal-vincular-plano');
-  if (modal) modal.classList.remove('hidden');
-  if (typeof bloquearFundo === 'function') bloquearFundo();
-
-  google.script.run
-    .withSuccessHandler(function(res) {
-      estadoVincModal.candidatosSuperior = (res && res.candidatosSuperior) || [];
-      estadoVincModal.candidatosSubordinado = (res && res.candidatosSubordinado) || [];
-      vpPopularFiltroResp();
-      vpRenderLista();
-    })
-    .withFailureHandler(function(err) {
-      var tb = document.getElementById('vp-tbody');
-      if (tb) tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--ds-color-danger)">' + escapeHtml(err.message) + '</td></tr>';
-    })
-    .apiGetPlanosVinculavel(idPlanoAtual);
+  if (!_vincCtx) return;
+  var e = estadoVincModal = { aba: abaInicial === 'subordinado' ? 'subordinado' : 'superior', busca: '', escolhido: '', superior: null, subordinado: null };
+  var aba = function(id, rotulo) { return '<button type="button" class="ds-tab-btn" id="vp-aba-' + id + '" role="tab" data-on-click="ui.chamar" data-chamada-click="vpMudarAba(\'' + id + '\')">' + rotulo + '</button>'; };
+  janConsultar({ titulo: 'Vincular plano', contexto: _vincCtx.plano.nome, cancelar: true, principal: { rotulo: 'Vincular', acao: vpVincular },
+    corpo: '<div class="ds-stack"><div class="ds-tabs ds-tabs--segmented" role="tablist" aria-label="Este plano terá um">' + aba('superior', 'Superior') + aba('subordinado', 'Subordinado') + '</div>'
+      + '<div class="ds-seletor"><div class="ds-seletor__campo"><span class="material-symbols-outlined ds-seletor__icone" aria-hidden="true">search</span><input type="text" class="ds-input" placeholder="Buscar plano" aria-label="Buscar plano" data-on-input="vinc.5"></div></div>'
+      + '<div id="vp-lista" data-on-change="vinc.7"></div></div>' });
+  _vpRender();
+  _vinculosSDK.chamar('apiGetPlanosVinculavel', _vincCtx.idPlano).then(function(res) {
+    if (estadoVincModal !== e) return;   // a janela foi fechada e aberta de novo
+    e.superior = res.candidatosSuperior; e.subordinado = res.candidatosSubordinado;
+    if (document.getElementById('vp-lista')) _vpRender();
+  }, function(err) {
+    var lista = document.getElementById('vp-lista');
+    if (estadoVincModal === e && lista) lista.innerHTML = '<span class="ds-help ds-help--error" role="alert">' + escapeHtml(err.message) + '</span>';
+  });
 }
-
-function vpVincularSuperior(idAlvo, nomeAlvo) {
-  var idPlanoAtual = _vincCtx && _vincCtx.idPlano;
-  if (!idPlanoAtual) return;
-  showConfirm(
-    'Vincular Plano?',
-    'Deseja vincular este plano a <strong>' + escapeHtml(nomeAlvo) + '</strong> como plano superior? A outra parte precisa aprovar antes do vínculo valer.',
-    function() {
-      mostrarLoader();
-      google.script.run
-        .withSuccessHandler(function() {
-          esconderLoader();
-          fecharModalVincularPlano();
-          showMessage('success', 'Pedido enviado', 'Aguardando aprovação do responsável do plano.');
-          carregarAbaVinculos();
-        })
-        .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); })
-        .apiVincularASuperior(idPlanoAtual, idAlvo);
-    }
-  );
-}
-
-function vpSolicitarSubordinado(idAlvo, nomeAlvo) {
-  var idPlanoAtual = _vincCtx && _vincCtx.idPlano;
-  if (!idPlanoAtual) return;
-  showConfirm(
-    'Solicitar Vínculo?',
-    'Deseja propor que <strong>' + escapeHtml(nomeAlvo) + '</strong> se torne subordinado deste plano? A outra parte precisa aceitar antes do vínculo valer.',
-    function() {
-      mostrarLoader();
-      google.script.run
-        .withSuccessHandler(function() {
-          esconderLoader();
-          fecharModalVincularPlano();
-          showMessage('success', 'Proposta enviada', 'Aguardando aceite do responsável do plano.');
-          carregarAbaVinculos();
-        })
-        .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); })
-        .apiPropoQuerVinculoSubordinado(idPlanoAtual, idAlvo);
-    }
-  );
+function vpVincular() {
+  var e = estadoVincModal, superior = e.aba === 'superior';
+  if (!e.escolhido) { showMessage('warning', 'Vincular plano', 'Escolha um plano da lista.'); return; }
+  mostrarLoader();
+  _vinculosSDK.chamar(superior ? 'apiVincularASuperior' : 'apiPropoQuerVinculoSubordinado', _vincCtx.idPlano, e.escolhido).then(function() {
+    esconderLoader();
+    janFechar();
+    showMessage('success', superior ? 'Pedido enviado' : 'Proposta enviada', superior ? 'Aguardando aprovação do responsável do plano.' : 'Aguardando aceite do responsável do plano.');
+    carregarAbaVinculos();
+  }, function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); });
 }
 
 // ================================================================
@@ -645,18 +534,6 @@ function _vincTipSituacao(p) {
   if (D) return D.txt;
   if (p.vtipo === 'superior') return 'Plano superior';
   return 'Plano subordinado';
-}
-
-function _vincBadgeStatus(status) {
-  var mapa = {
-    'Em Elaboração': '#e8f0fe|#1a56db', 'Em Análise': '#fff3cd|#856404',
-    'Em Execução': '#e6f4ea|#137333',   'Em Avaliação': '#fce8e6|#c5221f',
-    'Finalizado': '#e8f0fe|#1a56db',    'Prorrogado': '#fff8e1|#e65100',
-    'Em Revisão': '#f3e8fd|#6a1b9a',    'Cancelado': '#f5f5f5|#555',
-    'Excluído': '#f5f5f5|#555'
-  };
-  var cores = (mapa[status] || '#f5f5f5|#555').split('|');
-  return '<span class="ds-badge" style="background:' + cores[0] + ';color:' + cores[1] + '">' + escapeHtml(status || '') + '</span>';
 }
 
 function _vincChave(p) { return p.vtipo + ':' + p.id + (p.idVinculo ? ':' + p.idVinculo : ''); }
@@ -738,7 +615,6 @@ function _vincSyncBarra() {
     var bt = document.getElementById('vinc-filtro-btn-' + c); if (bt) bt.classList.toggle('el-filtro-btn--ativo', !!v);
     var x = document.getElementById('vinc-filtro-x-' + c); if (x) x.classList.toggle('hidden', !v);
   });
-  var bl = document.getElementById('vinc-btn-limpar'); if (bl) bl.classList.toggle('hidden', !_vincTemFiltro());
 }
 
 function _vincPlural(n, s, p) { return n + ' ' + (n === 1 ? s : p); }
@@ -817,16 +693,6 @@ function vincAbrirDetalhesPlano(chave) {
   abrirPainelDetalhes('detalhes');
 }
 
-function vpMudarAba(key) {
-  if (estadoVincModal.aba === key) return;
-  estadoVincModal.aba = key;
-  estadoVincModal.paginaAtual = 1;
-  var ts = document.getElementById('vp-toggle-superior'); if (ts) ts.classList.toggle('active', key === 'superior');
-  var tb = document.getElementById('vp-toggle-subordinado'); if (tb) tb.classList.toggle('active', key === 'subordinado');
-  vpPopularFiltroResp();
-  vpRenderLista();
-}
-
 function atualizarAbaVinculos() { carregarAbaVinculos(); }
 // Puxar para atualizar (celular; host: DET_ATUALIZAR_ABA em pages_plano_detalhe_lista.html)
 if (typeof DET_ATUALIZAR_ABA !== 'undefined') DET_ATUALIZAR_ABA.vinculos = function() { atualizarAbaVinculos(); };
@@ -850,10 +716,6 @@ function _vincListaUnica() {
   });
 }
 
-function _vincTemFiltro() {
-  var e = estadoVinculos;
-  return !!(e.busca || e.filtroVinc || e.filtroStatus || e.filtroResp || e.filtroTipo);
-}
 
 function _vincFiltrar(lista, ignorar) {
   var e = estadoVinculos, busca = (e.busca || '').toLowerCase();
@@ -1018,16 +880,6 @@ function vincSelecionarFiltro(campo, valor) {
 
 function vincLimparUmFiltro(campo) { vincSelecionarFiltro(campo, ''); }
 
-function limparFiltrosVinculos() {
-  var inp = document.getElementById('vinc-filtro-busca'); if (inp) inp.value = '';
-  var caixa = document.getElementById('vinc-search-caixa'); if (caixa) caixa.classList.add('hidden');
-  var tg = document.getElementById('vinc-search-toggle'); if (tg) tg.classList.remove('hidden');
-  ['busca', 'filtroVinc', 'filtroStatus', 'filtroResp', 'filtroTipo'].forEach(function(k) { estadoVinculos[k] = ''; });
-  estadoVinculos.paginaAtual = 1;
-  _vincSyncBarra();
-  _vincRenderCorpo();
-}
-
 function renderizarTabelaVinculos() {
   var container = document.getElementById('vinc-corpo-wrap') || document.getElementById('vinculos-conteudo');
   if (!container) return;
@@ -1056,7 +908,6 @@ function renderizarTabelaVinculos() {
             +   '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px">close</span></button>'
             + '</div>';
         }).join('')
-    +   '<button type="button" class="el-limpar-link hidden" id="vinc-btn-limpar" data-on-click="vinc.16">Limpar filtros</button>'
     +   '<div style="flex:1"></div>'
     +   '<div class="ds-split desktop-only-flex">'
     +     (podeEditar
@@ -1473,148 +1324,35 @@ function exportarVinculosCSV() {
 }
 
 // ================================================================
-// MODAL VINCULAR PLANO (PORTAL)
+// VINCULAR PLANO (janela única: components_modal_janela.html)
 // ================================================================
-
-function _vpListaAtiva() {
-  return estadoVincModal.aba === 'superior' ? estadoVincModal.candidatosSuperior : estadoVincModal.candidatosSubordinado;
-}
-
-function vpPopularFiltroResp() {
-  var todosResp = [];
-  _vpListaAtiva().forEach(function(p) {
-    if (p.responsavel && todosResp.indexOf(p.responsavel) === -1) todosResp.push(p.responsavel);
+function vpMudarAba(aba) { Object.assign(estadoVincModal, { aba: aba, escolhido: '' }); _vpRender(); }
+function vpBuscar(texto) { estadoVincModal.busca = texto; _vpRender(); }
+// Os planos da aba que passam na busca (nome, nível e responsável); o escolhido que a busca escondeu deixa de estar escolhido
+function _vpRender() {
+  var e = estadoVincModal, termo = e.busca.trim().toLowerCase(), planos = e[e.aba];
+  ['superior', 'subordinado'].forEach(function(aba) {
+    var b = document.getElementById('vp-aba-' + aba);
+    b.classList.toggle('active', e.aba === aba); b.setAttribute('aria-selected', String(e.aba === aba));
   });
-  todosResp.sort();
-  var sel = document.getElementById('vp-filtro-resp');
-  if (!sel) return;
-  var atual = sel.value;
-  sel.innerHTML = '<option value="">Todos os responsáveis</option>'
-    + todosResp.map(function(r) { return '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + '</option>'; }).join('');
-  if (todosResp.indexOf(atual) > -1) sel.value = atual;
-  else estadoVincModal.filtroResp = '';
-}
-
-function vpAplicarFiltros() {
-  estadoVincModal.busca = (document.getElementById('vp-filtro-busca') || {}).value || '';
-  estadoVincModal.filtroResp = (document.getElementById('vp-filtro-resp') || {}).value || '';
-  estadoVincModal.paginaAtual = 1;
-  var bc = document.getElementById('vp-btn-clear'); if (bc) bc.style.display = estadoVincModal.busca ? 'flex' : 'none';
-  vpRenderLista();
-}
-
-function vpLimparFiltroBusca() {
-  estadoVincModal.busca = '';
-  var fb = document.getElementById('vp-filtro-busca'); if (fb) fb.value = '';
-  vpAplicarFiltros();
-}
-
-function vpMudarPagina(dir) {
-  var total = _vpFiltrar(_vpListaAtiva()).length;
-  var totalPags = Math.max(1, Math.ceil(total / estadoVincModal.itensPorPagina));
-  if (dir === 'prev' && estadoVincModal.paginaAtual > 1) estadoVincModal.paginaAtual--;
-  if (dir === 'next' && estadoVincModal.paginaAtual < totalPags) estadoVincModal.paginaAtual++;
-  vpRenderLista();
-}
-
-function vpIrParaPagina(pg) {
-  estadoVincModal.paginaAtual = parseInt(pg, 10) || 1;
-  vpRenderLista();
-}
-
-function _vpFiltrar(lista) {
-  var busca = estadoVincModal.busca.toLowerCase();
-  var fResp = estadoVincModal.filtroResp;
-  return lista.filter(function(p) {
-    if (busca && String(p.nome || '').toLowerCase().indexOf(busca) === -1) return false;
-    if (fResp && p.responsavel !== fResp) return false;
-    return true;
-  });
-}
-
-function vpRenderLista() {
-  var tbody = document.getElementById('vp-tbody');
-  var pag = document.getElementById('vp-pagination');
-  if (!tbody || !pag) return;
-
-  var listaCompleta = _vpFiltrar(_vpListaAtiva());
-  var total = listaCompleta.length;
-  var itensPag = estadoVincModal.itensPorPagina;
-  var totalPags = Math.max(1, Math.ceil(total / itensPag));
-  if (estadoVincModal.paginaAtual > totalPags) estadoVincModal.paginaAtual = totalPags;
-  var start = (estadoVincModal.paginaAtual - 1) * itensPag;
-  var lista = listaCompleta.slice(start, start + itensPag);
-
-  if (lista.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px 12px;color:var(--ds-color-text-muted);font-size:0.85rem">'
-      + 'Nenhum plano ' + (estadoVincModal.aba === 'superior' ? 'disponível como superior' : 'disponível para se tornar subordinado') + '.</td></tr>';
-    pag.classList.add('hidden');
-    return;
-  }
-
-  tbody.innerHTML = lista.map(function(p) {
-    var idj = escapeHtml(String(p.id));
-    var nomeJs = escapeJsAttr(p.nome);
-    var vigencia = p.anoInicio && p.anoFim ? p.anoInicio + '–' + p.anoFim : (p.anoInicio || p.anoFim || uiVazioHTML());
-    var acao = estadoVincModal.aba === 'superior'
-      ? '<button class="btn btn-primary btn-sm" data-on-click="vinc.39" data-aclick0="' + idj + '" data-aclick1="' + nomeJs + '">Vincular</button>'
-      : '<button class="btn btn-outline btn-sm" data-on-click="vinc.40" data-aclick0="' + idj + '" data-aclick1="' + nomeJs + '">Solicitar Vínculo</button>';
-    return '<tr>'
-      + '<td>' + (p.tipo ? escapeHtml(p.tipo) : uiVazioHTML()) + '</td>'
-      + '<td>' + escapeHtml(p.nome) + '</td>'
-      + '<td>' + vigencia + '</td>'
-      + '<td>' + (p.responsavel ? escapeHtml(p.responsavel) : uiVazioHTML()) + '</td>'
-      + '<td>' + _vincBadgeStatus(p.status) + '</td>'
-      + '<td style="text-align:right">' + acao + '</td>'
-      + '</tr>';
-  }).join('');
-
-  pag.classList.remove('hidden');
-  var fim = Math.min(start + itensPag, total);
-  var cnt = document.getElementById('vp-pag-counter');
-  if (cnt) cnt.textContent = (total === 0 ? '0' : (start + 1) + '–' + fim) + ' de ' + total;
-  var sel = document.getElementById('vp-pag-selector');
-  if (sel) {
-    sel.innerHTML = '';
-    for (var i = 1; i <= totalPags; i++) {
-      var opt = document.createElement('option');
-      opt.value = i; opt.text = i;
-      if (i === estadoVincModal.paginaAtual) opt.selected = true;
-      sel.appendChild(opt);
-    }
-  }
-  var btnPrev = pag.querySelector('.btn-pag[data-on-click="vinc.8"], .btn-pag[data-on-click="vinc.30"]');
-  var btnNext = pag.querySelector('.btn-pag[data-on-click="vinc.10"], .btn-pag[data-on-click="vinc.32"]');
-  if (btnPrev) btnPrev.disabled = (estadoVincModal.paginaAtual === 1);
-  if (btnNext) btnNext.disabled = (estadoVincModal.paginaAtual >= totalPags);
-}
-
-// app_vinculos_modais — modais e wizards (abrir, validar, salvar)
-
-function fecharModalVincularPlano() {
-  var modal = document.getElementById('modal-vincular-plano');
-  if (modal) modal.classList.add('hidden');
-  if (typeof desbloquearFundo === 'function') desbloquearFundo();
+  if (!planos) { document.getElementById('vp-lista').innerHTML = spinnerListaHTML(); return; }
+  var lista = planos.filter(function(p) { return !termo || [p.nome, p.tipo, p.responsavel].join(' ').toLowerCase().indexOf(termo) > -1; });
+  if (!lista.some(function(p) { return String(p.id) === e.escolhido; })) e.escolhido = '';
+  document.getElementById('vp-lista').innerHTML = lista.length ? uiListaItensHTML(lista.map(function(p) {
+    var vigencia = p.anoInicio === p.anoFim ? p.anoInicio : [p.anoInicio, p.anoFim].filter(Boolean).join('–');
+    return { nome: p.nome, apoio: [[p.tipo, vigencia, p.responsavel].filter(Boolean).map(escapeHtml).join(' · ')], escolha: { name: 'vp-plano', valor: String(p.id), marcado: String(p.id) === e.escolhido } };
+  })) : '<div class="ds-vazio ds-vazio--compacto"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">search_off</span><p class="ds-vazio__titulo">Nenhum plano ' + (termo ? 'encontrado' : 'disponível') + '</p></div>';
 }
 
 // app_vinculos_eventos — registro das ações delegadas (uiRegistrarAcoes)
 uiRegistrarAcoes('vinc', {
-  '1': function (event) { if(event.target===this) fecharModalVincularPlano(); },
-  '2': function (event) { fecharModalVincularPlano(); },
-  '3': function (event) { vpMudarAba('superior'); },
-  '4': function (event) { vpMudarAba('subordinado'); },
-  '5': function (event) { vpAplicarFiltros(); },
-  '6': function (event) { vpLimparFiltroBusca(); },
-  '7': function (event) { vpAplicarFiltros(); },
-  '8': function (event) { vpMudarPagina('prev'); },
-  '9': function (event) { vpIrParaPagina(this.value); },
-  '10': function (event) { vpMudarPagina('next'); },
+  '5': function (event) { vpBuscar(this.value); },
+  '7': function (event) { estadoVincModal.escolhido = event.target.value; },
   '11': function (event) { vincAbrirBusca(); },
   '12': function (event) { aplicarFiltrosVinculos(); },
   '13': function (event) { vincLimparBusca(); },
   '14': function (event) { vincAbrirFiltro(uiArgJs(this.dataset.aclick0), event); },
   '15': function (event) { vincLimparUmFiltro(uiArgJs(this.dataset.aclick0)); },
-  '16': function (event) { limparFiltrosVinculos(); },
   '17': function (event) { abrirModalVincularPlano(); },
   '18': function (event) { abrirMenuVinculosMais(event); },
   '19': function (event) { vincCancelarSelecao(); },
@@ -1637,9 +1375,7 @@ uiRegistrarAcoes('vinc', {
   '36': function (event) { event.stopPropagation(); vincOrfToggle(uiArgJs(this.dataset.aclick0)); },
   '37': function (event) { vincAcaoLote(uiArgJs(this.dataset.aclick0)); },
   '38': function (event) { carregarDetalhesPlano(uiArgJs(this.dataset.aclick0)); },
-  '39': function (event) { vpVincularSuperior(uiArgJs(this.dataset.aclick0),uiArgJs(this.dataset.aclick1)); },
-  '41': function (event) { vincOrdenarPorColuna('vigencia'); },
-  '40': function (event) { vpSolicitarSubordinado(uiArgJs(this.dataset.aclick0),uiArgJs(this.dataset.aclick1)); }
+  '41': function (event) { vincOrdenarPorColuna('vigencia'); }
 });
 
 

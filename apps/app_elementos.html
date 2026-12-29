@@ -1588,7 +1588,7 @@ function elmTeclado(e) {
            do host, que mantém a classe view-section/hidden) — sem um wrapper
            próprio com id="det-aba-elementos" aqui, para não duplicar esse id no DOM. -->
 
-      <!-- Barra de filtros (padrão da lista de planos, ver docs/design_system.md "Página de lista de entidades"): busca + pílulas + limpar OU seleção em lote; à direita, modos de visualização e ação da aba (só desktop) -->
+      <!-- Barra de filtros (padrão da lista de planos, ver docs/design_system.md "Página de lista de entidades"): busca + pílulas OU seleção em lote; à direita, modos de visualização e ação da aba (só desktop) -->
       <div class="ds-filtros ds-pagina__filtros" id="el-filtros-card">
         <div class="ds-filtros__normal" id="el-filtros-normal">
           <div class="ds-busca" id="el-search-wrap">
@@ -1634,7 +1634,6 @@ function elmTeclado(e) {
             </button>
           </div>
 
-          <button type="button" class="ds-link hidden" id="btn-limpar-filtros-el" data-on-click="el.29">Limpar filtros</button>
         </div>
 
         <div class="ds-filtros__selecao hidden" id="el-filtros-selecao">
@@ -1680,7 +1679,7 @@ function elmTeclado(e) {
         <!-- Botão dividido: "Novo elemento" (hierarquia secundária) + menu -->
         <div class="ds-split">
           <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal hidden" id="btn-novo-item"
-                  data-on-click="el.34"><span class="material-symbols-outlined" aria-hidden="true">add</span> Novo elemento</button>
+                  data-on-click="el.34"><span class="material-symbols-outlined" aria-hidden="true">add</span><span>Novo elemento</span></button>
           <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__seta acoes-mais" data-on-click="el.35"
                   data-title="Mais opções" aria-label="Mais opções de elementos" aria-haspopup="menu" aria-expanded="false">
             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
@@ -1911,6 +1910,7 @@ var _elElementos = [];                   // via apiGetAbaElementos / _elementosS
 var _elElementosSuperiores = [];
 var _elPlanosSemVinculo = []; // planos superiores que NÃO permitem vincular elementos (config do plano superior)
 var _elCarregado = false;
+var _elIrPara = '';                      // elemento a que ir assim que a carga terminar (elIrParaItem chamado antes dela)
 var _elFalhou = '';                      // mensagem da última carga que falhou (enquanto _elCarregado é falso)
 
 // Caches de unidades e servidores (escopo de responsáveis do modal de elemento, app_elementos_modal)
@@ -2211,6 +2211,7 @@ function elImpConfirmar() {
 }
 // Puxar para atualizar (celular; host: DET_ATUALIZAR_ABA em pages_plano_detalhe_lista.html)
 if (typeof DET_ATUALIZAR_ABA !== 'undefined') DET_ATUALIZAR_ABA.elementos = function() { atualizarConteudoPlano(); };
+if (typeof DET_IR_ITEM !== 'undefined') DET_IR_ITEM.elementos = function(id) { elIrParaItem(id); };
 function atualizarConteudoPlano() {
   if (!_elCtx) return;
   var tbody = document.getElementById('el-tbody');
@@ -2254,6 +2255,7 @@ function _elAplicarDados(res) {
   renderizarGantt();
   renderizarTabelaDetalhes();
   _elementosSDK.reportarDados({ elementos: _elElementos, elementosSuperiores: _elElementosSuperiores });
+  if (_elIrPara) { var ir = _elIrPara; _elIrPara = ''; elIrParaItem(ir); }
 }
 
 // Carga que falhou: com dados já carregados, eles continuam à vista; sem eles, a visualização ativa mostra o erro (_elSemDadosHTML).
@@ -3789,9 +3791,7 @@ function _getElementosFiltrados() {
 function aplicarFiltrosElementos() {
   _filtrosElementos.texto = (document.getElementById('filtro-texto')?.value || '').trim();
 
-  const temFiltro = _filtrosElementos.texto || _filtrosElementos.tipo || _filtrosElementos.resp || _filtrosElementos.decisao;
   document.getElementById('btn-clear-filtro-texto')?.classList.toggle('hidden', !_filtrosElementos.texto);
-  document.getElementById('btn-limpar-filtros-el')?.classList.toggle('hidden', !temFiltro);
   _pagRootElementos = 10;
 
   const modoAtivo = document.querySelector('.elementos-modo:not(.hidden)');
@@ -3818,6 +3818,20 @@ function limparFiltrosElementos() {
   _elAtualizarBotaoFiltro('resp');
   elRevFiltroAtualizar();
   aplicarFiltrosElementos();
+}
+
+// Leva a árvore até o elemento: tira o filtro que o esconde, abre o caminho até ele e mostra as raízes que faltavam. Antes da carga, fica para o fim dela
+function elIrParaItem(id) {
+  id = String(id);
+  if (!_elCarregado) { _elIrPara = id; return; }
+  var e = _elElementos.filter(function(x) { return String(x.id) === id; })[0];
+  if (!e) return;
+  if (document.getElementById('modo-arvore').classList.contains('hidden')) mudarModoElementos('arvore');
+  if (!_getElementosFiltrados().some(function(x) { return String(x.id) === id; })) limparFiltrosElementos();
+  elAbrirCaminho(e.idPai);
+  _pagRootElementos = Math.max(_pagRootElementos, _elElementos.length);
+  renderizarTabelaEstrutura();
+  uiIrParaLinha(document.querySelector('#el-tbody tr[data-id="' + id + '"]'));
 }
 
 /* Busca expansível */
@@ -5192,7 +5206,7 @@ function elRevFiltroAtualizar() {
   var f = _elRevFiltro || (_elRevFiltro = document.getElementById('el-filtro-decisao'));
   if (!f) return;
   if (!elRevComColuna()) f.remove();
-  else if (!f.isConnected) { var limpar = document.getElementById('btn-limpar-filtros-el'); if (limpar) limpar.before(f); }
+  else if (!f.isConnected) { var barra = document.getElementById('el-filtros-normal'); if (barra) barra.append(f); }
   var d = _filtrosElementos.decisao, rot = mrvSituacaoRotulo(elRev, d);
   f.querySelector('#el-filtro-label-decisao').textContent = rot || 'Decisão';
   f.querySelector('#el-filtro-btn-decisao').classList.toggle('ds-filtro__btn--ativo', !!d);
@@ -5229,8 +5243,8 @@ function elRevRecusarSelecionados() { elRevRecusar(elRevSelecionados()); }
 // recusar pede sempre o motivo; aprovar, só quando inverte uma recusa. Janela única: components_modal_janela.html (o servidor confere de novo)
 function elRevPedirMotivo(ids, dec) {
   var um = ids.length === 1, v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar';
-  janDecidir({ verbo: v, titulo: um ? v + ' item' : v + ' ' + ids.length + ' itens', contexto: um ? elRevNomeItem(ids[0]) : '',
-    campos: um && dec === 'RECUSOU' ? elRevCamposRecusaveis(ids[0]) : [],   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
+  janDecidir({ verbo: v, titulo: um ? v + ' elemento' : v + ' ' + ids.length + ' itens', contexto: um ? elRevNomeItem(ids[0]) : '',
+    inteiro: 'Elemento inteiro', campos: um && dec === 'RECUSOU' ? elRevCamposRecusaveis(ids[0]) : [],   // em lote é sempre o elemento inteiro
     aoConfirmar: function(motivo, campos) { elRevDecidir(ids, dec, motivo, campos); } });
 }
 // Campos que o revisor pode recusar num elemento: os de PARECER_CAMPOS_RECUSAVEIS.ELEMENTO (servidor, que confere cada um). O título não entra: só fica riscado quando a recusa é do item inteiro.
@@ -5344,7 +5358,6 @@ uiRegistrarAcoes('el', {
   '26': function (event) { elLimparUmFiltro('tipo'); },
   '27': function (event) { elAbrirFiltro('resp', event); },
   '28': function (event) { elLimparUmFiltro('resp'); },
-  '29': function (event) { limparFiltrosElementos(); },
   '30': function (event) { mudarModoElementos('arvore'); },
   '31': function (event) { mudarModoElementos('organograma'); },
   '32': function (event) { mudarModoElementos('tabela'); },

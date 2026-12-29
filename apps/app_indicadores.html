@@ -1070,7 +1070,7 @@ function imdTeclado(e) {
 
 <!-- A ABA INDICADORES (gerada do modelo da aba: filtros, tabela, painel e revisão item a item) -->
 <!-- ARQUIVO: app_indicadores_aba.html
-     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-gaveta,aviso-item,busca,cobertura-ano,coluna-extra,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,info-celular,limpar-filtros,painel-item,responsavel,revisao,revisao-recusa-campo,selecao,selos-nome,tipo-item colunas:formula=texto/longo ordem:formula;responsavel avisos:nome;responsavel ocultar:formula;responsavel]
+     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-gaveta,aviso-item,busca,cobertura-ano,coluna-extra,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,info-celular,painel-item,responsavel,revisao,revisao-recusa-campo,selecao,selos-nome,tipo-item colunas:formula=texto/longo ordem:formula;responsavel avisos:nome;responsavel ocultar:formula;responsavel]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <!-- A ABA: a seção que o app injeta na página hospedeira -->
@@ -1123,7 +1123,6 @@ function imdTeclado(e) {
         </button>
       </div>
 
-      <button type="button" id="ina-limpar-filtros" class="ds-link hidden" data-on-click="app_indicadores_aba.10">Limpar filtros</button>
     </div>
 
     <!-- Seleção em lote: substitui os filtros; as ações são as da linha (uma) ou só as que valem para todos (várias) -->
@@ -1141,7 +1140,7 @@ function imdTeclado(e) {
     <!-- À direita (some no celular): modos de visualização, exercício e o botão da aba (dividido: ação + seta com as opções; no celular as ações vão para o botão flutuante da página) -->
     <div class="ds-filtros__acoes">
       <div class="ds-split">
-        <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal" id="ina-btn-acao" data-on-click="app_indicadores_aba.1"><span class="material-symbols-outlined" aria-hidden="true">add</span>Novo indicador</button>
+        <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal" id="ina-btn-acao" data-on-click="app_indicadores_aba.1"><span class="material-symbols-outlined" aria-hidden="true">add</span><span>Novo indicador</span></button>
         <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__seta" data-on-click="components_acoes_linha.2" data-aclick0="ina-aba-mais" data-title="Mais opções" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
       </div>
     </div>
@@ -1339,7 +1338,7 @@ function inaPublicarAcoes() {
   var opcoes = lista.slice(1).filter(function(a) { return !a.oculto; }).map(_acoesLinhaNormalizar);
   var acao = _acoesLinhaNormalizar(lista[0]), botao = document.getElementById('ina-btn-acao');   // o botão mostra a 1ª ação
   botao.classList.toggle('hidden', !!acao.oculto);
-  botao.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + escapeHtml(acao.icone) + '</span>' + escapeHtml(acao.rotulo);
+  botao.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + escapeHtml(acao.icone) + '</span><span>' + escapeHtml(acao.rotulo) + '</span>';
   botao.setAttribute('data-on-click', 'ui.chamar'); botao.setAttribute('data-chamada-click', acao.onclick);
   _acoesLinhaReg['ina-aba-mais'] = { menu: opcoes, todos: opcoes };
   if (typeof DET_ACOES_ABA !== 'undefined') DET_ACOES_ABA[INA_ABA] = inaAcoesAba;
@@ -1375,6 +1374,7 @@ function initAbaIndicadores() {
 }
 // Puxar para atualizar (celular): o gesto é da página hospedeira, que chama a atualização da aba aberta
 if (typeof DET_ATUALIZAR_ABA !== 'undefined') DET_ATUALIZAR_ABA[INA_ABA] = function() { atualizarAbaIndicadores(); };
+if (typeof DET_IR_ITEM !== 'undefined') DET_IR_ITEM[INA_ABA] = function(id) { indGarantirCarregado(function() { uiIrParaLinha(inaIrParaItem(id)); }); };
 // Revisão item a item: a casca entrega o estado da revisão do plano inteiro ao receptor registrado (na hora, se já leu; e ao carregar o plano e depois de cada gravação)
 if (typeof detRevisaoRegistrar === 'function') detRevisaoRegistrar(INA_ABA, inaRevReceber);
 window.matchMedia('(max-width: 768px)').addEventListener('change', function() { if (document.getElementById('ina-secao').offsetParent) inaRender(); });
@@ -1403,7 +1403,7 @@ function _inaFiltrados() {
   var k = e.ordem, f = e.dir === 'asc' ? 1 : -1, c = e.congelados;
   return e.itens.filter(_inaPassa).sort(function(a, b) { var x = (c[a.id] || a)[k], y = (c[b.id] || b)[k]; return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR')) * f; });
 }
-// há busca ou filtro aplicado (decide a mensagem do vazio, "Limpar filtros" e o Reorganizar)
+// há busca ou filtro aplicado (decide a mensagem do vazio e o Reorganizar)
 function _inaFiltrando() {
   var e = estadoAbaIndicadores;
   return [
@@ -1444,7 +1444,6 @@ function inaRender(anexar) {
   Array.prototype.forEach.call(document.querySelectorAll('#ina-tabela [data-achave]'), function(th) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
-  document.getElementById('ina-limpar-filtros').classList.toggle('hidden', !_inaFiltrando());
   var rotResp = e.resp ? nomeRespExibicao(e.resp, (e.itens.filter(function(i) { return i.respNomes.indexOf(e.resp) > -1; })[0] || { respTipos: {} }).respTipos[e.resp]) : '';
   var rotElem = e.elem ? (e.elem === 'SEM' ? 'Sem elemento' : ((e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemCodigo || (e.itens.filter(function(i) { return i.elem === e.elem; })[0] || {}).elemRotulo || '')) : '';
   var rotDec = mrvSituacaoRotulo(inaRev, e.decisao);
@@ -1457,7 +1456,7 @@ function inaRender(anexar) {
   });
   var decisao = _inaFiltroDecisao || (_inaFiltroDecisao = document.getElementById('ina-filtro-decisao'));
   if (!inaRevComColuna()) decisao.remove();
-  else if (!decisao.isConnected) document.getElementById('ina-limpar-filtros').before(decisao);
+  else if (!decisao.isConnected) document.getElementById('ina-filtros-normal').append(decisao);
   // A barra de filtros NUNCA some: sem o que filtrar, busca/filtros/modos ficam desabilitados (apagados) e o botão secundário segue habilitado.
   // Um controle com valor aplicado continua habilitado, para o usuário poder limpá-lo.
   var base = e.itens;
@@ -1718,7 +1717,7 @@ function inaAtualizarLinha(id) {
   antiga.replaceWith(nova);
   inaSel.atualizar();
 }
-// Leva a lista até o indicador (tira o filtro que o esconde e vai à página dele) e aplica os abertos
+// Leva a lista até o indicador (tira o filtro que o esconde e vai à página dele), aplica os abertos e devolve a linha dele
 function inaIrParaItem(id) {
   var e = estadoAbaIndicadores, idx = inaConjunto().ids.indexOf(String(id));
   if (idx < 0) { inaLimparFiltros(); idx = inaConjunto().ids.indexOf(String(id)); }
@@ -1727,6 +1726,7 @@ function inaIrParaItem(id) {
   inaRender();
   var tr = document.querySelector('#ina-tbody tr.ds-linha-lista[data-id="' + String(id).replace(/"/g, '') + '"]');
   if (tr) tr.scrollIntoView({ block: 'nearest' });
+  return tr;
 }
 function inaFiltrarElemento(idElemento) {
   var e = estadoAbaIndicadores;
@@ -1864,8 +1864,8 @@ function inaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) 
 // recusar pede sempre o motivo; aprovar, só quando inverte uma recusa. Janela única: components_modal_janela.html (o servidor confere de novo)
 function inaRevPedirMotivo(ids, dec) {
   var um = ids.length === 1, v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar', i = um && estadoAbaIndicadores.itens.filter(function(x) { return x.id === ids[0]; })[0];
-  janDecidir({ verbo: v, titulo: um ? v + ' item' : v + ' ' + ids.length + ' itens', contexto: um ? inaRevNomeItem(ids[0]) : '',
-    campos: i && dec === 'RECUSOU' ? INA_CAMPOS.map(function(c) { return { k: c.k, rotulo: c.r, valor: inaCampoValor(i, c.k) }; }).concat(inaRevMetas(ids[0])) : [],   // um item só: escolhe o que recusar; nada marcado = o item inteiro; em lote é sempre o item inteiro
+  janDecidir({ verbo: v, titulo: um ? v + ' indicador' : v + ' ' + ids.length + ' itens', contexto: um ? inaRevNomeItem(ids[0]) : '',
+    inteiro: 'Indicador inteiro', campos: i && dec === 'RECUSOU' ? INA_CAMPOS.map(function(c) { return { k: c.k, rotulo: c.r, valor: inaCampoValor(i, c.k) }; }).concat(inaRevMetas(ids[0])) : [],   // em lote é sempre o indicador inteiro
     aoConfirmar: function(motivo, campos) { inaRevDecidir(ids, dec, motivo, campos); } });
 }
 // as metas do indicador, em ordem de período: cada uma se recusa e se corrige sozinha
@@ -2007,7 +2007,6 @@ uiRegistrarAcoes('app_indicadores_aba', {
   '9': function () { inaFiltrar('elem', ''); },
   '22': function () { inaMenuDecisao(this); },
   '23': function () { inaFiltrar('decisao', ''); },
-  '10': function () { inaLimparFiltros(); },
   '11': function () { inaSel.limpar(); },
   '12': function () { indExcluirSelecionados(); },
   '13': function () { estadoAbaIndicadores.itensPorPagina = Number(this.value); _inaVoltarAoInicio(); inaRender(); },

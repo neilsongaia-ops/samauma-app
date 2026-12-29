@@ -935,7 +935,7 @@ function rtmTeclado(e) {
 
 <!-- A ABA RISCOS (gerada do modelo da aba: resumo com a matriz, filtros, tabela, causas, painel e revisão item a item) -->
 <!-- ARQUIVO: app_riscos_aba.html
-     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas-colunas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,limpar-filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome ocultar:responsavel;situacao]
+     Gerado de src/frontend/pages_modelo_aba.html por scripts/nova_tela.mjs. [modelo:aba componentes:acao-aba,acoes-linha,alerta-linha,area-causas-colunas,area-gaveta,aviso-item,badges-extras,busca,expandir-tudo,expansao-area,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,responsavel,resumo,revisao,revisao-recusa-campo,selecao,situacao-item,tipo-item,tipo-so-celular ordem:situacao;responsavel avisos:nome ocultar:responsavel;situacao]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <!-- A ABA: a seção que o app injeta na página hospedeira -->
@@ -1011,7 +1011,6 @@ function rtmTeclado(e) {
         </button>
       </div>
 
-      <button type="button" id="rsa-limpar-filtros" class="ds-link hidden" data-on-click="app_riscos_aba.10">Limpar filtros</button>
     </div>
 
     <!-- Seleção em lote: substitui os filtros; as ações são as da linha (uma) ou só as que valem para todos (várias) -->
@@ -1028,7 +1027,7 @@ function rtmTeclado(e) {
     <!-- À direita (some no celular): modos de visualização, exercício e o botão da aba (dividido: ação + seta com as opções; no celular as ações vão para o botão flutuante da página) -->
     <div class="ds-filtros__acoes">
       <div class="ds-split">
-        <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal" id="rsa-btn-acao" data-on-click="app_riscos_aba.1"><span class="material-symbols-outlined" aria-hidden="true">add</span>Novo risco</button>
+        <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__principal" id="rsa-btn-acao" data-on-click="app_riscos_aba.1"><span class="material-symbols-outlined" aria-hidden="true">add</span><span>Novo risco</span></button>
         <button type="button" class="ds-btn ds-btn--glass-secondary ds-split__seta" data-on-click="components_acoes_linha.2" data-aclick0="rsa-aba-mais" data-title="Mais opções" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
       </div>
     </div>
@@ -1231,7 +1230,7 @@ function rsaPublicarAcoes() {
   var opcoes = lista.slice(1).map(_acoesLinhaNormalizar);
   var acao = _acoesLinhaNormalizar(lista[0]), botao = document.getElementById('rsa-btn-acao');   // o botão mostra a 1ª ação (muda com a fase, ex. na revisão item a item)
   botao.classList.toggle('hidden', !!acao.oculto);
-  botao.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + escapeHtml(acao.icone) + '</span>' + escapeHtml(acao.rotulo);
+  botao.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + escapeHtml(acao.icone) + '</span><span>' + escapeHtml(acao.rotulo) + '</span>';
   botao.setAttribute('data-on-click', 'ui.chamar'); botao.setAttribute('data-chamada-click', acao.onclick);
   _acoesLinhaReg['rsa-aba-mais'] = { menu: opcoes, todos: opcoes };
   if (typeof DET_ACOES_ABA !== 'undefined') DET_ACOES_ABA[RSA_ABA] = rsaAcoesAba;
@@ -1267,6 +1266,7 @@ function initAbaRiscos() {
 }
 // Puxar para atualizar (celular): o gesto é da página hospedeira, que chama a atualização da aba aberta
 if (typeof DET_ATUALIZAR_ABA !== 'undefined') DET_ATUALIZAR_ABA[RSA_ABA] = function() { atualizarRiscos(); };
+if (typeof DET_IR_ITEM !== 'undefined') DET_IR_ITEM[RSA_ABA] = function(id) { if (_rscCarregado) rsaIrParaItem(id); else carregarRiscos(function() { rsaIrParaItem(id); }); };
 // Revisão item a item: a casca entrega o estado da revisão do plano inteiro ao receptor registrado (na hora, se já leu; e ao carregar o plano e depois de cada gravação)
 if (typeof detRevisaoRegistrar === 'function') detRevisaoRegistrar(RSA_ABA, rsaRevReceber);
 window.matchMedia('(max-width: 768px)').addEventListener('change', function() { if (document.getElementById('rsa-secao').offsetParent) rsaRender(); });
@@ -1302,7 +1302,7 @@ function _rsaFiltrados() {
     return (c || pa.nome.localeCompare(pb.nome, 'pt-BR')) * f;   // empate: pelo nome
   });
 }
-// há busca ou filtro aplicado (decide a mensagem do vazio, "Limpar filtros" e o Reorganizar)
+// há busca ou filtro aplicado (decide a mensagem do vazio e o Reorganizar)
 function _rsaFiltrando() {
   var e = estadoAbaRiscos;
   return [
@@ -1312,6 +1312,16 @@ function _rsaFiltrando() {
   ].some(Boolean);
 }
 // volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca, filtro, exercício ou tamanho de página passa por aqui
+// Leva a lista até o risco: tira o filtro que o esconde e vai à página dele
+function rsaIrParaItem(id) {
+  var e = estadoAbaRiscos, posicao = function() { return rsaConjunto().ids.indexOf(String(id)); };
+  if (posicao() < 0) rsaLimparFiltros();
+  var idx = posicao();
+  if (idx < 0) return;
+  if (window.innerWidth > 768) e.paginaAtual = Math.floor(idx / e.itensPorPagina) + 1; else e.qtdMobile = Math.max(e.qtdMobile, idx + 1);
+  rsaRender();
+  uiIrParaLinha(document.querySelector('#rsa-tbody tr.ds-linha-lista[data-id="' + id + '"]'));
+}
 function _rsaVoltarAoInicio() {
   estadoAbaRiscos.paginaAtual = 1;
   estadoAbaRiscos.qtdMobile = 20;
@@ -1344,7 +1354,6 @@ function _rsaRender(anexar) {
   Array.prototype.forEach.call(document.querySelectorAll('#rsa-tabela [data-achave]'), function(th) {
     th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
   });
-  document.getElementById('rsa-limpar-filtros').classList.toggle('hidden', !_rsaFiltrando());
   var sitAtiva = !!e.status, rotSit = [e.status];
   if (e.decisao) sitAtiva = true;
   rotSit.push(mrvSituacaoRotulo(rsaRev, e.decisao));
@@ -1883,7 +1892,7 @@ function rsaRevRecusar(ids) { ids = [].concat(ids).map(String); if (ids.length) 
 function rsaRevPedirMotivo(ids, dec) {
   var n = (dec === 'APROVOU' ? rsaRevSemAprovacao(ids) : ids).length, um = n === 1, v = dec === 'APROVOU' ? 'Aprovar' : 'Recusar';
   janDecidir({ verbo: v, titulo: um ? v + ' risco' : v + ' ' + n + ' itens', contexto: um ? rsaRevNomeItem(ids[0]) : '',
-    campos: ids.length === 1 && dec === 'RECUSOU' ? rsaRevCamposRecusaveis(ids[0]) : [],   // um risco só: escolhe o que recusar; nada marcado = o risco inteiro; em lote é sempre o risco inteiro
+    inteiro: 'Risco inteiro', campos: ids.length === 1 && dec === 'RECUSOU' ? rsaRevCamposRecusaveis(ids[0]) : [],   // em lote é sempre o risco inteiro
     aoConfirmar: function(motivo, campos) { rsaRevDecidir(ids, dec, motivo, campos); } });
 }
 // o que se pode apontar na recusa, com o valor de hoje: os campos (em branco também se recusa) e as causas, consequências e ações do risco
@@ -2041,7 +2050,6 @@ uiRegistrarAcoes('app_riscos_aba', {
   '7': function () { rsaFiltrar('tipo', ''); },
   '8': function () { rsaMenuSituacao(this); },
   '9': function () { rsaLimparSituacao(); },
-  '10': function () { rsaLimparFiltros(); },
   '11': function () { rsaSel.limpar(); },
   '12': function () { riscosExcluirSelecionados(rsaSel.ids().map(String)); },
   '13': function () { estadoAbaRiscos.itensPorPagina = Number(this.value); _rsaVoltarAoInicio(); rsaRender(); },
