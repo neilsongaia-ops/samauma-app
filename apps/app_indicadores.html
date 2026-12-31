@@ -130,8 +130,8 @@
                 <div class="ds-campo-rodape"></div>
               </div>
               <div class="ds-field">
-                <label class="ds-label" for="imd-regra">Regra de agregação <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Como os lançamentos de um mesmo período viram o valor realizado. Último valor: vale o mais recente (ex.: taxa de evasão). Soma: acumula os lançamentos (ex.: nº de publicações). Média: média dos lançamentos (ex.: nota de satisfação).">info</span></label>
-                <select id="imd-regra" class="ds-select" required><option value="ULTIMO">Último valor</option><option value="SOMA">Soma dos lançamentos</option><option value="MEDIA">Média dos lançamentos</option></select>
+                <label class="ds-label" for="imd-regra">Regra de agregação <span class="ds-obrig">obrigatório</span> <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Como os lançamentos de um mesmo período viram o valor realizado. Último valor: vale o mais recente (ex.: taxa de evasão). Soma: soma os lançamentos (ex.: nº de publicações). Média: média dos lançamentos (ex.: nota de satisfação). Vale também entre os períodos: no Último valor, o desempenho é o do período mais recente com resultado; na Soma e na Média, os períodos se acumulam, e o vencido sem lançamento conta como zero.">info</span></label>
+                <select id="imd-regra" class="ds-select" required><option value="ULTIMO">Último valor do período</option><option value="SOMA">Soma do período</option><option value="MEDIA">Média do período</option></select>
                 <div class="ds-campo-rodape"></div>
               </div>
               <!-- Campos que só aparecem com a frequência "Personalizada": obrigatórios só enquanto visíveis (data-obrig-cond) -->
@@ -1025,14 +1025,14 @@ function imdConfirmarImpacto(ind, dados) {
 function imdGravar(dados) {
   imdSalvando = true;
   mostrarLoader();
-  _indicadoresSDK.chamar(imdEdicao ? 'apiAtualizarIndicador' : 'apiSalvarIndicador', dados).then(function() {
+  _indicadoresSDK.chamar(imdEdicao ? 'apiAtualizarIndicador' : 'apiSalvarIndicador', dados).then(function(r) {
     esconderLoader();
-    var s = document.createElement('div');
+    var novo = !imdEdicao, s = document.createElement('div');
     s.className = 'ds-wizard__sucesso'; s.setAttribute('role', 'status');
     s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone" aria-hidden="true">check</span><h3 class="ds-wizard__titulo">Indicador salvo</h3><p class="ds-help">' + escapeHtml(dados.nome) + '</p>';
     imdEl('imd-modal').querySelector('.modal-card').appendChild(s);
     carregarAbaIndicadores();
-    setTimeout(imdFechar, 1400);
+    setTimeout(function() { imdFechar(); if (novo) inaMostrarCriado(r.id); }, 1400);
   }, function(err) { imdSalvando = false; imdErroServidor(err); });
 }
 
@@ -1193,16 +1193,6 @@ function imdTeclado(e) {
   <div id="ina-paginador"></div>
 </div>
 
-  <!-- PAINEL LATERAL DE DETALHES DO ITEM (.ds-painel-lateral): aberto pela ação "Detalhes" da linha; seções com linhas rótulo/valor; no celular ocupa a tela inteira -->
-  <aside class="ds-painel-lateral" id="ina-painel" role="dialog" data-app-portal="1" aria-hidden="true" aria-label="Detalhes do item">
-    <div class="ds-tabs-painel">
-      <button type="button" class="ds-tabs-painel__item active" data-painel-aba="detalhes" data-on-click="ui.chamar" data-chamada-click="inaPainelMudarAba('detalhes')">Detalhes</button>
-      <button type="button" class="ds-tabs-painel__item hidden" data-painel-aba="atividade" data-on-click="ui.chamar" data-chamada-click="inaPainelMudarAba('atividade')">Atividade</button>
-      <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="app_indicadores_aba.34" data-title="Fechar" aria-label="Fechar painel de detalhes"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-    </div>
-    <div class="ds-painel-lateral__corpo" id="ina-painel-corpo"></div>
-  </aside>
-
 <script>
 // ===================== TEMPLATE MODELO: dados de exemplo e lógica mínima (troque pelas chamadas apiX da tela) =====================
 // classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
@@ -1247,7 +1237,7 @@ var _inaFiltroDecisao = null;   // o filtro Decisão, guardado enquanto está fo
 var INA_CAMPOS = [{ k: 'Formula', r: 'Fórmula' }, { k: 'UnidadeMedida', r: 'Unidade de medida' }, { k: 'Frequencia', r: 'Frequência' }, { k: 'RegraAgregacao', r: 'Regra de agregação' },
   { k: 'Interpretacao', r: 'Interpretação' }, { k: 'Responsaveis', r: 'Responsável' }, { k: 'IdElementoVinculado', r: 'Elemento' }, { k: 'ElementosAdicionais', r: 'Outros elementos' },
   { k: 'IndicadoresSuperiores', r: 'Indicadores superiores' }];
-var INA_AGREGACAO = { ULTIMO: 'Último valor', SOMA: 'Soma', MEDIA: 'Média' };
+var INA_AGREGACAO = { ULTIMO: 'Último valor do período', SOMA: 'Soma do período', MEDIA: 'Média do período' };
 function inaCampoValor(i, k) {
   var p = _indPorId(i.id) || {};
   return { Formula: p.formula, UnidadeMedida: p.unidade, Frequencia: _indFreqTxt(p), RegraAgregacao: INA_AGREGACAO[p.regraAgregacao] || p.regraAgregacao, Interpretacao: p.interpretacao,
@@ -1283,11 +1273,6 @@ function _inaMapear() {
       alerta: alerta, avisos: avisos, versaoNova: versaoNova ? versaoNova.numero : 0, derivavel: !!p.definicao && !p.definicao.ehDono && !p.definicao.consolidado, podeMetas: _indPermiteMetas(p), semVinc: semVinc, rever: rever
     };
   });
-}
-// Pastilha do responsável no painel: o 1º e "+N" (a lista inteira na dica)
-function _inaRespPainelHTML(p) {
-  var r = _inaResponsaveis(p);
-  return uiRespHTML(r[0].nome, r[0].tipo, r.slice(1).map(function(x) { return x.nome; }));
 }
 // Responsáveis do indicador, em ordem (o 1º é o que a pastilha mostra; os demais viram "+N")
 function _inaResponsaveis(p) {
@@ -1700,7 +1685,7 @@ function inaReiniciar() {
   if (inaSel) inaSel.limpar();
   var busca = document.getElementById('ina-busca'); if (busca) busca.value = '';
   var rot = document.getElementById('ina-ord-rotulo'); if (rot) rot.textContent = INA_ROTULOS.prioridade;
-  if (inaPainelId) inaDetalhesFechar();
+  if (/^INDICADOR:/.test(pnlAlvo())) pnlFechar();
 }
 // Só um indicador mudou (metas gravadas): troca a linha dele no lugar, sem redesenhar a tabela (a grade aberta e o foco ficam)
 function inaAtualizarLinha(id) {
@@ -1720,11 +1705,15 @@ function inaIrParaItem(id) {
   var e = estadoAbaIndicadores, idx = inaConjunto().ids.indexOf(String(id));
   if (idx < 0) { inaLimparFiltros(); idx = inaConjunto().ids.indexOf(String(id)); }
   if (idx > -1 && window.innerWidth > 768) e.paginaAtual = Math.floor(idx / e.itensPorPagina) + 1;
-  if (idx > -1 && window.innerWidth <= 768 && idx >= e.qtdMobile) e.qtdMobile = idx + 1;
+  if (idx > -1 && window.innerWidth <= 768) e.qtdMobile = Math.max(e.qtdMobile, idx + 21);   // um lote além: chegar ao fim carregaria mais e redesenharia a lista durante o pulso
   inaRender();
   var tr = document.querySelector('#ina-tbody tr.ds-linha-lista[data-id="' + String(id).replace(/"/g, '') + '"]');
   if (tr) tr.scrollIntoView({ block: 'nearest' });
   return tr;
+}
+function inaMostrarCriado(id) {
+  var ir = function() { uiMostrarCriado('ina-tbody', function() { uiIrParaLinha(inaIrParaItem(id)); }); };
+  if (_indCarregando) _indFilaAposCarga.push(ir); else ir();
 }
 function inaFiltrarElemento(idElemento) {
   var e = estadoAbaIndicadores;
@@ -1734,76 +1723,56 @@ function inaFiltrarElemento(idElemento) {
   if (_indCarregado) inaRender();
 }
 
-// ---- Painel lateral de detalhes do indicador (.ds-painel-lateral): no computador, à direita; no celular, ocupa a tela inteira (nunca a gaveta).
-// Os dados são os que a aba já carregou (apiGetAbaIndicadores). Um painel por vez: abrir este fecha o do plano, e o do plano (ou de outro app) fecha este.
-var inaPainelId = null, inaPainelAba = 'detalhes';
-function inaPainelMudarAba(aba) { inaDetalhes(inaPainelId, aba); }
+// ---- Barra lateral de detalhes do indicador (components_painel_detalhes.html), com os dados que a aba já carregou ----
 function inaRevAtividade(id) { inaDetalhes(id, 'atividade'); }
 function inaDetalhes(id, aba) {
-  var p = _indPorId(id);
-  if (!p) return;
-  if (typeof fecharPainelDetalhes === 'function') fecharPainelDetalhes();
-  inaPainelId = String(id);
-  inaPainelAba = inaRev && aba === 'atividade' ? 'atividade' : 'detalhes';
-  uiPainelAbas('ina-painel', inaPainelAba, !!inaRev);
-  document.getElementById('ina-painel-corpo').innerHTML = inaPainelAba === 'atividade' ? inaRevAtividadeHTML(id) : _inaDetalhesHTML(p);
-  var painel = document.getElementById('ina-painel');
-  painel.classList.add('is-aberto');
-  painel.setAttribute('aria-hidden', 'false');
+  id = String(id);
+  pnlAbrir({ alvo: 'INDICADOR:' + id, rotulo: 'Detalhes do indicador', atividade: ['INDICADOR', id], montar: function() { return _inaMontarDetalhes(id); } }, aba);
 }
-function inaDetalhesFechar() {
-  inaPainelId = null;
-  var p = document.getElementById('ina-painel');
-  p.classList.remove('is-aberto');
-  p.setAttribute('aria-hidden', 'true');
-}
-// seções do painel: rótulo/valor em linhas; texto longo em subseção; linha sem valor não aparece
-function _inaDetalhesHTML(p) {
-  // recusado: cada campo apontado (campo = a chave de INA_CAMPOS); o nome (true), só na recusa do item inteiro
-  var id = String(p.id), rec = inaRevCamposRecusados(id), noNome = mrvNomeRecusadoAttr(inaRevEstado(id));
-  var risca = function(campo) { return campo === true ? noNome : rec.indexOf(campo) > -1 ? ' data-recusado' : ''; };
-  var linha = function(rotulo, valor, html, campo) { return valor ? '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + rotulo + '</span><span class="ds-painel-lateral__valor"' + risca(campo) + '>' + (html || escapeHtml(String(valor))) + '</span></div>' : ''; };
-  var secao = function(titulo, conteudo) { return conteudo ? '<div class="ds-painel-lateral__secao"><div class="ds-painel-lateral__secao-titulo">' + titulo + '</div>' + conteudo + '</div>' : ''; };
-  var texto = function(rotulo, valor, campo) { return valor ? '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + rotulo + '</div><p class="ds-painel-lateral__texto"' + risca(campo) + '>' + escapeHtml(valor) + '</p></div>' : ''; };
-  var fonteUrl = _urlFonteDados(p.fonteDados);
-  var elemento = p.elemento ? (p.elemento.codigo ? p.elemento.codigo + ' ' : '') + p.elemento.titulo : '';
-  var anos = _indAnosVigencia(_indMetas), metas = anos.map(function(ano) {
+function _inaRedesenharDetalhes() { if (/^INDICADOR:/.test(pnlAlvo())) pnlRedesenhar(); }
+function _inaMontarDetalhes(id) {
+  if (!_indCarregado) return undefined;
+  var p = _indPorId(id), item = estadoAbaIndicadores.itens.filter(function(x) { return x.id === id; })[0];
+  if (!p || !item) return null;
+  // recusado: cada campo ou meta apontada; o nome, só na recusa do item inteiro
+  var rec = inaRevCamposRecusados(id), R = function(campo) { return rec.indexOf(campo) > -1 ? pnlRecusa("inaRevCartao('" + id + "', '" + campo + "')") : ''; };
+  var fonteUrl = _urlFonteDados(p.fonteDados), anos = _indAnosVigencia(_indMetas), semMeta = 0;
+  var metas = anos.map(function(ano) {
     var ms = p.metas.filter(function(m) { return Number(m.ano) === ano; }).sort(_indCmpMeta);
-    return linha(String(ano), ms.length ? 'x' : 'Sem meta', ms.length ? ms.map(function(m) {
-      var txt = (_indEhAnual(m.periodo) ? '' : escapeHtml(_IND_PER_CURTO[m.periodo] || m.periodo) + ' ') + escapeHtml(_indValorUnidadeTxt(m.valor, p.unidade));
-      return inaRevApontou(id, 'META:' + m.id) ? '<span data-recusado>' + txt + '</span>' : txt;
-    }).join(' · ') : '');
+    if (!ms.length) { semMeta++; return pnlLinha(String(ano), p.metas.length ? { html: '<span class="ds-texto-leve">Sem meta</span>' } : '', { pendencia: 'Sem meta' }); }
+    return pnlLinha(String(ano), { html: ms.map(function(m) {
+      var txt = (_indEhAnual(m.periodo) ? '' : escapeHtml(_IND_PER_CURTO[m.periodo] || m.periodo) + ' ') + escapeHtml(_indValorUnidadeTxt(m.valor, p.unidade)), k = 'META:' + m.id;
+      return inaRevApontou(id, k) ? '<span' + pnlRecusa("inaRevCartao('" + id + "', '" + k + "')") + '>' + txt + '</span>' : txt;
+    }).join(' · ') });
   }).join('');
-  // Ações: as da linha (sem Detalhes, que é este painel, e sem as desabilitadas), com a ação do alerta à frente quando ela não está entre elas
-  var item = estadoAbaIndicadores.itens.filter(function(x) { return x.id === id; })[0], acoes = [];
-  if (item) {
-    acoes = _inaAcoes(item).filter(function(a) { return !a.oculto && !a.desabilitado && a.icone !== 'right_panel_open'; });
-    if (item.alerta && !acoes.some(function(a) { return a.rotulo === item.alerta.acao; })) acoes.unshift({ icone: item.alerta.icone, rotulo: item.alerta.acao, onclick: "inaAcaoAlerta('" + escapeJsAttr(id) + "')" });
-  }
-  var acoesHtml = acoes.length ? '<div class="ds-cluster">' + acoes.map(function(a) {
-    return '<button type="button" class="ds-btn ' + (a.perigo ? 'ds-btn--danger' : 'ds-btn--glass-secondary') + ' ds-btn--sm" data-on-click="ui.chamar" data-chamada-click="' + escapeHtml(a.onclick) + '"><span class="material-symbols-outlined" aria-hidden="true">' + a.icone + '</span>' + escapeHtml(a.rotulo) + '</button>';
-  }).join('') + '</div>' : '';
-  var q = "'" + id + "'";
-  var revisao = !inaRev ? '' : uiRevisaoPainelHTML({ id: 'ina-painel-rev-' + id, estado: inaRevEstado(id), rev: inaRev, emAnalise: inaRevEmAnalise(), campoRotulo: function(k) { return inaRevPontoRotulo(id, k); },
-    botoesPend: inaRevBotoesPend(q), corrigir: inaRevPodeCorrigir(id) ? inaRevBotaoCorrigir(q) : '',
-    aprovar: 'inaRevAprovar(' + q + ')', recusar: 'inaRevRecusar(' + q + ')', parecer: inaRevCartao(id) ? 'inaRevParecer(' + q + ')' : '' });
-  return revisao + secao('Sobre o indicador',
-      linha('Nome', p.nome, '', true)
-      + linha('Elemento', elemento || 'Sem elemento', '', 'IdElementoVinculado')
-      + linha('Também aferido em', (p.elementosAdicionaisNomes || []).join('; '), '', 'ElementosAdicionais')
-      + linha('Responsável', p.responsavel, p.responsavel ? _inaRespPainelHTML(p) : '', 'Responsaveis')
-      + linha('Indicador superior', (p.indicadoresSuperioresNomes || []).join('; '), '', 'IndicadoresSuperiores'))
-    + secao('Medida',
-      texto('Fórmula', p.formula, 'Formula')
-      + linha('Unidade de medida', p.unidade, '', 'UnidadeMedida')
-      + linha('Interpretação', p.interpretacao, '', 'Interpretacao')
-      + linha('Frequência', _indFreqTxt(p), '', 'Frequencia')
-      + linha('Data de referência', p.dataReferenciaFmt)
-      + linha('Índice base', p.indiceBase != null && p.indiceBase !== '' ? _indValorUnidadeTxt(Number(p.indiceBase), p.unidade) : '')
-      + linha('Fonte de dados', p.fonteDados, fonteUrl ? '<a class="ds-link" href="' + escapeHtml(fonteUrl) + '" target="_blank" rel="noopener" data-title="Abrir fonte de dados em nova aba">' + escapeHtml(p.fonteDados) + '</a>' : ''))
-    + secao('Detalhamento', texto('Justificativa', p.justificativa) + texto('Metodologia', p.metodologia) + texto('Descrição complementar', p.descricaoComplementar))
-    + secao('Metas', metas || linha('Metas', 'Nenhuma meta definida'))
-    + secao('Ações', acoesHtml);
+  var elemento = function(e) { return { icone: 'category', texto: (e.codigo ? e.codigo + ' — ' : '') + e.titulo, acoes: detIrAcao('ELEMENTO', e.id) }; };
+  var avisos = [item.alerta].concat(INA_AVISO_ORDEM.map(function(c) { return item.avisos[c]; })).filter(Boolean).map(function(a) { return pnlAlerta(a.texto); }).join('');
+  // as ações da linha, com a do alerta à frente quando ela não está entre elas
+  var acoes = _inaAcoes(item);
+  if (item.alerta && !acoes.some(function(a) { return !a.oculto && a.rotulo === item.alerta.acao; })) acoes.unshift({ icone: item.alerta.icone, rotulo: item.alerta.acao, onclick: "inaAcaoAlerta('" + escapeJsAttr(id) + "')" });
+  return {
+    nome: p.nome, recusa: inaRev && mrvNomeRecusadoAttr(inaRevEstado(id)) ? pnlRecusa("inaRevCartao('" + id + "')") : '',
+    selos: uiBadgeHTML(item.tipo, 'neutral') + (inaRev ? mrvSeloMobile(inaRev, inaRevEstado(id), inaRevCartaoAttr(id)) : ''),
+    acoes: acoes, corrigir: inaRevPodeCorrigir(id) ? "inaRevCorrigir('" + id + "')" : '',
+    corpo: pnlSecao('', avisos + (semMeta && p.metas.length ? pnlAlerta(uiQtd(semMeta, 'ano', 'anos') + ' sem meta') : ''))
+      + pnlSecao('Sobre o indicador',
+        pnlLigados('Elemento', p.elemento ? [elemento(p.elemento)] : [], { recusa: R('IdElementoVinculado'), pendencia: 'Sem elemento' })
+        + pnlLigados('Também aferido em', p.elementosAdicionais.map(elemento), { recusa: R('ElementosAdicionais') })
+        + pnlLinha('Responsável', _inaResponsaveis(p).length ? { html: _inaResponsaveis(p).map(function(r) { return uiRespHTML(r.nome, r.tipo); }).join(' ') } : '', { recusa: R('Responsaveis') })
+        + pnlLigados('Indicador superior', p.indicadoresSuperioresNomes.map(function(n) { return { icone: 'speed', texto: n }; }), { recusa: R('IndicadoresSuperiores') }))
+      + pnlSecao('Metas', metas)
+      + pnlSecao('Medida',
+        pnlDestaque('Fórmula', p.formula, { recusa: R('Formula') })
+        + pnlLinha('Unidade de medida', p.unidade, { recusa: R('UnidadeMedida') })
+        + pnlLinha('Interpretação', p.interpretacao, { recusa: R('Interpretacao') })
+        + pnlLinha('Frequência', _indFreqTxt(p), { recusa: R('Frequencia') })
+        + pnlLinha('Regra de agregação', INA_AGREGACAO[p.regraAgregacao] || p.regraAgregacao, { recusa: R('RegraAgregacao') })
+        + pnlLinha('Data de referência', p.dataReferenciaFmt)
+        + pnlLinha('Índice base', p.indiceBase != null && p.indiceBase !== '' ? _indValorUnidadeTxt(Number(p.indiceBase), p.unidade) : '')
+        + pnlLinha('Fonte de dados', fonteUrl ? { html: '<a class="ds-link" href="' + escapeHtml(fonteUrl) + '" target="_blank" rel="noopener" data-title="Abrir fonte de dados em nova aba">' + escapeHtml(p.fonteDados) + '</a>' } : p.fonteDados))
+      + pnlSecao('Detalhamento', pnlTexto('Justificativa', p.justificativa) + pnlTexto('Metodologia', p.metodologia) + pnlTexto('Descrição complementar', p.descricaoComplementar))
+      + pnlRegistro(p.registro)
+  };
 }
 
 // ===================== REVISÃO ITEM A ITEM (análise do plano; docs/especificacoes/revisao_item_a_item.md) =====================
@@ -1821,7 +1790,7 @@ function inaRevReceber(rev) {
     if (!inaRevComColuna() || !mrvSituacaoRotulo(inaRev, estadoAbaIndicadores.decisao)) estadoAbaIndicadores.decisao = '';
   }
   if (estadoAbaIndicadores._rolagem) inaRender();   // a casca pode entregar antes de a aba iniciar: aí o init desenha com o estado guardado
-  if (inaPainelId && _indPorId(inaPainelId)) inaDetalhes(inaPainelId, inaPainelAba);   // o painel aberto mostra a decisão
+  _inaRedesenharDetalhes();   // a barra aberta mostra a decisão
 }
 function inaRevEmAnalise() { return !!inaRev && inaRev.aplicavel && inaRev.podeRevisar; }
 function inaRevNomeItem(id) { return (estadoAbaIndicadores.itens.filter(function(x) { return x.id === String(id); })[0] || {}).nome || 'Item'; }
@@ -1881,8 +1850,6 @@ function inaRevCamposRecusados(id) {
   var e = inaRevEstado(id); return e.st === 'RECUSADO' && e.p ? e.p.campos.filter(function(k) { return e.p.feitos.indexOf(k) < 0; }) : [];   // o já corrigido deixa de ser riscado
 }
 function inaRiscar(id, rec, k, html) { return html && rec.indexOf(k) > -1 ? mrvRiscar(html, inaRevCartaoAttr(id, true)) : html; }
-// Atividade do item, na barra lateral: todas as decisões dele, com o que mudou entre uma e outra
-function inaRevAtividadeHTML(id) { return mrvAtividadeHTML({ historico: ((inaRev && inaRev.itens[String(id)]) || {}).historico, campoRotulo: inaCampoRotulo }); }
 // O valor de cada campo é o atual: enquanto o item está recusado, os campos recusados não mudaram (mudar um deles o passa a "alterado").
 // o que a recusa apontou: cada campo e o valor de hoje
 // cada campo e cada meta com o valor de hoje, se já foi corrigido e o lugar onde se corrige: a meta, na grade da linha expandida; o campo, no formulário
@@ -1898,7 +1865,7 @@ function inaRevApontados(id) {
 // Na revisão: no celular, o que falta corrigir no recusado (no lugar do prazo); no computador, a decisão, na 2ª linha do nome
 function inaRevRecusa(id) { return inaRev ? mrvAvisoRecusa(inaRevEstado(id), inaRevApontados(id)) : null; }
 function inaRevFrase(id) { return inaRev ? mrvFrase(inaRev, inaRevEstado(id), inaRevApontados(id)) : null; }
-function inaRevIrMeta(id, inicio) { if (window.innerWidth <= 768) inaDetalhesFechar(); indIrParaGrade(id, inicio); }   // no celular o painel lateral cobriria a grade
+function inaRevIrMeta(id, inicio) { if (window.innerWidth <= 768) pnlFechar(); indIrParaGrade(id, inicio); }   // no celular o painel lateral cobriria a grade
 // "Corrigir": direto ao lugar quando um só resolve tudo o que falta; senão, a lista do que corrigir (Ver parecer)
 function inaRevCorrigirDireto(id) { return inaRevPodeCorrigir(id) ? mrvCorrigirDireto(inaRevApontados(id), "imdAbrirEdicao('" + id + "')") : ''; }
 function inaRevCorrigir(id) { _uiExecChamada(inaRevCorrigirDireto(id) || "inaRevParecer('" + id + "')"); }
@@ -1994,7 +1961,6 @@ uiRegistrarAcoes('app_indicadores_aba', {
   '1': function () { imdAbrirNovo(); },
   '28': function () { uiFerramentasAlternar(this); },
   '33': function () { inaExpandirTodos(); },
-  '34': function () { inaDetalhesFechar(); },
   '26': function () { var id = this.dataset.aclick0; inaAbertos[id] = !inaAbertos[id]; inaAplicarExpansao(); },
   '27': function () { inaAcaoAlerta(this.dataset.aclick0); },
   '2': function () { atualizarAbaIndicadores(); },
@@ -2097,9 +2063,6 @@ _indicadoresSDK.aoContexto(function(ctx) {
   if (_indVis.aba && _indVis.pagina) _indIniciar();
 });
 
-// O painel do plano (ou de outro app) abriu ou fechou: o painel de detalhes da aba fecha (um painel por vez)
-_indicadoresSDK.aoPainelFechado(function() { if (inaPainelId) inaDetalhesFechar(); });
-
 // Exposição global das funções esperadas por outras partes do sistema
 window.imdAbrir = _indComDados(imdAbrir);
 window.imdAbrirDoElemento = _indComDados(imdAbrirDoElemento);
@@ -2130,7 +2093,6 @@ function indExcluirSelecionados() {
     });
     Promise.allSettled(promises).then(function(results) {
       esconderLoader();
-      if (ids.indexOf(inaPainelId) !== -1) inaDetalhesFechar();
       inaSel.limpar();
       var erros = results.filter(function(r) { return r.status === 'rejected'; });
       if (erros.length) {
@@ -2525,7 +2487,7 @@ function _indSincronizar(id) {
     _indAplicarResposta(res);
     e.itens = _inaMapear();
     inaAtualizarLinha(id);
-    if (inaPainelId) { var ip = _indPorId(inaPainelId); if (ip) inaDetalhes(inaPainelId); }
+    _inaRedesenharDetalhes();
   });
 }
 
@@ -2551,7 +2513,7 @@ function _indIniciar(silencioso) {
     var fila = _indFilaAposCarga; _indFilaAposCarga = [];
     fila.forEach(function(cb) { try { cb(); } catch (e) { console.error(e); } });
 
-    if (inaPainelId) { if (_indPorId(inaPainelId)) inaDetalhes(inaPainelId); else inaDetalhesFechar(); }
+    _inaRedesenharDetalhes();
   }, function(err) {
     _indCarregando = false;
     _indFilaAposCarga = [];
@@ -2600,12 +2562,13 @@ function _indDados() {
       : (elementosMap[String(ind.idElemento)] || null);
     var idsSup = ind.idsIndicadoresSuperiores || (ind.idIndicadorSuperior ? [ind.idIndicadorSuperior] : []);
     var nomesSup = idsSup.map(function(i) { return supMap[String(i)] ? supMap[String(i)].nome : 'Indicador vinculado'; });
-    var nomesAdic = (ind.idsElementosAdicionais || []).map(function(i) { var e = elementosMap[String(i)]; return e ? ((e.codigo ? e.codigo + ' ' : '') + e.titulo) : ''; }).filter(Boolean);
+    var adicionais = (ind.idsElementosAdicionais || []).map(function(i) { return elementosMap[String(i)]; }).filter(Boolean);
     return Object.assign({}, ind, {
       metas: (metasPorInd[String(ind.id)] || []).slice().sort(function(a, b) { return a.ano - b.ano; }),
       elemento: el || null,
       indicadoresSuperioresNomes: nomesSup,
-      elementosAdicionaisNomes: nomesAdic
+      elementosAdicionais: adicionais,
+      elementosAdicionaisNomes: adicionais.map(function(e) { return (e.codigo ? e.codigo + ' ' : '') + e.titulo; })
     });
   });
 
@@ -2627,8 +2590,8 @@ function _indPrioridadePeso(p, anos) {
 }
 
 function _indAnosVigencia(metas) {
-  var pl = (_indCtx && _indCtx.plano) || (dadosDetalhados && dadosDetalhados.plano) || {};
-  var ini = parseInt(pl.anoInicio, 10), fim = parseInt(pl.anoFim, 10);
+  var pl = (_indCtx && _indCtx.plano) || {};
+  var ini = parseInt(pl.dataInicio, 10), fim = parseInt(pl.vigenciaEfetivaISO || pl.dataFim, 10);   // o ano da data ISO; com a prorrogação, como na grade de metas
   if (ini && fim && fim >= ini && fim - ini < 15) {
     var a = []; for (var y = ini; y <= fim; y++) a.push(y); return a;
   }

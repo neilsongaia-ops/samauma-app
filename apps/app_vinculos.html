@@ -66,12 +66,6 @@
 .vinc-sub-sup .material-symbols-outlined { font-size: 16px; flex: none; }
 .vinc-sub-sup span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* barra lateral */
-.vinc-detp-cab { margin-bottom: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.vinc-detp-cab h3 { margin: 0; font-size: 1.15rem; font-weight: 600; line-height: 1.35; color: var(--ds-color-text); }
-.vinc-detp-sit { display: inline-flex; align-items: center; gap: 6px; color: var(--vinc-cor); font-weight: var(--ds-weight-semibold); }
-.vinc-detp-sit .material-symbols-outlined { font-size: 18px; }
-
 /* colunas que saem: a célula continua na tabela (largura 0), só o conteúdo some — nada desloca */
 @media (min-width: 769px) and (max-width: 1280px) {
   .vinc-lista col.vinc-c-prog { width: 0; }
@@ -158,7 +152,8 @@ var _vincDadosCache = {
   propostasRecebidas: [],
   planosSuperiores: [],
   desvinculados: [],
-  recusadas: []
+  recusadas: [],
+  detalhes: {}   // por plano vinculado: o que apiGetDetalhesPlano devolveu para a barra ({ dados } | { erro })
 };
 
 var estadoVinculos = {
@@ -257,7 +252,7 @@ _vinculosSDK.aoContexto(function(ctx) {
   _vincCarregado = false;
   _vincDefasado = false;
   _vincCarregando = false;
-  _vincDadosCache = { planosVinculados: [], propostasEnviadas: [], propostasRecebidas: [], planosSuperiores: [], desvinculados: [], recusadas: [] };
+  _vincDadosCache = { planosVinculados: [], propostasEnviadas: [], propostasRecebidas: [], planosSuperiores: [], desvinculados: [], recusadas: [], detalhes: {} };
   estadoVinculos.busca = '';
   estadoVinculos.filtroVinc = '';
   estadoVinculos.filtroStatus = '';
@@ -361,8 +356,6 @@ function vincAcaoLote(acao) {
     })();
   });
 }
-
-// Barra lateral de detalhes (#detp-panel, do host) com o resumo do plano vinculado
 
 function aprovarVinculoPlano(idVinculo, nomeFilho) {
   showConfirm(
@@ -511,11 +504,12 @@ function carregarAbaVinculos(silencioso) {
       propostasEnviadas: (res && res.propostasEnviadas) || [],
       propostasRecebidas: (res && res.propostasRecebidas) || [],
       planosSuperiores: (res && res.planosSuperiores) || [],
+      detalhes: {},
       desvinculados: (res && res.desvinculados) || [],
       recusadas: (res && res.recusadas) || []
     };
-    // O resumo do plano no cabeçalho (planosSuperiores) pertence ao host: informa via SDK
-    _vinculosSDK.reportarDados({ plano: { planosSuperiores: _vincDadosCache.planosSuperiores } });
+    // Os vínculos do plano, no detalhe dele e na barra, pertencem ao host: informa via SDK
+    _vinculosSDK.reportarDados({ plano: { planosSuperiores: _vincDadosCache.planosSuperiores, planosVinculados: (res && res.vinculadosDoPlano) || [] } });
     _vincAtualizarContadorAba();
     renderizarTabelaVinculos();
   }, function(err) {
@@ -543,7 +537,7 @@ function _vincMapSuperior(p) {
     idVinculo: p.idVinculo, id: p.id, nome: p.nome || '(sem nome)', tipo: p.tipo || '', status: p.status || '',
     responsavel: p.responsavel || p.resp || '', tipoResponsavel: p.tipoResponsavel || p.tipoResp || '',
     respAdicionaisNomes: p.respAdicionaisNomes || [],
-    statusVinculo: p.statusVinculo, anoInicio: p.anoInicio || '', anoFim: p.anoFim || '',
+    podeVer: p.podeVer === true, statusVinculo: p.statusVinculo, anoInicio: p.anoInicio || '', anoFim: p.anoFim || '',
     progresso: (p.progresso !== undefined && p.progresso !== null) ? p.progresso : null
   };
 }
@@ -577,7 +571,7 @@ function _vincDados() {
       id: d.idPlanoSuperior, nome: d.nomePlanoSuperior || '(sem nome)', tipo: d.tipo || '', status: d.status || '',
       responsavel: d.responsavel || '', tipoResponsavel: d.tipoResponsavel || '', respAdicionaisNomes: d.respAdicionaisNomes || [],
       anoInicio: d.anoInicio || '', anoFim: d.anoFim || '', progresso: (d.progresso !== undefined && d.progresso !== null) ? d.progresso : null,
-      direcao: 'desvinculado',
+      direcao: 'desvinculado', podeVer: d.podeVer === true,
       desvinculadoEm: d.desvinculadoEm || '', desvinculadoPor: d.desvinculadoPor || '', vinculoAtual: d.vinculoAtual || '',
       lixeira: lixeira,
       subTxt: (lixeira ? 'Plano na lixeira' : 'Desvinculado em ' + (d.desvinculadoEm || UI_VAZIO) + (d.desvinculadoPor ? ' por ' + d.desvinculadoPor : ''))
@@ -645,52 +639,46 @@ function _vincChamada(acao, p) {
   if (acao === 'excluirorf')  return ['apiExcluirVinculosOrfaos', _vincCtx.idPlano, String(p.id)];
   return null;
 }
+// Barra lateral de detalhes (components_painel_detalhes.html) do plano vinculado: completa para quem pode vê-lo; para os demais, o resumo que a aba já tem (D-202)
 function vincAbrirDetalhesPlano(chave) {
-  var p = _vincListaUnica().filter(function(x) { return _vincChave(x) === String(chave); })[0];
+  chave = String(chave);
+  var p = _vincPorChave(chave);
   if (!p) return;
-  var view = document.getElementById('detp-view-detalhes');
-  if (!view || typeof abrirPainelDetalhes !== 'function' || typeof _detpLinha !== 'function') { carregarDetalhesPlano(String(p.id)); return; }
-  if (typeof window._appNotificarPainelFechado === 'function') window._appNotificarPainelFechado();
-  var T = _VINC_TIPO[p.vtipo], D = _VINC_DIR[p.direcao];
-  var vig = p.anoInicio && p.anoFim ? (String(p.anoInicio) === String(p.anoFim) ? p.anoInicio : p.anoInicio + ' – ' + p.anoFim) : (p.anoInicio || p.anoFim || '');
-  var statusBadge = p.status ? '<span class="ds-badge ds-badge--' + (_VINC_STATUS_SLUG[p.status] || 'finalizado') + '">' + escapeHtml(p.status) + '</span>' : '';
-  var pct = (p.progresso == null || isNaN(Number(p.progresso))) ? '' : Math.round(Number(p.progresso)) + '%';
-  var resp = p.responsavel
-    ? '<div class="detp-resp-item"><span class="material-symbols-outlined" aria-hidden="true">' + (p.tipoResponsavel === 'USER' ? 'person' : 'apartment') + '</span><span data-title="' + escapeHtml(p.responsavel) + '">' + escapeHtml(nomeRespExibicao(p.responsavel, p.tipoResponsavel)) + '</span><span class="detp-resp-papel">Principal</span></div>'
-      + (p.respAdicionaisNomes || []).map(function(n) { return '<div class="detp-resp-item"><span class="material-symbols-outlined" aria-hidden="true">person</span><span>' + escapeHtml(n) + '</span><span class="detp-resp-papel">Adicional</span></div>'; }).join('')
-    : '';
-  var sit = '<span class="vinc-detp-sit vinc-row--' + p.vtipo + '"><span class="material-symbols-outlined" aria-hidden="true">' + _VINC_TIPO[p.vtipo].ico + '</span>' + escapeHtml(T.rot) + '</span>';
-  var vinc = _detpLinha('Situação', sit);
-  var guardados = '';
+  pnlAbrir({ alvo: 'VINCULO:' + chave, rotulo: 'Detalhes do plano vinculado', atividade: ['PLANO', String(p.id)], montar: function() { return _vincCarregado ? _vincMontarDetalhes(_vincPorChave(chave)) : undefined; } });
+}
+// Os demais campos do plano vinculado chegam ao abrir; até lá, a barra mostra o resumo
+function _vincLerDetalhes(id) {
+  var cache = _vincDadosCache.detalhes, chegou = function(r) { cache[id] = r; if (cache === _vincDadosCache.detalhes) pnlRedesenhar(); };
+  cache[id] = {};
+  _vinculosSDK.chamar('apiGetDetalhesPlano', id).then(function(d) { chegou({ dados: d }); }, function() { chegou({ erro: true }); });
+}
+function _vincPorChave(chave) { return _vincListaUnica().filter(function(x) { return _vincChave(x) === chave; })[0]; }
+function _vincMontarDetalhes(p) {
+  if (!p) return null;
+  var quem = function(data, pessoa) { return { html: '<span' + (pessoa ? ' data-title="' + escapeHtml(pessoa) + '"' : '') + '>' + (data ? escapeHtml(data) : uiVazioHTML()) + '</span>' }; };
+  var vinculo = '', guardados = '';
   if (p.vtipo === 'desvinculado') {
     var d = (_vincDadosCache.desvinculados || []).filter(function(x) { return String(x.idPlanoSuperior) === String(p.id); })[0] || {};
-    vinc += p.lixeira ? _detpLinha('Plano', 'Na lixeira · os vínculos voltam a valer se for restaurado') : _detpLinha('Desvinculado em', '<span' + (p.desvinculadoPor ? ' data-title="' + escapeHtml(p.desvinculadoPor) + '"' : '') + '>' + escapeHtml(p.desvinculadoEm || UI_VAZIO) + '</span>')
-      + (p.vinculoAtual === 'Pendente' ? _detpLinha('Novo pedido', 'Aguardando aprovação') : '');
-    var it = function(ico, cls, rot, tit, sup) {
-      return '<div class="detp-ind-item"><span class="material-symbols-outlined ' + cls + '" data-title="' + rot + '" aria-label="' + rot + '">' + ico + '</span>'
-        + '<span class="detp-ind-nome" data-title="' + escapeHtml(tit + ' → ' + sup) + '">' + escapeHtml(tit) + ' → ' + escapeHtml(sup) + '</span></div>';
-    };
-    guardados = (d.elementos || []).map(function(e) { return it('category', 'ds-ico-elemento', 'Elemento', e.tituloElemento || '', e.tituloElementoSuperior || ''); }).join('')
-      + (d.indicadores || []).map(function(i) { return it('speed', 'ds-ico-indicador', 'Indicador', i.nomeIndicador || '', i.nomeIndicadorSuperior || ''); }).join('');
+    var par = function(icone, a, b) { return pnlItem({ icone: icone, texto: (a || '') + ' → ' + (b || '') }); };
+    vinculo = p.lixeira ? pnlLinha('Plano', 'Na lixeira: os vínculos voltam a valer se for restaurado') : pnlLinha('Desvinculado em', quem(p.desvinculadoEm, p.desvinculadoPor))
+      + (p.vinculoAtual === 'Pendente' ? pnlLinha('Novo pedido', { html: pnlPendencia('Aguardando aprovação', true) }) : '');
+    guardados = pnlLista((d.elementos || []).map(function(e) { return par('category', e.tituloElemento, e.tituloElementoSuperior); }).concat((d.indicadores || []).map(function(i) { return par('speed', i.nomeIndicador, i.nomeIndicadorSuperior); })));
   } else if (p.vtipo === 'recusado') {
-    vinc += _detpLinha(p.direcao === 'proposta' ? 'Proposta' : 'Pedido', p.direcao === 'proposta' ? 'Ser superior deste plano' : 'Ser subordinado deste plano')
-      + _detpLinha('Recusado em', '<span' + (p.recusadoPor ? ' data-title="' + escapeHtml(p.recusadoPor) + '"' : '') + '>' + escapeHtml(p.recusadoEm || UI_VAZIO) + '</span>')
-      + (!p.podePedirDeNovo && p.motivoNaoPodePedirDeNovo ? _detpLinha('Pedir de novo', escapeHtml(p.motivoNaoPodePedirDeNovo)) : '');
-  } else if (D) {
-    vinc += _detpLinha('Pedido', escapeHtml(D.txt.split(' · ')[0]));
-  }
-  var cab = '<div class="vinc-detp-cab">' + (p.tipo ? '<span class="ds-badge-tipo vinc-nivel">' + escapeHtml(p.tipo) + '</span>' : '')
-    + '<h3>' + escapeHtml(p.nome || '') + '</h3></div>';
-  var secoes = [
-    { titulo: 'Vínculo', html: vinc },
-    { titulo: 'Vínculos guardados', html: guardados },
-    { titulo: 'Sobre o plano', html: _detpLinha('Status', statusBadge) + _detpLinha('Vigência', escapeHtml(vig)) + _detpLinha('Progresso', pct) },
-    { titulo: 'Responsáveis', html: resp },
-    { titulo: '', html: '<button type="button" class="ds-btn ds-btn--glass-secondary ds-btn--sm" data-on-click="vinc.38" data-aclick0="' + escapeHtml(String(p.id)) + '"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span> Abrir plano</button>' }
-  ];
-  view.innerHTML = cab + secoes.filter(function(x) { return x.html; })
-    .map(function(x) { return '<div class="ds-painel-lateral__secao">' + (x.titulo ? '<div class="ds-painel-lateral__secao-titulo">' + x.titulo + '</div>' : '') + x.html + '</div>'; }).join('');
-  abrirPainelDetalhes('detalhes');
+    vinculo = pnlLinha(p.direcao === 'proposta' ? 'Proposta' : 'Pedido', p.direcao === 'proposta' ? 'Ser superior deste plano' : 'Ser subordinado deste plano') + pnlLinha('Recusado em', quem(p.recusadoEm, p.recusadoPor))
+      + (!p.podePedirDeNovo && p.motivoNaoPodePedirDeNovo ? pnlLinha('Pedir de novo', p.motivoNaoPodePedirDeNovo) : '');
+  } else if (_VINC_DIR[p.direcao]) vinculo = pnlLinha('Pedido', _VINC_DIR[p.direcao].txt.split(' · ')[0]);
+  if (p.podeVer && !_vincDadosCache.detalhes[p.id]) _vincLerDetalhes(p.id);
+  var lido = _vincDadosCache.detalhes[p.id] || {}, daAba = {
+    mostrarStatus: true, selo: uiBadgeHTML(_VINC_TIPO[p.vtipo].rot, { decidir: 'warning', aguardando: 'pending', recusado: 'danger' }[p.vtipo] || 'neutral', _VINC_TIPO[p.vtipo].ico),
+    alertas: lido.erro ? pnlAlerta('Não foi possível carregar todos os detalhes') : '', antes: pnlSecao('Vínculo', vinculo) + pnlSecao('Vínculos guardados', guardados)
+  };
+  var m = detplConteudo(lido.dados ? detplDoServidor(lido.dados, daAba) : Object.assign(daAba, {
+    nome: p.nome, tipo: p.tipo, status: p.status,
+    progresso: p.progresso === undefined ? undefined : p.progresso, vigencia: !p.anoInicio || !p.anoFim || String(p.anoInicio) === String(p.anoFim) ? String(p.anoInicio || p.anoFim || '') : p.anoInicio + ' – ' + p.anoFim,
+    responsaveis: p.responsavel ? [{ nome: p.responsavel, tipo: p.tipoResponsavel, lado: 'Principal' }].concat((p.respAdicionaisNomes || []).map(function(n) { return { nome: n, tipo: '', lado: 'Adicional' }; })) : []
+  }));
+  m.acoes = _vincItensAcao(p, !!(_vincCtx && _vincCtx.permissoes && _vincCtx.permissoes.vincular));
+  return m;
 }
 
 function atualizarAbaVinculos() { carregarAbaVinculos(); }
@@ -981,7 +969,7 @@ function _vincChamadasDecisao(p) {
 function _vincItensAcao(p, podeEditar) {
   var chj = escapeHtml(_vincChave(p)), idj = escapeHtml(String(p.id)), idv = escapeHtml(String(p.idVinculo || '')), nome = escapeJsAttr(p.nome || '');
   var det = { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "vincAbrirDetalhesPlano('" + chj + "')", principal: true };
-  var abrir = { icone: 'open_in_new', rotulo: 'Abrir plano', onclick: "carregarDetalhesPlano('" + idj + "')" };
+  var abrir = uiAcaoAbrirPlano(p.id);
   switch (p.vtipo) {
     case 'decidir':
       if (!podeEditar) return [det, abrir];
@@ -1374,7 +1362,6 @@ uiRegistrarAcoes('vinc', {
   '35': function (event) { vincToggleSelecao(uiArgJs(this.dataset.achange0), this.checked); },
   '36': function (event) { event.stopPropagation(); vincOrfToggle(uiArgJs(this.dataset.aclick0)); },
   '37': function (event) { vincAcaoLote(uiArgJs(this.dataset.aclick0)); },
-  '38': function (event) { carregarDetalhesPlano(uiArgJs(this.dataset.aclick0)); },
   '41': function (event) { vincOrdenarPorColuna('vigencia'); }
 });
 

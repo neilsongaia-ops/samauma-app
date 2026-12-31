@@ -1541,7 +1541,11 @@ function elmSalvar() {
       elmEl('elm-modal').querySelector('.modal-card').appendChild(s);
       if (!edicao || String(dados.idPaiInterno) !== String(elmEd.idPai || '')) elAbrirCaminho(dados.idPaiInterno);   // criado ou mudado de lugar: aparece aberto onde ficou
       atualizarConteudoPlano();
-      setTimeout(function() { elmFechar(); if (falhas) showMessage('warning', 'Algumas indicações falharam', falhas); }, 1400);
+      setTimeout(function() {
+        elmFechar();
+        if (!edicao) uiMostrarCriado('el-tbody', function() { elIrParaItem(id); });
+        if (falhas) showMessage('warning', 'Algumas indicações falharam', falhas);
+      }, 1400);
     });
   }, function(err) {
     esconderLoader(); elmSalvando = false;
@@ -2255,7 +2259,7 @@ function _elAplicarDados(res) {
   renderizarGantt();
   renderizarTabelaDetalhes();
   _elementosSDK.reportarDados({ elementos: _elElementos, elementosSuperiores: _elElementosSuperiores });
-  if (_elIrPara) { var ir = _elIrPara; _elIrPara = ''; elIrParaItem(ir); }
+  if (_elIrPara) { elIrParaItem(_elIrPara); _elIrPara = ''; }   // o que nem a carga trouxe não existe mais
 }
 
 // Carga que falhou: com dados já carregados, eles continuam à vista; sem eles, a visualização ativa mostra o erro (_elSemDadosHTML).
@@ -3820,12 +3824,11 @@ function limparFiltrosElementos() {
   aplicarFiltrosElementos();
 }
 
-// Leva a árvore até o elemento: tira o filtro que o esconde, abre o caminho até ele e mostra as raízes que faltavam. Antes da carga, fica para o fim dela
+// Leva a árvore até o elemento: tira o filtro que o esconde, abre o caminho até ele e mostra as raízes que faltavam. Antes da carga (ou recém-criado, que a lista ainda não trouxe), fica para o fim dela
 function elIrParaItem(id) {
   id = String(id);
-  if (!_elCarregado) { _elIrPara = id; return; }
-  var e = _elElementos.filter(function(x) { return String(x.id) === id; })[0];
-  if (!e) return;
+  var e = _elCarregado ? _elElementos.filter(function(x) { return String(x.id) === id; })[0] : null;
+  if (!e) { _elIrPara = id; return; }
   if (document.getElementById('modo-arvore').classList.contains('hidden')) mudarModoElementos('arvore');
   if (!_getElementosFiltrados().some(function(x) { return String(x.id) === id; })) limparFiltrosElementos();
   elAbrirCaminho(e.idPai);
@@ -5158,7 +5161,7 @@ function elRevReceber(rev) {
   elRevAbrirRecusados();
   elRevFiltroAtualizar();
   if (document.getElementById('el-tbody')) _elReRenderizarModoAtivo();   // a casca pode entregar antes de a aba montar: aí a carga desenha com o estado guardado
-  elRevPainelRedesenhar();
+  if (/^ELEMENTO:/.test(pnlAlvo())) pnlRedesenhar();
 }
 // plano devolvido: o que precisa de correção aparece aberto na árvore, uma vez por devolução (depois, quem usa abre e fecha como quiser)
 var _elRevAbertoNo = '';
@@ -5167,19 +5170,6 @@ function elRevAbrirRecusados() {
   if (!_elCarregado || _elRevAbertoNo === String(_elCtx.idPlano)) return;
   _elRevAbertoNo = String(_elCtx.idPlano);
   _elElementos.forEach(function(e) { if (elRevRecusado(e.id)) elAbrirCaminho(e.idPai); });
-}
-// painel de detalhes do elemento (é da casca, #detp-panel): a seção "Revisão", o título e os campos recusados
-function elRevPainel(id) {
-  if (!elRev) return {};
-  var q = "'" + id + "'";
-  return { recusado: !!mrvNomeRecusadoAttr(elRevEstado(id)), campos: elRevCamposRecusados(id),
-    html: uiRevisaoPainelHTML({ id: 'el-painel-rev-' + id, estado: elRevEstado(id), rev: elRev, emAnalise: elRevEmAnalise(), campoRotulo: elRevCampoRotulo,
-      botoesPend: elRevBotoesPend(q), corrigir: elRevPodeCorrigir(id) ? elRevBotaoCorrigir(q) : '',
-      aprovar: 'elRevAprovar(' + q + ')', recusar: 'elRevRecusar(' + q + ')', parecer: elRevCartao(id) ? 'elRevParecer(' + q + ')' : '' }) };
-}
-function elRevPainelRedesenhar() {
-  var view = document.getElementById('detp-view-detalhes'), painel = document.getElementById('detp-panel');
-  if (view && view.dataset.elemento && painel.classList.contains('is-aberto') && !painel.dataset.modoApp && _detpAbaAtiva !== 'lixeira') abrirDetalhesElementoPainel(view.dataset.elemento, _detpAbaAtiva);
 }
 if (typeof detRevisaoRegistrar === 'function') detRevisaoRegistrar('elementos', elRevReceber);
 
@@ -5275,14 +5265,13 @@ function elRevCamposRecusados(id) {
 }
 // campo recusado na linha: riscado (o DS risca [data-recusado] dentro da linha recusada)
 function elRevRiscar(id, rec, k, html) { return html && rec.indexOf(k) > -1 ? mrvRiscar(html, elRevCartaoAttr(id, true)) : html; }
-// Atividade do item, na barra lateral: todas as decisões dele, com o que mudou entre uma e outra
+// Atividade do item, na barra lateral
 function elRevAtividade(id) { abrirDetalhesElementoPainel(id, 'atividade'); }
-function elRevAtividadeHTML(id) { return mrvAtividadeHTML({ historico: ((elRev && elRev.itens[String(id)]) || {}).historico, campoRotulo: elRevCampoRotulo }); }
 // o que a recusa apontou: cada campo, o valor de hoje, se já foi corrigido e a chamada que abre o formulário no campo dele
 function elRevApontados(id) {
   var e = _elRevElemento(id), p = elRevEstado(id).p || { campos: [], feitos: [] }, pode = elRevPodeCorrigir(id);
   return p.campos.map(function(k) {
-    return { rotulo: elRevCampoRotulo(k), valor: e ? elRevCampoValor(e, k) : '', corrigido: p.feitos.indexOf(k) > -1, onde: 'FORMULARIO',
+    return { k: k, rotulo: elRevCampoRotulo(k), valor: e ? elRevCampoValor(e, k) : '', corrigido: p.feitos.indexOf(k) > -1, onde: 'FORMULARIO',
       ir: !pode ? '' : "elmAbrirEdicao('" + id + "', '" + k + "')" };
   });
 }
@@ -5296,10 +5285,10 @@ function elRevPodeCorrigir(id) { return !!elRev && elRev.devolvida && planoPermi
 // a decisão do item: "Aprovado"/"Recusado" (e o nome do recusado, com o mouse) abre o cartão com quem decidiu, quando e por quê; o ⋮ → "Ver parecer" abre o mesmo conteúdo numa janela
 function elRevCartaoAttr(id, soMouse) { return mrvTemParecer(elRevEstado(id)) ? uiCartaoAttr("elRevCartao('" + id + "')", !soMouse) : ''; }   // aprovado por não ter mudado: ninguém decidiu, não há cartão
 function elRevParecer(id) { mrvParecer(elRevCartao(id), elRevNomeItem(id)); }
-function elRevCartao(id) {
+function elRevCartao(id, foco) {
   var e = elRevEstado(id), q = "('" + id + "')";
   if (!mrvTemParecer(e)) return null;
-  return mrvCartao({ estado: e, itens: elRevApontados(id), atividade: 'elRevAtividade' + q, corrigir: elRevCorrigirDireto(id), aprovar: elRevEmAnalise() && e.st === 'RECUSADO' ? 'elRevAprovar' + q : '' });
+  return mrvCartao({ estado: e, itens: elRevApontados(id), foco: foco, atividade: 'elRevAtividade' + q, corrigir: elRevCorrigirDireto(id), aprovar: elRevEmAnalise() && e.st === 'RECUSADO' ? 'elRevAprovar' + q : '' });
 }
 
 // ---- Desenho na Lista ----

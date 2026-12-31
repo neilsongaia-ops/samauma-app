@@ -838,10 +838,14 @@ input[type="checkbox"] { accent-color: var(--ds-color-action); }   /* checkbox: 
 /* cascata ao expandir (uiCascata): as linhas novas entram em sequência, subindo de leve */
 @keyframes ds-cascata-entrar { from { opacity: 0; transform: translateY(calc(-1 * var(--ds-space-3))) scale(0.97); } to { opacity: 1; transform: none; } }
 .ds-tabela tbody tr.is-cascata { --ds-cascata-i: 0; transform-origin: top center; animation: ds-cascata-entrar var(--ds-duration-slow) var(--ds-ease-emphasized) backwards; animation-delay: calc(var(--ds-cascata-i) * var(--ds-duration-fast) / 3); }
+/* um pulso no item recém-criado ou aquele a que se foi levado (uiIrParaLinha): o fundo azul-claro surge, fica cerca de 1 s e esmaece em 2 até o fundo da linha (o que a animação não diz é o que ela tem). Movimento reduzido: aparece e some de uma vez */
+@keyframes ds-pulso { 10%, 33% { background-color: var(--ds-color-info-bg); } }
+.ds-tabela tbody tr.is-pulso > td { animation: ds-pulso 3s var(--ds-ease-standard); }
+@media (max-width: 768px) { .ds-tabela tbody tr.is-pulso { animation: ds-pulso 3s var(--ds-ease-standard); } .ds-tabela tbody tr.is-pulso > td { animation: none; } }   /* no celular o fundo é da linha */
 /* selo que nasce numa linha que já estava na lista (uiSelosBrotar): brota com um pequeno atraso, cresce além do tamanho e assenta */
 @keyframes ds-brotar { 0% { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: none; } }
 .is-brotando { --ds-brotar-i: 0; animation: ds-brotar calc(var(--ds-duration-slow) * 1.5) var(--ds-ease-emphasized) backwards; animation-delay: calc(var(--ds-duration-slow) + var(--ds-brotar-i) * var(--ds-duration-fast) / 2); }
-@media (prefers-reduced-motion: reduce) { .ds-tabela--reorganizando tbody tr { transition: none; } .ds-tabela tbody tr.is-cascata, .is-brotando { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ds-tabela--reorganizando tbody tr { transition: none; } .ds-tabela tbody tr.is-cascata, .is-brotando { animation: none; } .ds-tabela tbody tr.is-pulso, .ds-tabela tbody tr.is-pulso > td { animation-timing-function: step-end; } }
 .ds-arraste-fantasma {
   position: fixed; z-index: var(--ds-z-toast); pointer-events: none; transform: translate(-50%, calc(-100% - var(--ds-space-3))); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--ds-r-pill); background: var(--ds-color-surface-2); color: var(--ds-color-text); border: var(--ds-borda) solid var(--ds-color-action);
@@ -1075,8 +1079,9 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
 }
 /* Item recusado (revisão item a item), em qualquer largura: taxado e em vermelho só o que foi recusado ([data-recusado]): os campos apontados ou, quando a recusa é do item inteiro, o nome. No computador a linha também leva o preenchimento de alerta (ds-linha--danger, que só existe a partir de 769px); a classe vem junto com ds-linha--danger. */
 .ds-tabela tbody tr.ds-linha--recusada [data-recusado], .ds-tabela tbody tr.ds-linha--recusada [data-recusado] * { text-decoration: line-through; color: var(--ds-color-danger-fg); }
-/* O mesmo fora da linha: no painel lateral, na grade de metas e na lista de causas, consequências e ações */
+/* O mesmo fora da linha: na barra lateral (onde o trecho riscado abre o cartão da recusa), na grade de metas e na lista de causas, consequências e ações */
 .ds-painel-lateral [data-recusado], .ds-painel-lateral [data-recusado] *, .ds-grade-metas [data-recusado], .ds-grade-metas [data-recusado] *,.ds-causas__item--recusado .ds-causas__texto { text-decoration: line-through; color: var(--ds-color-danger-fg); }
+.ds-painel-lateral [data-cartao] { cursor: help; }   /* o trecho riscado e o selo da decisão */
 
 /* Carregar mais: botão tracejado no fim de uma lista que cresce aos lotes quando a ordem é a da estrutura (raízes de Elementos) ou dentro de um ramo
    da árvore com muitos filhos (os primeiros 10, depois de 10 em 10). Marcação por uiCarregarMaisHTML(); na tabela vai numa tr.ds-linha-mais (td colspan). */
@@ -1092,51 +1097,85 @@ tr:hover .ds-favorito, tr:focus-within .ds-favorito, .ds-favorito.is-ativo { opa
   .ds-tabela tbody tr.ds-linha-mais.is-aberta { display: block; grid-column: 1 / -1; padding: 0; }   /* com o fundo do cartão */
   .ds-tabela tbody tr.ds-linha-mais.is-aberta:hover { background: var(--ds-color-surface-2); }
 }
-/* Painel lateral de detalhes (estilo Google Drive): .ds-painel-lateral(.is-aberto) fixo à direita, abaixo do cabeçalho; no celular ocupa a tela inteira.
-   Cabeçalho = .ds-tabs-painel (abas e, à direita, as ações .ds-icon-action, o × por último); corpo rolável .ds-painel-lateral__corpo com uma ou mais .ds-painel-lateral__vista (abas).
-   Conteúdo: .ds-painel-lateral__secao (separador entre seções, não entre linhas) > __secao-titulo + __linha (__rotulo à esquerda, __valor à direita),
-   __subsecao (> __subsecao-rotulo + __texto, para texto longo). Usado pelo detalhe do plano, execução, avaliação e página Indicadores. */
+/* Barra lateral de detalhes: UMA só no sistema (components_painel_detalhes.html, funções pnl*), que toda tela abre com o seu conteúdo; nenhuma tela escreve esta marcação.
+   De cima para baixo, só o corpo rola: __topo (na cor da barra de etapas do modal: .ds-tabs-painel com as abas e os botões, sem borda) > __ident (nome em até 2 linhas e, abaixo,
+   os selos) > __corpo > __rodape (as ações do item, os mesmos ícones da linha). No celular ocupa a tela inteira. --largo: o modo Configurações do plano, que traz o próprio conteúdo.
+   Conteúdo: __secao (separador entre seções) > __secao-titulo + __linha (__rotulo + __valor; --longa: o valor desce para baixo do rótulo), __subsecao (texto longo),
+   __item (ícone, texto, lado e ⋮: responsável, indicador, causa, ação, item da lixeira) e __alerta. O texto longo é cortado em 3 linhas: .ds-texto-cortado + .ds-ver-mais. */
 .ds-painel-lateral {
   position: fixed; top: var(--ds-header-height); right: 0; bottom: 0; width: 380px; max-width: 92vw;
   background: var(--ds-color-surface); border-left: 1px solid var(--ds-color-border);
   box-shadow: var(--ds-shadow-3); z-index: var(--ds-z-drawer, 500);
   display: flex; flex-direction: column;
   transform: translateX(100%); visibility: hidden;   /* fechado, sai também da ordem do Tab (depois de deslizar para fora) */
-  transition: transform var(--ds-duration-base) var(--ds-ease-standard), visibility 0s linear var(--ds-duration-base);
+  transition: transform var(--ds-duration-base) var(--ds-ease-standard), width 320ms var(--ds-ease-emphasized, cubic-bezier(.2,0,0,1)), visibility 0s linear var(--ds-duration-base);
 }
 .ds-painel-lateral.is-aberto { transform: translateX(0); visibility: visible; transition-delay: 0s; }
-.ds-pagina > .ds-painel-lateral { margin-bottom: 0; }   /* fixo: o espaço entre os blocos da página (.ds-pagina > *) não vale para ele */
+.ds-painel-lateral--largo { width: 720px; }
+.ds-painel-lateral__topo { flex: none; background: var(--ds-color-bg); border-bottom: 1px solid var(--ds-color-border); }
+.ds-painel-lateral__topo .ds-icon-action { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ds-painel-lateral__topo .ds-icon-action:hover { background: var(--ds-sidebar-item-hover); }
+.ds-painel-lateral__ident { flex: none; padding: var(--ds-space-4) 20px 14px; border-bottom: 1px solid var(--ds-color-border); }
+.ds-painel-lateral__ident > .ds-cluster { margin-top: var(--ds-space-2); }
+.ds-painel-lateral__ident > .ds-cluster:empty { display: none; }
+.ds-painel-lateral__nome { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ds-painel-lateral__nome small { white-space: nowrap; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); color: var(--ds-color-text-muted); }
 .ds-painel-lateral__corpo { flex: 1; overflow-y: auto; padding: 18px 20px; }
-.ds-painel-lateral__vista.hidden { display: none; }
+.ds-painel-lateral__proprio { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ds-painel-lateral__rodape { flex: none; display: flex; align-items: center; justify-content: flex-end; padding: var(--ds-space-2) var(--ds-space-3); border-top: 1px solid var(--ds-color-border); }
+.ds-painel-lateral__rodape .acoes-direto { display: inline-flex; }
 .ds-painel-lateral__secao { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--ds-color-border); }
 .ds-painel-lateral__secao:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
 .ds-painel-lateral__secao-titulo {
+  display: flex; align-items: center; gap: var(--ds-space-1);
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
   color: var(--ds-color-text-muted); margin-bottom: 8px;
 }
 .ds-painel-lateral__linha { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: var(--ds-text-sm); }
 .ds-painel-lateral__rotulo { color: var(--ds-color-text-muted); flex-shrink: 0; }
-.ds-painel-lateral__valor { color: var(--ds-color-text); font-weight: var(--ds-weight-medium); text-align: right; overflow-wrap: anywhere; }
+.ds-painel-lateral__valor { min-width: 0; color: var(--ds-color-text); font-weight: var(--ds-weight-medium); text-align: right; overflow-wrap: anywhere; }
+.ds-painel-lateral__linha--longa { display: block; }
+.ds-painel-lateral__linha--longa .ds-painel-lateral__valor { display: block; margin-top: 2px; text-align: left; line-height: 1.5; }
 .ds-painel-lateral__texto { font-size: var(--ds-text-sm); color: var(--ds-color-text); line-height: 1.5; margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ds-painel-lateral__subsecao { margin-top: 12px; }
 .ds-painel-lateral__subsecao:first-child { margin-top: 0; }
 .ds-painel-lateral__subsecao-rotulo { font-size: var(--ds-text-xs); font-weight: 600; color: var(--ds-color-text-muted); margin-bottom: 2px; }
-/* Cartão do painel: um grupo (ex.: a causa do risco) com a sua lista de itens e ações (ex.: as ações de tratamento da causa).
-   .ds-painel-lateral__cartao > __item (o próprio grupo: textos + ⋮) + __cartao-itens > __item (ícone + __item-corpo > __item-titulo + __item-meta, + ⋮ acoesLinhaHTML).
-   O ⋮ do item aparece no hover (sempre à vista no toque); grupo sem itens: __item--vazio (aviso âmbar com ícone). */
-.ds-painel-lateral__cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ds-color-border); border-radius: var(--ds-r-xl); margin-top: 10px; }
-.ds-painel-lateral__cartao-itens { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--ds-glass-border); }
-.ds-painel-lateral__item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
-.ds-painel-lateral__item > .material-symbols-outlined { font-size: 18px; color: var(--ds-color-success-fg); margin-top: 1px; }
-.ds-painel-lateral__item-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ds-painel-lateral__item-titulo { font-size: var(--ds-text-base); line-height: 1.4; color: var(--ds-color-text); overflow-wrap: anywhere; }
-.ds-painel-lateral__item-meta { font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
-.ds-painel-lateral__item .acoes-linha { opacity: 0; transition: opacity var(--ds-duration-fast) var(--ds-ease-standard); }
-.ds-painel-lateral__item:hover .acoes-linha, .ds-painel-lateral__item .acoes-linha:focus-within { opacity: 1; }
-@media (hover: none) { .ds-painel-lateral__item .acoes-linha { opacity: 1; } }
-.ds-painel-lateral__item--vazio { align-items: center; font-size: var(--ds-text-sm); color: var(--ds-color-warning-fg); }
-.ds-painel-lateral__item--vazio > .material-symbols-outlined { color: var(--ds-color-warning-fg); margin-top: 0; }
+.ds-painel-lateral__secao > .ds-destaque { margin: 6px 0 8px; }
+.ds-painel-lateral__alerta { display: flex; align-items: flex-start; gap: var(--ds-space-2); padding: 3px 0; font-size: var(--ds-text-sm); line-height: 1.4; color: var(--ds-color-warning-fg); }
+.ds-painel-lateral__alerta--espera { color: var(--ds-color-pending); }
+.ds-painel-lateral__alerta--perigo { color: var(--ds-color-danger-fg); }
+.ds-painel-lateral__alerta .material-symbols-outlined { flex: none; font-size: 18px; }
+.ds-painel-lateral__item { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: var(--ds-text-base); }
+.ds-painel-lateral__item > .material-symbols-outlined { flex: none; font-size: var(--ds-icon-md); color: var(--ds-color-text-muted); }
+.ds-painel-lateral__item-corpo { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.ds-painel-lateral__item-lado, .ds-painel-lateral__item-apoio { font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
+.ds-painel-lateral__item-lado { flex: none; }
+.ds-painel-lateral__item-apoio { display: block; margin-top: 2px; }
+.ds-painel-lateral__item--separado { padding: var(--ds-space-3) 0; border-bottom: 1px solid var(--ds-color-border); }
+.ds-painel-lateral__item--separado:last-child { padding-bottom: 0; border-bottom: 0; }
 @media (max-width: 768px) { .ds-painel-lateral { width: 100vw; max-width: 100vw; top: 0; } }
+/* Texto cortado em 3 linhas, com o "ver mais"/"ver menos" logo abaixo (pnlAjustar mostra o botão só quando há o que ver) */
+.ds-texto-cortado { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ds-ver-mais { display: block; padding: 2px 0 0; border: 0; background: none; color: var(--ds-color-text-muted); font: inherit; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-regular); cursor: pointer; }
+.ds-ver-mais:hover { color: var(--ds-color-text); }
+/* Campo vazio que é pendência: âmbar com o nome do que falta (Sem meta, Sem elemento); roxo quando depende de outra pessoa (Convite pendente). O vazio que pode ficar vazio é uiVazioHTML(). */
+.ds-texto-pendencia { font-weight: var(--ds-weight-medium); color: var(--ds-color-warning-fg); }
+.ds-texto-pendencia--espera { font-weight: var(--ds-weight-medium); color: var(--ds-color-pending); }
+/* Atividade: um registro por acontecimento, igual para plano, elemento, indicador e risco: ícone, quem, quando e a frase; abaixo, o texto do lançamento e a situação dele */
+.ds-registro { display: flex; gap: var(--ds-space-3); padding: 14px 0; border-bottom: 1px solid var(--ds-color-border); }
+.ds-registro:first-child { padding-top: 0; }
+.ds-registro:last-child { border-bottom: 0; }
+.ds-registro__icone { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ds-color-surface-2); color: var(--ds-color-text-muted); }
+.ds-registro__icone--ok { color: var(--ds-color-success-fg); }
+.ds-registro__icone--nao { color: var(--ds-color-danger-fg); }
+.ds-registro__icone .material-symbols-outlined { font-size: 18px; }
+.ds-registro__corpo { flex: 1; min-width: 0; font-size: var(--ds-text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.ds-registro__cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-2); }
+.ds-registro__cab strong { font-size: var(--ds-text-base); font-weight: var(--ds-weight-semibold); }
+.ds-registro__cab span { flex: none; font-size: var(--ds-text-xs); color: var(--ds-color-text-muted); }
+.ds-registro__corpo p { margin: 2px 0 0; }
+.ds-registro__texto { margin-top: 2px; color: var(--ds-color-text-muted); }
+.ds-registro .ds-badge { margin-top: 6px; }
 
 /* Bottom sheet (painel que sobe da base da tela, no mobile): .ds-sheet(.is-aberto) > .ds-sheet__fundo + .ds-sheet__painel > .ds-sheet__alca + .ds-sheet__cab (__titulo + ação opcional, ex. "Limpar" + fechar à direita) + .ds-sheet__corpo + .ds-sheet__rodape (opcional).
    Aberto por uiSheetAbrir(opcoes) (app_ui_utils.html): fecha no fundo, no ×, no Esc e arrastando a alça para baixo. Grupos de opções dentro do corpo: .ds-sheet__grupo > .ds-sheet__rotulo + itens .acoes-menu-item (abrirMenuSelecao no mobile). */
@@ -1804,16 +1843,16 @@ body.high-contrast .ds-tabs-nav__item.active { border-bottom-color: var(--ds-col
 .ds-tab-count--notificacao,
 .ds-tabs-nav__item.active .ds-tab-count--notificacao { background: var(--ds-color-notificacao); color: var(--ds-color-on-notificacao); }
 
-/* ---- Abas do painel lateral (Detalhes / Atividade / Lixeira…) — .ds-tabs-painel ---- */
+/* ---- Abas da barra lateral de detalhes (Detalhes, Atividade e, no plano, Lixeira): .ds-tabs-painel, dentro de .ds-painel-lateral__topo ---- */
 .ds-tabs-painel__item + .ds-icon-action { margin-left: auto; }   /* a 1ª ação depois das abas vai para a direita; as demais a seguem (o × por último) */
-.ds-tabs-painel { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--ds-color-border); flex-shrink: 0; }
+.ds-tabs-painel { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; flex-shrink: 0; }
 .ds-tabs-painel__item {
   padding: 8px 14px; border: none; background: none; border-radius: var(--ds-r-pill); white-space: nowrap;
   font-family: var(--ds-font-sans); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium);
   color: var(--ds-color-text-muted); cursor: pointer;
 }
 .ds-tabs-painel__item:hover { background: var(--ds-sidebar-item-hover); color: var(--ds-color-text); }
-.ds-tabs-painel__item.active { background: var(--ds-sidebar-item-active); color: var(--ds-color-action); font-weight: var(--ds-weight-semibold); }
+.ds-tabs-painel__item.active { background: var(--ds-color-surface); color: var(--ds-color-action); font-weight: var(--ds-weight-semibold); }
 
 body .btn-outline { background: var(--ds-glass-bg); border: 1px solid var(--ds-glass-border); color: var(--ds-color-text); }
 body .btn-outline:hover { background: var(--ds-glass-bg-strong); }
@@ -2258,7 +2297,13 @@ td > .acoes-linha:only-child { display: flex; }
 .ds-celula-sobreposta__acoes { opacity: 0; visibility: hidden; position: relative; z-index: 1; }
 tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__info, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__info, .ds-celula-sobreposta:has([aria-expanded="true"]) .ds-celula-sobreposta__info { opacity: 0; pointer-events: none; }
 tr:hover > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, tr:focus-within > td > .ds-celula-sobreposta > .ds-celula-sobreposta__acoes, .ds-celula-sobreposta__acoes:has([aria-expanded="true"]) { opacity: 1; visibility: visible; transition-property: opacity; }   /* visível já no instante em que a linha recebe o foco, para o botão poder recebê-lo */
+/* O mesmo no item da barra lateral de detalhes (pnlItem). A ação fica fora da vista, mas alcançável pelo Tab (o item não recebe foco), e não aumenta a altura do item */
+.ds-painel-lateral__item .ds-celula-sobreposta { flex: none; min-height: 0; }
+.ds-painel-lateral__item .ds-celula-sobreposta__acoes { visibility: visible; margin-block: calc(-1 * var(--ds-space-2)); }
+.ds-painel-lateral__item:where(:hover, :focus-within) .ds-celula-sobreposta__info { opacity: 0; }
+.ds-painel-lateral__item:where(:hover, :focus-within) .ds-celula-sobreposta__acoes { opacity: 1; }
 @media (hover: none), (max-width: 768px) {
+  .ds-painel-lateral__item .ds-celula-sobreposta > * { opacity: 1; }
   .ds-celula-sobreposta { display: flex; justify-content: flex-end; align-items: center; gap: var(--ds-space-2); }
   tr .ds-celula-sobreposta .ds-celula-sobreposta__info { opacity: 1; }
   tr .ds-celula-sobreposta .ds-celula-sobreposta__acoes { opacity: 1; visibility: visible; }
