@@ -3343,10 +3343,6 @@ if (!window._uiDelegacaoAtiva) {
               <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
               <span class="nav-submenu-item-text"><span class="nav-submenu-item-title">Jornadas</span></span>
             </button>
-            <button type="button" class="nav-submenu-item hidden" data-so-admin data-nav-rota="funcoes" data-on-click="components_header.47">
-              <span class="material-symbols-outlined" aria-hidden="true">military_tech</span>
-              <span class="nav-submenu-item-text"><span class="nav-submenu-item-title">Funções</span></span>
-            </button>
             <button type="button" class="nav-submenu-item hidden" data-so-admin data-nav-rota="atividades" data-on-click="components_header.48">
               <span class="material-symbols-outlined" aria-hidden="true">category</span>
               <span class="nav-submenu-item-text"><span class="nav-submenu-item-title">Atividades</span></span>
@@ -3977,7 +3973,7 @@ function initHeader() {
       usuarioLogado = user;
 
       const elUnidade = document.getElementById('header-unidade-name');
-      if (elUnidade) elUnidade.innerText = user.unidade || 'Visitante';
+      if (elUnidade) { elUnidade.innerText = user.unidade || 'Visitante'; elUnidade.dataset.unidade = user.unidade || ''; }
       const elNome = document.getElementById('sb-user-nome');
       if (elNome) elNome.innerText = user.nome;
 
@@ -3995,6 +3991,7 @@ function initHeader() {
       _headerRevelarValidacao();
       _headerRevelarPendencias();
       hdrVincMontar(user);
+      uiLerDicasUnidades();
       if (typeof ntfAposLogin === 'function') ntfAposLogin();
     })
     .apiGetHeaderInfo();
@@ -4281,7 +4278,9 @@ function abrirPerfil() {
     document.getElementById('perfil-cargo').innerText = user.cargo || user.unidade || '';
     document.getElementById('perfil-email').innerText = user.email;
     document.getElementById('perfil-telefone').innerText = user.telefone || UI_VAZIO;
-    document.getElementById('perfil-unidade').innerText = user.unidade || UI_VAZIO;
+    const elPerfilUnidade = document.getElementById('perfil-unidade');
+    elPerfilUnidade.innerText = user.unidade || UI_VAZIO;
+    elPerfilUnidade.dataset.unidade = user.unidade || '';
     document.getElementById('perfil-siape').innerText = user.siape ? `SIAPE: ${user.siape}` : 'SIAPE não definido';
     preencherAvatar(document.getElementById('perfil-avatar'), user.fotoUrl, user.nome);
   }
@@ -4384,7 +4383,6 @@ uiRegistrarAcoes('components_header', {
   '44': function (event) { navigate('pendencias'); navAposEscolherSubmenu(); fecharMenuLateral(); },
   '45': function (event) { navigate('cargos'); navAposEscolherSubmenu(); fecharMenuLateral(); },
   '46': function (event) { navigate('jornadas'); navAposEscolherSubmenu(); fecharMenuLateral(); },
-  '47': function (event) { navigate('funcoes'); navAposEscolherSubmenu(); fecharMenuLateral(); },
   '48': function (event) { navigate('atividades'); navAposEscolherSubmenu(); fecharMenuLateral(); },
   '20': function (event) { abrirGestaoRevisoes(); navAposEscolherSubmenu(); fecharMenuLateral(); },
   '21': function (event) { navigate('config-sistema'); navAposEscolherSubmenu(); fecharMenuLateral(); },
@@ -4429,7 +4427,7 @@ uiRegistrarAcoes('components_header', {
       obrigatorio: true,                 // opcional; marcador "obrigatório" fixo (getObrigatorio liga/desliga por chave de configuração)
       unico: true,                       // opcional; seleção única: o item escolhido aparece no próprio campo (✕ limpa), sem chip
       helpText: 'Explicação...',         // opcional; ícone (i) com tooltip ao lado do rótulo
-      getUnidades: function(){ return cacheUnidadesX; },        // [{id, nome, sigla}]
+      getUnidades: function(){ return cacheUnidadesX; },        // [{id, nome, sigla}] (sigla = o rótulo de apiGetListaUnidades)
       getUsuarios: function(){ return cacheUsuariosX; },// [{id, nome, siape, idsUnidades}]
       filtroCompetencia: true,           // aplica usuarioLogado.unidadesComCompetencia
       filtroUnidades: fn(lista)=>lista,      // filtro extra opcional (ex.: subárvore da Unidade do plano)
@@ -4684,7 +4682,7 @@ var SeletorResponsaveis = (function() {
         h += '<div class="acoes-menu-label ds-seletor__grupo">Unidades</div>';
         r.un.forEach(function(u) {
           estado.visiveis.push({ id: u.id, tipo: 'UNIDADE', nome: u.sigla + ' - ' + u.nome });
-          h += itemHtml(idx++, '', '<span class="material-symbols-outlined" aria-hidden="true">apartment</span>', esc(u.sigla), esc(u.nome), indice(u.id, 'UNIDADE') > -1);
+          h += itemHtml(idx++, '', '<span class="material-symbols-outlined" aria-hidden="true">apartment</span>', (u.sigla === u.nome ? '' : '<span class="ds-tabela__codigo">' + esc(u.sigla) + '</span>') + esc(u.nome), '', indice(u.id, 'UNIDADE') > -1);
         });
       }
       if (r.sv.length) {
@@ -4800,7 +4798,7 @@ var SeletorResponsaveis = (function() {
     <!-- ARQUIVO: components_seletor_lista.html -->
 <!-- Seletor de lista com busca (múltiplo ou único), chips e tela cheia no mobile. Compartilhado: o MESMO padrão visual
      do seletor de responsáveis serve aos campos de lista (elementos, indicadores, opções fixas). Incluído uma vez por index.html.
-     Opções para lista que não é de elementos: cfg.semCor (item sem a marca de cor) e textos.placeholderBusca (texto do campo na escolha múltipla). -->
+     Opções para lista que não é de elementos: cfg.semCor (item sem a marca de cor), cfg.codigoNoTitulo (o código em cinza antes do nome, como a sigla da unidade) e textos.placeholderBusca (texto do campo na escolha múltipla). -->
 <script>
 // --- TELA CHEIA DO CELULAR (camada única de todo seletor com busca ou vários itens: SeletorLista, SeletorResponsaveis) ---
 // Voltar, título e subtítulo no topo; busca; lista; "Concluir". Quem usa só fornece o conteúdo da lista (html) e reage aos eventos.
@@ -4838,13 +4836,13 @@ var SeletorTela = (function () {
     return multiplo ? (escolhido ? 'check_box' : 'check_box_outline_blank') : (escolhido ? 'check_circle' : 'radio_button_unchecked');
   }
   // Item e pílulas no visual da tela cheia, para quem monta a lista por conta própria (ex.: "Usar existente"): igual aos demais seletores.
-  //   SeletorTela.item({ id, titulo, meta }, multiplo, escolhido)   SeletorTela.filtros([[valor, rótulo], ...], valorAtivo) → botões data-filtro
+  //   SeletorTela.item({ id, titulo, codigo? (cinza, antes do título: a sigla da unidade), meta }, multiplo, escolhido)   SeletorTela.filtros([[valor, rótulo], ...], valorAtivo) → botões data-filtro
   //   SeletorTela.vazio(texto, comLupa) → estado vazio da lista (com a lupa riscada quando a busca não achou nada)
   //   SeletorTela.desenhar(el, html) → põe a lista em el sem perder a rolagem da faixa de filtros (quem monta a lista por conta própria usa esta, não innerHTML)
   function item(o, multiplo, escolhido) {
     return '<div class="ds-seletor__item" role="option" data-id="' + escapeHtml(String(o.id)) + '" aria-selected="' + !!escolhido + '">' +
       '<span class="material-symbols-outlined ds-opcao-marca' + (escolhido ? '' : ' ds-opcao-marca--desmarcada') + '" aria-hidden="true">' + marcador(multiplo, escolhido) + '</span>' +
-      '<span class="ds-seletor__item-texto"><span class="ds-seletor__item-titulo">' + escapeHtml(o.titulo) + '</span><span class="acoes-menu-desc">' + escapeHtml(o.meta || '') + '</span></span></div>';
+      '<span class="ds-seletor__item-texto"><span class="ds-seletor__item-titulo">' + (o.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(o.codigo) + '</span>' : '') + escapeHtml(o.titulo) + '</span><span class="acoes-menu-desc">' + escapeHtml(o.meta || '') + '</span></span></div>';
   }
   function filtros(lista, ativo) {
     return '<div class="ds-seletor__filtros">' + lista.map(function (p) {
@@ -5048,9 +5046,9 @@ var SeletorLista = (function () {
     // ---- renderização ----
     function htmlOpcao(o, c, mob) {
       var id = String(o.id), escolhido = !!c.idsSel[id], desab = escolhido || c.atingido || (o.motivoNaoVinculavel === 'LIMITE' && !escolhido);
-      var meta = (o.meta !== undefined ? String(o.meta) : (o.tipo || '') + ' · ' + (o.codigo || '')) + (escolhido ? ' · já escolhido' : (c.atingido ? ' · limite atingido' : (o.motivoNaoVinculavel === 'LIMITE' ? (o.textoLimite || ' · limite do plano superior atingido') : '')));
+      var meta = (o.meta !== undefined ? String(o.meta) : cfg.codigoNoTitulo ? '' : (o.tipo || '') + ' · ' + (o.codigo || '')) + (escolhido ? ' · já escolhido' : (c.atingido ? ' · limite atingido' : (o.motivoNaoVinculavel === 'LIMITE' ? (o.textoLimite || ' · limite do plano superior atingido') : '')));
       var cls = 'ds-seletor__item' + (ST.ativoId === id && !mob ? ' is-ativo' : '');
-      var corpo = '<span class="ds-seletor__item-texto"><span class="ds-seletor__item-titulo">' + destacar(o.titulo || '', ST.busca) + '</span>' +
+      var corpo = '<span class="ds-seletor__item-texto"><span class="ds-seletor__item-titulo">' + (cfg.codigoNoTitulo && o.codigo ? '<span class="ds-tabela__codigo">' + destacar(o.codigo, ST.busca) + '</span>' : '') + destacar(o.titulo || '', ST.busca) + '</span>' +
         '<span class="acoes-menu-desc">' + (mob && !cfg.semCor ? '<span class="ds-seletor__chip-cor" style="background:' + corSegura(o.cor) + '"></span> ' : '') + esc(meta) + '</span></span>';
       if (mob) {
         return '<div class="' + cls + '" role="option" id="' + uid + '-m-opt-' + esc(id) + '" data-id="' + esc(id) + '" aria-selected="' + escolhido + '" aria-disabled="' + (desab && !escolhido) + '">' +
@@ -6385,7 +6383,7 @@ function plwPrepararDados() {
   if (cacheUnidadesPlano.length) { plwReidratar(); return; }
   google.script.run
     .withSuccessHandler(function(lista) {
-      cacheUnidadesPlano = (lista || []).map(function(u) { return { id: String(u.id).trim(), nome: u.nome, sigla: u.sigla, idPai: u.idPai ? String(u.idPai).trim() : null, idDirigente: String(u.idResponsavel || '') }; });
+      cacheUnidadesPlano = (lista || []).map(function(u) { return { id: String(u.id).trim(), nome: u.nome, sigla: u.rotulo, idPai: u.idPai ? String(u.idPai).trim() : null, idDirigente: String(u.idResponsavel || '') }; });
       plwReidratar();
     })
     .withFailureHandler(function(err) { showMessage('error', 'Erro ao carregar unidades', escapeHtml(err.message)); })
@@ -7785,19 +7783,26 @@ function detplVigencia(p) { return p.dataInicio && p.dataFim ? _isoParaBR(p.data
         <!-- Linha 1: Nome -->
         <div class="form-group">
           <label>Nome Completo *</label>
-          <input type="text" name="nome" class="form-control" required placeholder="Nome do servidor">
+          <input type="text" name="nome" class="ds-input" required placeholder="Nome do servidor">
+        </div>
+
+        <!-- CPF: só no cadastro manual (quem é da base já tem o da base) -->
+        <div class="form-group" id="user-linha-cpf">
+          <label for="input-user-cpf">CPF <span id="user-cpf-obrig">*</span><span class="material-symbols-outlined ds-info" tabindex="0" data-title="Reconhece a pessoa quando ela aparecer na base de servidores, sem duplicar o cadastro. Fica protegido e nunca é mostrado inteiro. Com a matrícula, não é preciso.">info</span></label>
+          <input type="text" id="input-user-cpf" class="ds-input" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-on-input="components_modal_usuario.14">
+          <small id="error-cpf" class="error-text hidden"></small>
         </div>
 
         <!-- Linha 2: Email e Telefone -->
         <div class="form-row">
           <div class="form-group">
             <label>Email *</label>
-            <input type="email" name="email" id="input-user-email" class="form-control" required placeholder="email@dominio.com" data-on-blur="components_modal_usuario.6">
+            <input type="email" name="email" id="input-user-email" class="ds-input" required placeholder="email@dominio.com" data-on-blur="components_modal_usuario.6">
             <small id="error-email" class="error-text hidden">Email já cadastrado ou inválido.</small>
           </div>
           <div class="form-group">
             <label>Telefone</label>
-            <input type="text" name="telefone" id="input-user-telefone" class="form-control" placeholder="(00) 00000-0000" data-on-input="components_modal_usuario.7" maxlength="15">
+            <input type="text" name="telefone" id="input-user-telefone" class="ds-input" placeholder="(00) 00000-0000" data-on-input="components_modal_usuario.7" maxlength="15">
           </div>
         </div>
 
@@ -7811,13 +7816,13 @@ function detplVigencia(p) { return p.dataInicio && p.dataFim ? _isoParaBR(p.data
         <div class="form-row" id="user-linha-siape-cargo">
           <div class="form-group">
             <label>Matrícula<span class="material-symbols-outlined user-info-ico" data-title="Só para quem consta na base de servidores: a lotação e o cargo passam a vir da base. Quem não consta fica sem matrícula, com a unidade informada abaixo.">info</span></label>
-            <input type="text" name="siape" id="input-user-siape" class="form-control" placeholder="Apenas números" maxlength="7" data-on-input="components_modal_usuario.8" data-on-blur="components_modal_usuario.9">
+            <input type="text" name="siape" id="input-user-siape" class="ds-input" placeholder="Apenas números" maxlength="7" data-on-input="components_modal_usuario.8" data-on-blur="components_modal_usuario.9">
             <small id="error-siape" class="error-text hidden"></small>
             <small id="info-siape" class="user-ajuda-text hidden"></small>
           </div>
           <div class="form-group" style="position: relative;">
             <label>Cargo / Função</label>
-            <input type="text" id="input-user-cargo-search" class="form-control" placeholder="Digite para buscar o cargo..." autocomplete="off">
+            <input type="text" id="input-user-cargo-search" class="ds-input" placeholder="Digite para buscar o cargo..." autocomplete="off">
             <input type="hidden" name="idCargo" id="input-user-cargo-value">
             <div id="user-cargo-suggestions" class="autocomplete-list hidden"></div>
             <span class="material-symbols-outlined input-icon-right hidden" id="user-cargo-clear-btn" data-on-click="components_modal_usuario.10">close</span>
@@ -7825,15 +7830,24 @@ function detplVigencia(p) { return p.dataInicio && p.dataFim ? _isoParaBR(p.data
         </div>
 
         <!-- Linha 4: Lotação (Autocomplete Unidade) -->
-        <div class="form-group" style="position: relative;" id="user-linha-lotacao">
+        <div class="form-group" id="user-linha-lotacao">
           <label>Lotação (Unidade) <span id="user-lotacao-obrig">*</span></label>
-          <input type="text" id="input-user-unidade-search" class="form-control" placeholder="Digite Sigla ou Nome da Unidade..." autocomplete="off">
+          <input type="text" id="input-user-unidade-search" class="ds-input" placeholder="Digite Sigla ou Nome da Unidade..." autocomplete="off">
           <input type="hidden" name="idUnidade" id="input-user-unidade-value" required>
 
           <!-- Lista Sugestões -->
           <div id="user-unidade-suggestions" class="autocomplete-list hidden"></div>
           <span class="material-symbols-outlined input-icon-right hidden" id="user-unidade-clear-btn" data-on-click="components_modal_usuario.11">close</span>
           <small id="error-unidade" class="error-text hidden">Informe a unidade de lotação.</small>
+        </div>
+
+        <!-- Atividade: só no cadastro manual; com a base, vem dela (D-262) -->
+        <div class="form-group" id="user-linha-atividade">
+          <label for="input-user-atividade-search">Atividade<span class="material-symbols-outlined ds-info" tabindex="0" data-title="O que a pessoa exerce na unidade. Se for uma atividade de autoridade, ela passa a dirigir a unidade.">info</span></label>
+          <input type="text" id="input-user-atividade-search" class="ds-input" placeholder="Digite para buscar a atividade..." autocomplete="off">
+          <input type="hidden" id="input-user-atividade-value">
+          <div id="user-atividade-suggestions" class="autocomplete-list hidden"></div>
+          <span class="material-symbols-outlined input-icon-right hidden" id="user-atividade-clear-btn" data-on-click="components_modal_usuario.15">close</span>
         </div>
 
         <!-- Linha 5: Papéis (Permissões) -->
@@ -7927,6 +7941,7 @@ function detplVigencia(p) { return p.dataInicio && p.dataFim ? _isoParaBR(p.data
 }
 .role-date-input:disabled { background: var(--ds-color-border); color: #aaa; cursor: not-allowed; }
 
+#user-linha-lotacao, #user-linha-atividade { position: relative; }   /* a lista de sugestões e o x se ancoram no campo */
 /* Autocomplete (Estilo compartilhado) */
 .autocomplete-list {
   position: absolute; top: 100%; left: 0; right: 0;
@@ -7938,7 +7953,6 @@ function detplVigencia(p) { return p.dataInicio && p.dataFim ? _isoParaBR(p.data
 .autocomplete-item { padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--ds-color-border); font-size: 0.9rem; }
 .autocomplete-item:hover { background-color: var(--ds-color-surface-2); }
 .autocomplete-item strong { color: var(--ds-primary-700); }
-.autocomplete-sub { display: block; font-size: 0.75rem; color: var(--ds-color-text-muted); }
 .input-icon-right { position: absolute; right: 10px; top: 35px; }
 
 /* Vínculos (leitura) */
@@ -7965,12 +7979,13 @@ let cropperUser = null;
 let fotoUserBase64 = null;
 let cacheUnidadesUser = [];
 let cachePapeisUser = [];
-let cacheCargosUser = [];
+let opcoesUser = { cargo: [], atividade: [] }; // [{ id, nome }] dos campos de busca com a mesma mecânica
 let lotacaoEditavelUser = true; // false = usuário ligado à base: lotação, cargo e matrícula só leitura
 // Ligação por matrícula (apiGetPessoaDaBasePorMatricula): última consulta { matricula, pessoa, erro }.
 let consultaMatriculaUser = null;
 let seqConsultaMatriculaUser = 0;
 let siapeOriginalUser = '';
+let temCpfUser = false; // a pessoa em edição já tem CPF gravado: campo vazio = não mexer
 let ligadoBaseUser = false; // matrícula confirmada nesta edição: cargo e lotação só leitura
 
 const MSG_MATRICULA_USER = {
@@ -7984,7 +7999,12 @@ const ERROS_CAMPO_USER = {
   'Este vínculo não está ativo na base de servidores.': 'siape',
   'Já existe um usuário para esta pessoa.': 'siape',
   'Informe a matrícula: só quem consta na base de servidores pode ser cadastrado.': 'siape',
-  'Informe a unidade de lotação.': 'unidade'
+  'Informe a unidade de lotação.': 'unidade',
+  'Informe o CPF.': 'cpf',
+  'CPF inválido.': 'cpf',
+  'Este CPF consta na base de servidores: informe a matrícula.': 'cpf',
+  'Já existe um usuário com este CPF.': 'cpf',
+  'Este CPF é de outra pessoa já cadastrada.': 'cpf'
 };
 
 function abrirModalUsuario() {
@@ -8002,9 +8022,10 @@ function abrirModalUsuario() {
   document.getElementById('preview-foto-user').classList.add('hidden');
   document.getElementById('placeholder-foto-user').classList.remove('hidden');
 
-  // Reseta Autocomplete Unidade e Cargo
+  // Reseta Autocomplete Unidade, Cargo e Atividade
   limparSelecaoUnidadeUser();
-  limparSelecaoCargoUser();
+  limparOpcaoUser('cargo');
+  limparOpcaoUser('atividade');
 
   // Carrega Dados (Unidade e Papéis)
   carregarDadosAuxiliaresUsuario();
@@ -8012,6 +8033,7 @@ function abrirModalUsuario() {
   // Reseta erros
   resetarErros();
   siapeOriginalUser = '';
+  aplicarCpfNoFormulario('');
   aplicarVinculosNoFormulario(true, []);
 
   document.getElementById('modal-novo-usuario').classList.remove('hidden');
@@ -8032,12 +8054,14 @@ function abrirModalEdicaoUsuario(idUsuario) {
   document.getElementById('preview-foto-user').classList.add('hidden');
   document.getElementById('placeholder-foto-user').classList.remove('hidden');
 
-  // Reseta Autocomplete Unidade e Cargo
+  // Reseta Autocomplete Unidade, Cargo e Atividade
   limparSelecaoUnidadeUser();
-  limparSelecaoCargoUser();
+  limparOpcaoUser('cargo');
+  limparOpcaoUser('atividade');
 
   // Reseta erros
   resetarErros();
+  aplicarCpfNoFormulario('');
   aplicarVinculosNoFormulario(true, []);
 
   document.getElementById('modal-novo-usuario').classList.remove('hidden');
@@ -8077,9 +8101,11 @@ function preencherFormularioUsuario(dados) {
   if (form.telefone.value) mascaraTelefone(form.telefone);
   form.siape.value = dados.siape || '';
   siapeOriginalUser = form.siape.value.trim();
+  aplicarCpfNoFormulario(dados.cpf || '');
 
   if (dados.idUnidade) selecionarUnidadeUser(dados.idUnidade, dados.unidadeTexto || dados.idUnidade);
-  if (dados.idCargo) selecionarCargoUser(dados.idCargo, dados.cargoNome || '');
+  if (dados.idCargo) selecionarOpcaoUser('cargo', dados.idCargo, dados.cargoNome || '');
+  if (dados.idAtividade) selecionarOpcaoUser('atividade', dados.idAtividade, dados.atividadeNome || '');
   aplicarVinculosNoFormulario(dados.lotacaoEditavel !== false, dados.vinculos || []);
 
   if (dados.fotoUrl) {
@@ -8104,6 +8130,21 @@ function aplicarPermissoesNoFormulario(permissoes) {
   });
 }
 
+// mascarado: o CPF gravado, só com os dígitos do meio ('' = não tem)
+function aplicarCpfNoFormulario(mascarado) {
+  temCpfUser = !!mascarado;
+  document.getElementById('input-user-cpf').value = '';
+  document.getElementById('input-user-cpf').placeholder = mascarado || '000.000.000-00';
+  document.getElementById('user-cpf-obrig').classList.toggle('hidden', temCpfUser);
+}
+
+function erroCpfUser(texto) {
+  const input = document.getElementById('input-user-cpf'), msg = document.getElementById('error-cpf');
+  msg.textContent = texto;
+  mostrarErroInput(input, msg, !!texto);
+  if (texto) input.focus();
+}
+
 // lotacaoEditavel=false: a base manda (só leitura). Mais de um vínculo: lista em leitura no lugar dos campos únicos.
 function aplicarVinculosNoFormulario(editavel, vinculos) {
   lotacaoEditavelUser = editavel;
@@ -8119,14 +8160,17 @@ function aplicarVinculosNoFormulario(editavel, vinculos) {
   document.getElementById('user-vinculos-leitura').classList.toggle('hidden', !varios);
   document.getElementById('user-linha-siape-cargo').classList.toggle('hidden', varios);
   document.getElementById('user-linha-lotacao').classList.toggle('hidden', varios);
+  document.getElementById('user-linha-atividade').classList.toggle('hidden', varios);
 
+  document.getElementById('user-linha-cpf').classList.toggle('hidden', !editavel);
+  document.getElementById('input-user-cpf').disabled = false;
   document.getElementById('input-user-siape').readOnly = !editavel;
   document.getElementById('input-user-cargo-search').disabled = !editavel;
+  document.getElementById('input-user-atividade-search').disabled = !editavel;
   document.getElementById('input-user-unidade-search').disabled = !editavel;
   document.getElementById('user-lotacao-obrig').classList.toggle('hidden', !editavel);
   if (!editavel) {
-    document.getElementById('user-cargo-clear-btn').classList.add('hidden');
-    document.getElementById('user-unidade-clear-btn').classList.add('hidden');
+    ['cargo', 'atividade', 'unidade'].forEach(c => document.getElementById('user-' + c + '-clear-btn').classList.add('hidden'));
   }
 }
 
@@ -8141,19 +8185,18 @@ function carregarDadosAuxiliaresUsuario(onReady) {
   inputUnidade.oninput = function() { filtrarUnidadeUser(this.value); };
   inputUnidade.onfocus = function() { if(this.value.length > 0) filtrarUnidadeUser(this.value); };
 
-  // Configura Autocomplete Cargo
-  const inputCargo = document.getElementById('input-user-cargo-search');
-  inputCargo.oninput = function() { filtrarCargoUser(this.value); };
-  inputCargo.onfocus = function() { if(this.value.length > 0) filtrarCargoUser(this.value); };
+  // Configura Autocomplete Cargo e Atividade
+  ['cargo', 'atividade'].forEach(campo => {
+    const input = document.getElementById('input-user-' + campo + '-search');
+    input.oninput = function() { filtrarOpcaoUser(campo, this.value); };
+    input.onfocus = function() { if(this.value.length > 0) filtrarOpcaoUser(campo, this.value); };
+  });
 
   // Fecha autocomplete ao clicar fora
   document.addEventListener('click', function(e) {
-    if(!e.target.closest('#user-unidade-suggestions') && !e.target.closest('#input-user-unidade-search')) {
-      document.getElementById('user-unidade-suggestions').classList.add('hidden');
-    }
-    if(!e.target.closest('#user-cargo-suggestions') && !e.target.closest('#input-user-cargo-search')) {
-      document.getElementById('user-cargo-suggestions').classList.add('hidden');
-    }
+    ['unidade', 'cargo', 'atividade'].forEach(c => {
+      if(!e.target.closest('#user-' + c + '-suggestions') && !e.target.closest('#input-user-' + c + '-search')) document.getElementById('user-' + c + '-suggestions').classList.add('hidden');
+    });
   });
 
   if (cacheUnidadesUser.length === 0 || cachePapeisUser.length === 0) {
@@ -8162,7 +8205,7 @@ function carregarDadosAuxiliaresUsuario(onReady) {
     google.script.run.withSuccessHandler(dados => {
       cacheUnidadesUser = dados.unidades;
       cachePapeisUser = dados.papeis;
-      cacheCargosUser = dados.cargos || [];
+      opcoesUser = { cargo: dados.cargos.map(c => ({ id: c.id, nome: c.cargo })), atividade: dados.atividades };
       renderizarPapeis(dados.papeis);
       if (typeof onReady === 'function') onReady();
     }).apiGetDadosCadastroUsuario();
@@ -8172,48 +8215,40 @@ function carregarDadosAuxiliaresUsuario(onReady) {
   }
 }
 
-// --- AUTOCOMPLETE CARGO (tabela CARGOS) ---
-function filtrarCargoUser(texto) {
-  const listaDiv = document.getElementById('user-cargo-suggestions');
+// --- AUTOCOMPLETE DE CARGO E DE ATIVIDADE (campo = 'cargo' | 'atividade') ---
+function filtrarOpcaoUser(campo, texto) {
+  const listaDiv = document.getElementById('user-' + campo + '-suggestions'), oculto = document.getElementById('input-user-' + campo + '-value');
   const termo = texto.toLowerCase();
 
   // Limpa valor oculto se usuário digitar algo novo
-  if (document.getElementById('input-user-cargo-value').value) {
-     document.getElementById('input-user-cargo-value').value = '';
-     document.getElementById('user-cargo-clear-btn').classList.add('hidden');
+  if (oculto.value) {
+    oculto.value = '';
+    document.getElementById('user-' + campo + '-clear-btn').classList.add('hidden');
   }
 
-  if (termo.length === 0) { listaDiv.classList.add('hidden'); return; }
-
-  const resultados = cacheCargosUser.filter(c => c.cargo.toLowerCase().includes(termo)).slice(0, 15);
-
+  const resultados = termo ? opcoesUser[campo].filter(o => o.nome.toLowerCase().includes(termo)).slice(0, 15) : [];
   listaDiv.innerHTML = '';
-  if (resultados.length === 0) {
-    listaDiv.classList.add('hidden'); return;
-  }
-
-  resultados.forEach(c => {
+  resultados.forEach(o => {
     const div = document.createElement('div');
     div.className = 'autocomplete-item';
-    div.innerHTML = `<strong>${escapeHtml(c.cargo)}</strong>`;
-    div.onclick = () => selecionarCargoUser(c.id, c.cargo);
+    div.innerHTML = `<strong>${escapeHtml(o.nome)}</strong>`;
+    div.onclick = () => selecionarOpcaoUser(campo, o.id, o.nome);
     listaDiv.appendChild(div);
   });
-  listaDiv.classList.remove('hidden');
+  listaDiv.classList.toggle('hidden', !resultados.length);
 }
 
-function selecionarCargoUser(id, nomeCargo) {
-  document.getElementById('input-user-cargo-search').value = nomeCargo;
-  document.getElementById('input-user-cargo-value').value = id;
-  document.getElementById('user-cargo-suggestions').classList.add('hidden');
-  document.getElementById('user-cargo-clear-btn').classList.remove('hidden');
+function selecionarOpcaoUser(campo, id, nome) {
+  document.getElementById('input-user-' + campo + '-search').value = nome;
+  document.getElementById('input-user-' + campo + '-value').value = id;
+  document.getElementById('user-' + campo + '-suggestions').classList.add('hidden');
+  document.getElementById('user-' + campo + '-clear-btn').classList.remove('hidden');
 }
 
-function limparSelecaoCargoUser() {
-  document.getElementById('input-user-cargo-search').value = '';
-  document.getElementById('input-user-cargo-value').value = '';
-  document.getElementById('user-cargo-clear-btn').classList.add('hidden');
-  document.getElementById('input-user-cargo-search').focus();
+function limparOpcaoUser(campo) {
+  document.getElementById('input-user-' + campo + '-search').value = '';
+  document.getElementById('input-user-' + campo + '-value').value = '';
+  document.getElementById('user-' + campo + '-clear-btn').classList.add('hidden');
 }
 
 // --- RENDERIZAÇÃO DE PAPÉIS ---
@@ -8289,7 +8324,7 @@ function filtrarUnidadeUser(texto) {
   resultados.forEach(u => {
     const div = document.createElement('div');
     div.className = 'autocomplete-item';
-    div.innerHTML = `<strong>${escapeHtml(u.sigla)}</strong> - ${escapeHtml(u.nome)}`;
+    div.innerHTML = `<span class="ds-tabela__codigo">${escapeHtml(u.sigla)}</span>${escapeHtml(u.nome)}`;
     div.onclick = () => selecionarUnidadeUser(u.id, `${u.sigla} - ${u.nome}`);
     listaDiv.appendChild(div);
   });
@@ -8321,6 +8356,11 @@ function mascaraTelefone(input) {
   input.value = v;
 }
 
+function mascaraCpf(input) {
+  input.value = input.value.replace(/\D/g, '').slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/, '$1-$2');
+  erroCpfUser('');
+}
+
 function mascaraSiape(input) {
   // Apenas números, max 7 (já no atributo maxlength)
   input.value = input.value.replace(/\D/g, "");
@@ -8329,7 +8369,7 @@ function mascaraSiape(input) {
 
 function resetarErros() {
   document.querySelectorAll('.error-text').forEach(el => el.classList.add('hidden'));
-  document.querySelectorAll('.form-control').forEach(el => el.classList.remove('input-error'));
+  document.querySelectorAll('#form-novo-usuario .ds-input').forEach(el => el.classList.remove('input-error'));
   document.getElementById('btn-salvar-user').disabled = false;
   document.getElementById('info-siape').classList.add('hidden');
   consultaMatriculaUser = null;
@@ -8419,23 +8459,25 @@ function descricaoLotacaoBaseUser(p) {
 // Matrícula confirmada: cargo e lotação vêm da base (só leitura, como em lotacaoEditavel = false).
 function aplicarLigacaoBaseUser() {
   ligadoBaseUser = true;
-  document.getElementById('input-user-cargo-search').disabled = true;
-  document.getElementById('input-user-unidade-search').disabled = true;
+  erroCpfUser('');
+  document.getElementById('input-user-cpf').disabled = true;
   document.getElementById('user-lotacao-obrig').classList.add('hidden');
-  document.getElementById('user-cargo-clear-btn').classList.add('hidden');
-  document.getElementById('user-unidade-clear-btn').classList.add('hidden');
-  document.getElementById('user-cargo-suggestions').classList.add('hidden');
-  document.getElementById('user-unidade-suggestions').classList.add('hidden');
+  ['cargo', 'atividade', 'unidade'].forEach(c => {
+    document.getElementById('input-user-' + c + '-search').disabled = true;
+    document.getElementById('user-' + c + '-clear-btn').classList.add('hidden');
+    document.getElementById('user-' + c + '-suggestions').classList.add('hidden');
+  });
   mostrarErroInput(document.getElementById('input-user-unidade-search'), document.getElementById('error-unidade'), false);
 }
 function liberarLigacaoBaseUser() {
   ligadoBaseUser = false;
   if (!lotacaoEditavelUser) return;
-  document.getElementById('input-user-cargo-search').disabled = false;
-  document.getElementById('input-user-unidade-search').disabled = false;
+  document.getElementById('input-user-cpf').disabled = false;
   document.getElementById('user-lotacao-obrig').classList.remove('hidden');
-  document.getElementById('user-cargo-clear-btn').classList.toggle('hidden', !document.getElementById('input-user-cargo-value').value);
-  document.getElementById('user-unidade-clear-btn').classList.toggle('hidden', !document.getElementById('input-user-unidade-value').value);
+  ['cargo', 'atividade', 'unidade'].forEach(c => {
+    document.getElementById('input-user-' + c + '-search').disabled = false;
+    document.getElementById('user-' + c + '-clear-btn').classList.toggle('hidden', !document.getElementById('input-user-' + c + '-value').value);
+  });
 }
 
 function mostrarErroInput(input, msgEl, mostrar) {
@@ -8510,6 +8552,9 @@ function handleSalvarNovoUsuario(e) {
 function prosseguirSalvarUsuario(form, btn, pessoa) {
   const siape = form.siape.value.trim();
   const idUnidade = document.getElementById('input-user-unidade-value').value;
+  const cpf = document.getElementById('input-user-cpf').value.trim();
+  const manual = lotacaoEditavelUser && (!siape || siape === siapeOriginalUser);   // matrícula nova liga à base, que traz o CPF
+  if (manual && (cpf ? cpf.length !== 14 : !temCpfUser)) { erroCpfUser(cpf ? 'CPF inválido.' : 'Informe o CPF.'); return; }
   if (!siape && !idUnidade && lotacaoEditavelUser) {
     mostrarErroInput(document.getElementById('input-user-unidade-search'), document.getElementById('error-unidade'), true);
     document.getElementById('input-user-unidade-search').focus();
@@ -8532,11 +8577,13 @@ function prosseguirSalvarUsuario(form, btn, pessoa) {
     email: form.email.value.trim(),
     telefone: form.telefone.value.trim(),
     siape: siape,
+    cpf: manual ? cpf : '',
     idCargo: document.getElementById('input-user-cargo-value').value || '',
     idUnidade: idUnidade,
     fotoBase64: fotoUserBase64,
     permissoes: permissoesSelecionadas
   };
+  if (manual) dados.idAtividade = document.getElementById('input-user-atividade-value').value;   // com a base, a atividade é a dela
 
   if (!pessoa) { enviarUsuario(dados, btn); return; }
   const lot = descricaoLotacaoBaseUser(pessoa);
@@ -8560,6 +8607,7 @@ function enviarUsuario(dados, btn) {
     const msg = String((err && err.message) || '');
     const campo = ERROS_CAMPO_USER[msg];
     if (campo === 'siape') { erroSiapeUser(msg); document.getElementById('input-user-siape').focus(); return; }
+    if (campo === 'cpf') { erroCpfUser(msg); return; }
     if (campo === 'unidade') {
       if (ligadoBaseUser) liberarLigacaoBaseUser();
       mostrarErroInput(document.getElementById('input-user-unidade-search'), document.getElementById('error-unidade'), true);
@@ -8587,10 +8635,12 @@ uiRegistrarAcoes('components_modal_usuario', {
   '7': function (event) { mascaraTelefone(this); },
   '8': function (event) { mascaraSiape(this); },
   '9': function (event) { consultarMatriculaUser(this); },
-  '10': function (event) { limparSelecaoCargoUser(); },
+  '10': function (event) { limparOpcaoUser('cargo'); document.getElementById('input-user-cargo-search').focus(); },
+  '15': function (event) { limparOpcaoUser('atividade'); document.getElementById('input-user-atividade-search').focus(); },
   '11': function (event) { limparSelecaoUnidadeUser(); },
   '12': function (event) { cancelarCrop(); },
-  '13': function (event) { confirmarCrop(); }
+  '13': function (event) { confirmarCrop(); },
+  '14': function (event) { mascaraCpf(this); }
 });
 </script>
     <!-- ARQUIVO: components_modal_prorrogacao.html -->
@@ -9317,7 +9367,7 @@ function unmOpcoes(semDescendentes) {
   }
   return estadoUnidades.itens.filter(function(i) { return i.cadastro.ativa && !fora[i.id]; }).map(_unmOpcao);
 }
-function _unmOpcao(i) { return { id: i.id, titulo: i.nome, codigo: i.sigla, tipo: '' }; }
+function _unmOpcao(i) { return { id: i.id, titulo: i.nome, codigo: i.codigo, tipo: '' }; }
 // Montados uma vez por modal desenhado.
 function unmIniciarSeletores() {
   var modal = unmEl('unm-modal');
@@ -9325,12 +9375,12 @@ function unmIniciarSeletores() {
   modal.dataset.montado = '1';
   unmSel = {};
   unmSel.superior = SeletorLista.criar({
-    containerId: 'unm-selsup', semGrupos: true, semCor: true, filtrosTipo: true, unico: true,
+    containerId: 'unm-selsup', semGrupos: true, semCor: true, codigoNoTitulo: true, filtrosTipo: true, unico: true,
     getOpcoes: function() { return unmOpcoes(true); }, getLimite: function() { return null; }, onChange: unmMudou,
     textos: { rotulo: 'Unidade superior', icone: 'apartment', ajuda: '', placeholder: 'Selecione a unidade superior', vazio: 'Nenhuma outra unidade ativa.', vazioBusca: ' nas unidades', chipsAria: 'Unidade superior escolhida', telaTitulo: 'Unidade superior', telaBusca: 'Buscar unidade', remover: 'Remover ' }
   });
   unmSel.sucessora = SeletorLista.criar({
-    containerId: 'unm-selsuc', semGrupos: true, semCor: true, filtrosTipo: true, unico: true,
+    containerId: 'unm-selsuc', semGrupos: true, semCor: true, codigoNoTitulo: true, filtrosTipo: true, unico: true,
     getOpcoes: function() { return unmOpcoes(false); }, getLimite: function() { return null; }, onChange: unmMudou,
     textos: { rotulo: 'Unidade sucessora', icone: 'apartment', ajuda: 'Quem assume o que era desta unidade: a série dos indicadores da sucessora continua a desta.', placeholder: 'Selecione a sucessora', vazio: 'Nenhuma outra unidade ativa.', vazioBusca: ' nas unidades', chipsAria: 'Unidade sucessora escolhida', telaTitulo: 'Unidade sucessora', telaBusca: 'Buscar unidade', remover: 'Remover ' }
   });
@@ -9438,7 +9488,7 @@ function unmSalvar() {
   UNM_CAMPOS.forEach(function(c) { dados[c[1]] = unmEl('unm-' + c[0]).value.trim(); });
   var mudouSucessora = unmUnidade && !unmUnidade.ativa && sucessora !== unmUnidade.idSucessora, liberar = uiTravarBotao(unmEl('unm-salvar'));
   var erro = function(err) { liberar(); showMessage('error', 'Erro', escapeHtml(err.message)); };
-  var gravou = function() { liberar(); unmSucesso(dados.nome); undCarregar(); };
+  var gravou = function() { liberar(); unmSucesso(dados.nome); undCarregar(); uiLerDicasUnidades(); };
   google.script.run.withFailureHandler(erro).withSuccessHandler(function() {
     if (!mudouSucessora) { gravou(); return; }
     google.script.run.withFailureHandler(erro).withSuccessHandler(gravou).apiDefinirSucessoraUnidade(unmUnidade.id, sucessora);
@@ -9465,7 +9515,7 @@ function unmTeclado(e) {
 </script>
 
     <!-- ARQUIVO: components_modal_auxiliar.html
-     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:campo-texto,contador,contexto,etapa-unica,sucesso]
+     Gerado de src/frontend/pages_modelo_modal.html por scripts/nova_tela.mjs. [modelo:modal componentes:campo-texto,contador,contexto,etapa-unica,interruptor,sucesso]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 
@@ -9510,6 +9560,10 @@ function unmTeclado(e) {
                   <span class="ds-contador"></span>
                 </div>
               </div>
+              <label class="ds-switch-linha ds-wizard__largo" id="aux-campo-autoridade">
+                <span class="ds-switch"><input type="checkbox" role="switch" id="aux-autoridade"><span class="ds-switch__trilho"></span></span>
+                <span>Autoridade da unidade <span class="material-symbols-outlined ds-info" tabindex="0" data-title="Quem ocupa esta atividade dirige a unidade. Se for a única pessoa assim nela, o sistema a sugere como dirigente.">info</span></span>
+              </label>
             </section>
           </form>
           </div>
@@ -9526,14 +9580,13 @@ function unmTeclado(e) {
   </div>
 
 <script>
-// O que é igual nas quatro tabelas auxiliares da base (Cargos, Jornadas, Funções e Atividades; D-247 a D-253): a leitura, as ações, os detalhes e o cadastro de um item. A lista é de cada página.
+// O que é igual nas três tabelas auxiliares da base (Cargos, Jornadas e Atividades; D-256, D-257 e D-260): a leitura, as ações, os detalhes e o cadastro de um item. A lista é de cada página.
 var AUX_DEF = {
   CARGOS: { um: 'cargo', o: 'o', codigo: 'Ex.: 701001', nome: 'Ex.: Administrador', itens: function() { return estadoCargos.itens; }, recarregar: function() { cgoCarregar(); } },
   JORNADAS: { um: 'jornada', o: 'a', horas: true, codigo: 'Ex.: 40', nome: 'Ex.: 40 horas semanais', itens: function() { return estadoJornadas.itens; }, recarregar: function() { jorCarregar(); } },
-  FUNCOES: { um: 'função', o: 'a', codigo: 'Ex.: FCC', nome: 'Ex.: Função de Coordenação de Curso', itens: function() { return estadoFuncoes.itens; }, recarregar: function() { fncCarregar(); } },
-  ATIVIDADES_FUNCAO: { um: 'atividade', o: 'a', codigo: 'Ex.: 120', nome: 'Ex.: Coordenador', itens: function() { return estadoAtividadesFuncao.itens; }, recarregar: function() { atvCarregar(); } }
+  ATIVIDADES_FUNCAO: { um: 'atividade', o: 'a', autoridade: true, codigo: 'Ex.: 120', nome: 'Ex.: Coordenador', itens: function() { return estadoAtividadesFuncao.itens; }, recarregar: function() { atvCarregar(); } }
 };
-var AUX_NOMES = { ALTERADO: 'Nome alterado à mão', VAZIO: 'Nome não definido' };   // o filtro Nome
+var AUX_NOME_VAZIO = 'Nome não definido';   // o filtro Nome
 var AUX_USOS = { EM_USO: 'Em uso', SEM_USO: 'Sem uso' };   // o filtro Uso
 
 // ---------- a lista: lê a tabela, com o esqueleto enquanto espera; a barra de detalhes aberta acompanha a releitura ----------
@@ -9549,9 +9602,8 @@ function auxCarregar(tabela, elTabela, chegou) {
   }).apiGetTabelaAuxiliar(tabela);
 }
 function _auxItem(x) {
-  return { id: x.id, codigo: x.codigo, nome: x.nome || UI_VAZIO, emUso: x.emUso, uso: x.emUso ? uiQtd(x.emUso, 'servidor', 'servidores') : AUX_USOS.SEM_USO, horasSemanais: x.horasSemanais, prazo: x.alteradoEm || x.criadoEm, cadastro: x,
-    situacaoNome: x.alterado ? AUX_NOMES.ALTERADO : x.nome ? '' : AUX_NOMES.VAZIO, situacaoUso: x.emUso ? AUX_USOS.EM_USO : AUX_USOS.SEM_USO,
-    avisos: x.alterado ? { nome: { tom: 'warning', texto: AUX_NOMES.ALTERADO + '. Na carga: ' + x.nomeCarga, curto: AUX_NOMES.ALTERADO } } : {} };
+  return { id: x.id, codigo: x.codigo, nome: x.nome || UI_VAZIO, emUso: x.emUso, uso: x.emUso ? uiQtd(x.emUso, 'servidor', 'servidores') : AUX_USOS.SEM_USO, horasSemanais: x.horasSemanais, autoridade: x.autoridade ? 'Sim' : 'Não', prazo: x.alteradoEm || x.criadoEm, cadastro: x,
+    situacaoNome: x.nome ? '' : AUX_NOME_VAZIO, situacaoUso: x.emUso ? AUX_USOS.EM_USO : AUX_USOS.SEM_USO };
 }
 function _auxAchar(tabela, id) { return AUX_DEF[tabela].itens().filter(function(i) { return i.id === String(id); })[0]; }
 
@@ -9560,7 +9612,6 @@ function auxAcoes(tabela, i) {
   var alvo = "('" + tabela + "', '" + i.id + "')";
   return [
     { icone: 'edit', rotulo: 'Editar', onclick: 'auxAbrir' + alvo, principal: true },
-    { icone: 'restart_alt', rotulo: 'Usar o nome da carga', onclick: 'auxUsarNomeDaCarga' + alvo, oculto: !i.cadastro.alterado },
     { icone: 'delete', rotulo: 'Excluir', onclick: 'auxExcluir' + alvo, oculto: !i.cadastro.excluivel, perigo: true }
   ];
 }
@@ -9569,10 +9620,6 @@ function _auxGravar(tabela, rota, args) {
   var r = google.script.run.withSuccessHandler(function() { esconderLoader(); AUX_DEF[tabela].recarregar(); })
     .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); });
   r[rota].apply(r, args);
-}
-function auxUsarNomeDaCarga(tabela, id) {
-  var c = _auxAchar(tabela, id).cadastro;
-  showConfirm('Usar o nome da carga?', '"' + escapeHtml(c.nome) + '" passa a se chamar "' + escapeHtml(c.nomeCarga) + '".', function() { _auxGravar(tabela, 'apiUsarNomeDaCarga', [tabela, id, c.ultimaAlteracao]); }, 'Usar');
 }
 function auxExcluir(tabela, id) {
   var i = _auxAchar(tabela, id), d = AUX_DEF[tabela];
@@ -9583,8 +9630,7 @@ function auxExcluir(tabela, id) {
 function auxMontarDetalhes(tabela, i, acoes) {
   var d = AUX_DEF[tabela], c = i.cadastro;
   return { codigo: i.codigo, nome: i.nome, selos: uiBadgeHTML(i.uso, 'neutral'), acoes: acoes,
-    corpo: (i.avisos.nome ? pnlSecao('', pnlAlerta(i.avisos.nome.curto)) : '')
-      + pnlSecao('Sobre ' + d.o + ' ' + d.um, pnlLinha('Código', i.codigo) + pnlLinha('Nome', c.nome) + pnlLinha('Nome na carga', c.nomeCarga) + (d.horas ? pnlLinha('Horas por semana', c.horasSemanais === null ? '' : String(c.horasSemanais)) : '') + pnlLinha('Em uso', uiQtd(i.emUso, 'servidor', 'servidores')))
+    corpo: pnlSecao('Sobre ' + d.o + ' ' + d.um, pnlLinha('Código', i.codigo) + pnlLinha('Nome', c.nome) + (d.horas ? pnlLinha('Horas por semana', c.horasSemanais === null ? '' : String(c.horasSemanais)) : '') + (d.autoridade ? pnlLinha('Autoridade da unidade', i.autoridade) : '') + pnlLinha('Em uso', uiQtd(i.emUso, 'servidor', 'servidores')))
       + pnlRegistro(c) };
 }
 
@@ -9620,15 +9666,16 @@ function auxAbrir(tabela, id) {
   auxEl('aux-contexto').textContent = auxItem ? (auxItem.codigo + ' ' + auxItem.nome).trim() : '';
   auxEl('aux-contexto').classList.toggle('hidden', !auxItem);
   auxEl('aux-campo-horas').classList.toggle('hidden', !d.horas);
+  auxEl('aux-campo-autoridade').classList.toggle('hidden', !d.autoridade);
   auxEl('aux-codigo').placeholder = d.codigo;
   auxEl('aux-nome').placeholder = d.nome;
   if (auxItem) {
     auxEl('aux-codigo').value = auxItem.codigo;
     auxEl('aux-nome').value = auxItem.nome;
     auxEl('aux-horas').value = auxItem.horasSemanais ? String(auxItem.horasSemanais).replace('.', ',') : '';
+    auxEl('aux-autoridade').checked = auxItem.autoridade === true;
   }
   auxEl('aux-codigo').disabled = !!auxItem && auxItem.codigoFixo;   // a carga reconhece o item por ele
-  auxEl('aux-horas').disabled = !!auxItem && auxItem.horasDaCarga === true;
   var modal = auxEl('aux-modal');
   modal.querySelectorAll('.ds-campo-rodape > .ds-help--error').forEach(function(e) { e.remove(); });   // só as do modal: o erro dos seletores é deles
   modal.querySelectorAll('.ds-input--error, .ds-textarea--error, .ds-select--error').forEach(function(c) { c.classList.remove('ds-input--error', 'ds-textarea--error', 'ds-select--error'); });
@@ -9713,6 +9760,7 @@ function auxSalvar() {
   if (!auxValidar()) return;
   var tabela = auxTabela, dados = { codigo: auxEl('aux-codigo').value.trim(), nome: auxEl('aux-nome').value.trim() }, liberar = uiTravarBotao(auxEl('aux-salvar'));
   if (AUX_DEF[tabela].horas) dados.horasSemanais = auxEl('aux-horas').value.trim();
+  if (AUX_DEF[tabela].autoridade) dados.autoridade = auxEl('aux-autoridade').checked;
   if (auxItem) { dados.id = auxItem.id; dados.ultimaAlteracao = auxItem.ultimaAlteracao; }
   google.script.run.withFailureHandler(function(err) { liberar(); showMessage('error', 'Erro', escapeHtml(err.message)); })
     .withSuccessHandler(function() { liberar(); auxSucesso(tabela, dados.nome); AUX_DEF[tabela].recarregar(); }).apiSalvarItemAuxiliar(tabela, dados);
@@ -9820,8 +9868,7 @@ var CRG_TABELAS = [
   { id: 'FUNCOES_OCUPADAS', rotulo: 'Funções ocupadas', campo: 'IT-SG-FUNCAO-OCUPADA', colunas: ['codigounidade'], exige: 'matricula', nome: /func/i },
   { id: 'SERVIDORES', rotulo: 'Servidores', campo: 'GR-MATRICULA', colunas: ['cpf', 'codigounidadelotacao', 'codigounidadeexercicio', 'codigocargo'], exige: 'matricula', nome: /servidor/i },
   { id: 'JORNADAS', rotulo: 'Jornadas', campo: 'IT-CO-JORNADA-TRABALHO', colunas: ['horassemanais'], exige: 'codigo', nome: /jornada/i },
-  { id: 'ATIVIDADES_FUNCAO', rotulo: 'Atividades', colunas: [], exige: 'codigo', nome: /atividade/i },
-  { id: 'FUNCOES', rotulo: 'Funções', campo: 'IT-NO-FUNCAO', colunas: [], exige: 'codigo', nome: /func/i }
+  { id: 'ATIVIDADES_FUNCAO', rotulo: 'Atividades', colunas: ['autoridade'], exige: 'codigo', nome: /atividade/i }
 ];
 // O que muda: [total da prévia, rótulo, lista de nomes, como cada linha aparece { texto, apoio }]; sem lista, só o número
 var CRG_MUDANCAS = [
@@ -9833,13 +9880,12 @@ var CRG_MUDANCAS = [
   ['unidadesNovas', 'Unidades novas', 'unidadesNovas', function(x) { return { texto: x.nome, apoio: _crgJunta(x.sigla, x.superior) }; }],
   ['unidadesAlteradas', 'Unidades alteradas', 'unidadesAlteradas', function(x) { return { texto: x.nome, apoio: x.antes === x.nome ? x.sigla : 'Antes: ' + x.antes }; }],
   ['unidadesInativadas', 'Unidades extintas', 'unidadesInativadas', function(x) { return { texto: x.nome, apoio: x.sigla }; }],
-  ['direcoesEncerradas', 'Direções encerradas', 'direcoesEncerradas', function(x) { return { texto: x.unidade, apoio: x.nome + (x.motivo === 'VINCULO' ? ' saiu da base' : ' deixou a função') }; }],
+  ['dirigentesQueMudam', 'Unidades que mudam de dirigente', 'dirigentesQueMudam', function(x) { return { texto: x.unidade, apoio: (x.antes || 'Sem dirigente') + ' → ' + (x.depois || 'Sem dirigente') }; }],
   ['funcoesSemServidor', 'Funções de quem não está na base', 'funcoesSemServidor', function(x) { return { texto: 'Matrícula ' + x.matricula, apoio: _crgJunta(x.funcao, x.unidade) }; }],
   ['servidoresAlterados', 'Servidores com dados alterados'], ['funcoesNovas', 'Funções novas'], ['funcoesEncerradas', 'Funções encerradas'], ['auxiliaresNovos', 'Cargos, jornadas e outros códigos novos'], ['auxiliaresAlterados', 'Cargos, jornadas e outros códigos alterados']
 ];
-// O que pede atenção, em âmbar, antes do que muda (D-248, D-249): [total, aviso (n) → texto, título da lista, lista, linha]
+// O que pede atenção, em âmbar, antes do que muda (D-248): [total, aviso (n) → texto, título da lista, lista, linha]
 var CRG_ATENCAO = [
-  ['nomesMantidos', function(n) { return uiQtd(n, 'nome alterado à mão será mantido', 'nomes alterados à mão serão mantidos') + ', mesmo diferente do que está no arquivo.'; }, 'Nomes alterados à mão', 'nomesMantidos', function(x) { return { texto: x.nome, apoio: 'No arquivo: ' + x.noArquivo, lado: _crgJunta(x.tabela, x.codigo) }; }],
   ['semNome', function(n) { return uiQtd(n, 'código ainda não tem nome e vai', 'códigos ainda não têm nome e vão') + ' aparecer como "' + UI_VAZIO + '".'; }, 'Códigos sem nome', 'semNome', function(x) { return { texto: x.tabela + ' ' + x.codigo, apoio: uiQtd(x.linhas, 'linha usa este código', 'linhas usam este código') }; }],
   ['unidadesMantidas', function(n) { return uiQtd(n, 'unidade não veio no arquivo, mas continua ativa: ainda tem servidores.', 'unidades não vieram no arquivo, mas continuam ativas: ainda têm servidores.'); }, 'Unidades que continuam', 'unidadesMantidas', function(x) { return { texto: x.nome, apoio: x.sigla }; }]
 ];
@@ -10165,7 +10211,6 @@ function _crgDesenharPrevia() {
 function _crgConfirmacaoHTML(p) {
   var n = p.totais, linhas = [['Servidores que entram', n.servidoresNovos + n.servidoresDeVolta], ['Servidores que saem', n.saidas], ['Pessoas que perdem o acesso', n.semAcesso], ['Mudam de unidade', n.mudancasDeUnidade], ['Unidades novas', n.unidadesNovas], ['Unidades extintas', n.unidadesInativadas]];
   return uiDadosHTML([{ rotulo: 'Origem', html: p.origem === 'SIAPE' ? 'SIAPE' : 'Planilha' }, { rotulo: 'Abrangência', html: p.completa ? 'Base inteira' : 'Só o que veio nos arquivos' }].concat(linhas.map(function(l) { return { rotulo: l[0], html: _fmtNumBR(l[1]) }; })))
-    + (n.nomesMantidos ? _crgAvisoHTML(CRG_ATENCAO[0][1](n.nomesMantidos), 'warning') : '')
     + (p.muitasSaidas ? _crgAvisoHTML('Saem ' + String(p.percentualSaidas).replace('.', ',') + ' % dos servidores ativos.', 'warning')
       + '<div class="ds-field"><label class="ds-switch-linha"><span class="ds-switch"><input type="checkbox" role="switch" id="crg-confirma-saidas" required><span class="ds-switch__trilho"></span></span><span>Confirmo as ' + _fmtNumBR(n.saidas) + ' saídas</span></label><div class="ds-campo-rodape"></div></div>' : '');
 }
@@ -10185,6 +10230,7 @@ function crgSalvar() {
     s.innerHTML = '<span class="material-symbols-outlined ds-wizard__sucesso-icone" aria-hidden="true">check</span><h3 class="ds-wizard__titulo">Carga gravada</h3>';
     crgEl('crg-modal').querySelector('.modal-card').appendChild(s);
     svdCarregar();
+    uiLerDicasUnidades();
     setTimeout(crgFechar, 1400);
   }).catch(function(err) { liberar(); showMessage('error', 'Erro', escapeHtml(err.message)); });
 }
@@ -11362,7 +11408,7 @@ function janConsultar(o) {
 }
 /**
  * Escolhe UM item numa lista com busca (uma pessoa, uma unidade): a lista fica à vista na janela e o botão só vale depois da escolha.
- * o: { titulo, contexto?, verbo, rotulo, opcoes: [{ id, titulo, meta? }] (à vista antes de buscar), buscar?(termo, chegou(lista)) (procura no servidor, a partir de 2 letras; sem ele, procura nas opcoes), aoEscolher(id, titulo) }
+ * o: { titulo, contexto?, verbo, rotulo, opcoes: [{ id, titulo, codigo? (cinza, antes do título), meta? }] (à vista antes de buscar), buscar?(termo, chegou(lista)) (procura no servidor, a partir de 2 letras; sem ele, procura nas opcoes), aoEscolher(id, titulo) }
  */
 var JAN_ESCOLHER_MAX = 50;   // linhas à vista; com mais, a busca é que acha
 function janEscolher(o) {
@@ -11392,7 +11438,7 @@ function janEscolher(o) {
   campo.addEventListener('input', function() {
     var termo = campo.value.trim(), seq = ++estado.seq;
     window.clearTimeout(espera);
-    if (!o.buscar) { mostrar(o.opcoes.filter(function(x) { return norm(x.titulo + ' ' + (x.meta || '')).indexOf(norm(termo)) > -1; })); return; }
+    if (!o.buscar) { mostrar(o.opcoes.filter(function(x) { return norm((x.codigo || '') + ' ' + x.titulo + ' ' + (x.meta || '')).indexOf(norm(termo)) > -1; })); return; }
     if (termo.length < 2) { inicio(); return; }
     espera = window.setTimeout(function() { o.buscar(termo, function(lista) { if (seq === estado.seq && campo.isConnected) mostrar(lista); }); }, 250);
   });
@@ -14144,12 +14190,20 @@ function uiMetaObservar(meta, dica) {
   meta.insertAdjacentHTML('beforeend', '<span class="ds-badge ds-badge--mais hidden" data-title="' + escapeHtml(dica) + '" aria-label="' + escapeHtml(dica) + '"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></span>');
   if (_uiMetaObs) _uiMetaObs.observe(meta);
 }
-/** Pastilha de responsável: servidor (USER) com ícone person e 1º + último nome; unidade com ícone apartment e nome inteiro;
- *  `adicionais` (lista de nomes) vira "+N" e entra na dica. */
-function uiRespHTML(nome, tipo, adicionais) {
+// Dica das unidades, por rótulo: { 'PROPLAN': 'Pró-Reitoria de Planejamento | Superior: Reitoria' }. Toda tela recebe do servidor só o rótulo (a sigla; D-261).
+var uiDicasUnidades = {};
+/** Lê as dicas: depois do login e depois do que muda unidades (cadastro, carga). */
+function uiLerDicasUnidades() {
+  google.script.run.withSuccessHandler(function(r) { uiDicasUnidades = r; }).withFailureHandler(function() {}).apiGetDicasUnidades();
+}
+/** Atributo que dá ao elemento a dica da unidade (o balão a busca em uiDicasUnidades ao abrir). */
+function uiUnidadeAttr(rotulo) { return ' data-unidade="' + escapeHtml(rotulo) + '"'; }
+/** Pastilha de responsável ou de unidade: servidor (USER) com ícone person e 1º + último nome; unidade com ícone apartment e a sigla, com o nome completo e a superior na dica;
+ *  `adicionais` (lista de nomes) vira "+N" e entra na dica; `dica` (opcional) toma o lugar da dica calculada. */
+function uiRespHTML(nome, tipo, adicionais, dica) {
   var completo = nome || 'Não definido', exib = nomeRespExibicao(completo, tipo), mais = (adicionais || []).length;
-  var dica = mais ? 'Principal: ' + completo + ' | Adicionais: ' + adicionais.join(', ') : (exib !== completo ? completo : '');
-  return '<span class="ds-resp" data-selo="resp"' + (dica ? ' data-title="' + escapeHtml(dica) + '"' : '') + '>'
+  dica = dica || (mais ? 'Principal: ' + completo + ' | Adicionais: ' + adicionais.join(', ') : (exib !== completo ? completo : ''));
+  return '<span class="ds-resp" data-selo="resp"' + (dica ? ' data-title="' + escapeHtml(dica) + '"' : tipo === 'USER' ? '' : uiUnidadeAttr(completo)) + '>'
     + '<span class="material-symbols-outlined" aria-hidden="true">' + (tipo === 'USER' ? 'person' : 'apartment') + '</span>'
     + escapeHtml(exib) + (mais ? ' <span class="ds-resp-mais">+' + mais + '</span>' : '') + '</span>';
 }
@@ -14582,7 +14636,7 @@ function uiPessoasDoEscopo(usuarios, escopo) {
 // rota de escrita feita nesse trecho síncrono prende o alvo até responder. Fluxos com etapa assíncrona antes
 // de gravar (consulta, confirmação) usam uiTravarBotao(btn) direto e chamam o liberar() devolvido.
 // Lista = rotas "escrita" de docs/referencia_rotas.md.
-var _UI_ROTAS_ESCRITA = new Set(['apiDecidirLancamentos', 'apiUsarNomeDaCarga', 'apiSalvarItemAuxiliar', 'apiExcluirItemAuxiliar', 'apiIniciarCarga', 'apiEnviarLoteCarga', 'apiConfirmarCarga', 'apiCancelarCarga', 'apiConfirmarDirigentes', 'apiEncerrarDirecao', 'apiDefinirSucessoraUnidade', 'apiTransferirPendencias', 'apiCancelarPlanoDeSaida', 'apiValidarResultado', 'apiValidarRegistroExecucao', 'apiCorrigirRegistroExecucao', 'apiExcluirRegistroExecucao', 'apiCorrigirResultado', 'apiExcluirResultado', 'apiSalvarTarefaElemento', 'apiConcluirTarefaElemento', 'apiReordenarTarefaElemento', 'apiExcluirTarefaElemento', 'apiSalvarEventoCalendario', 'apiCancelarEventoCalendario', 'apiAuthSair', 'apiAuthSolicitarCodigo', 'apiAuthVerificarCodigo', 'apiMarcarNotificacoes', 'apiSalvarConfigEmailNotificacoes', 'apiSalvarConfigNotificacoes', 'apiSalvarPreferenciaNotificacao', 'apiCancelarMensagemSistema', 'apiExcluirMensagemEnviada', 'apiExcluirMensagemSistema', 'apiLerMensagemSistema', 'apiPublicarMensagemSistema', 'apiSalvarMensagemSistema', 'apiSalvarConfigArmazenamento', 'apiSalvarLimitesArmazenamento', 'apiSalvarConfigAlertasNotificacoes', 'apiInativarUnidade', 'apiReativarUnidade', 'apiSalvarUnidade', 'apiAtualizarUsuarioCompleto', 'apiExcluirUsuario', 'apiExcluirUsuariosEmLote', 'apiSalvarNovoUsuarioCompleto', 'apiToggleAtivoUsuario', 'apiToggleAtivoUsuariosEmLote', 'apiAprovarUsuarioPendente', 'apiRecusarUsuarioPendente', 'apiSalvarConfigCadastroUsuarios', 'apiEscolherVinculo', 'apiAuthConfirmarPrimeiroAcesso', 'apiAuthPrimeiroAcesso', 'apiAtualizarPlano', 'apiSalvarPlano', 'apiExcluirPlano', 'apiProrrogarPlano', 'apiTramitarPlano', 'apiExcluirPlanoDefinitivo', 'apiFecharRevisao', 'apiSolicitarRevisaoPlano', 'apiCancelarSolicitacao', 'apiResponderSolicitacao', 'apiAprovarVinculoPlano', 'apiCancelarPropostaVinculo', 'apiResponderConvite', 'apiCancelarConvite', 'apiSairDoPlano', 'apiDesvincularVinculo', 'apiDispensarVinculoRecusado', 'apiExcluirVinculosOrfaos', 'apiPropoQuerVinculoSubordinado', 'apiResponderPropostaVinculoSubordinado', 'apiVincularASuperior', 'apiSalvarConfigGlobal', 'apiSalvarConfigPlano', 'apiAtualizarStatusApp', 'apiDesinstalarApp', 'apiInstalarApp', 'apiReordenarAppsPlano', 'apiIndicarParesAvaliacao', 'apiRemoverParIndicado', 'apiSalvarConfigAvaliacao', 'apiAlterarContribuicoesElementos', 'apiAtualizarElemento', 'apiReordenarElementos', 'apiRestaurarLayoutDiagrama', 'apiSalvarElemento', 'apiSalvarPosicoesDiagrama', 'apiAlternarColaboracaoElemento', 'apiCancelarSolicitacaoColaboracao', 'apiIndicarColaboradorElemento', 'apiResponderSolicitacaoColaboracao', 'apiSolicitarColaboracao', 'apiSalvarMetasPeriodo', 'apiRevisarItens', 'apiAtualizarIndicador', 'apiExcluirIndicador', 'apiExcluirMeta', 'apiSalvarIndicador', 'apiSalvarExecucaoEResultado', 'apiValidarResultado', 'apiExcluirElemento', 'apiReanexarIndicador', 'apiRestaurarItemPlano', 'apiAdicionarCausaConsequencia', 'apiAtualizarCausaConsequencia', 'apiExcluirCausaConsequencia', 'apiAtualizarRisco', 'apiExcluirRegistroTratamento', 'apiExcluirRisco', 'apiExcluirTratamento', 'apiSalvarRegistroTratamento', 'apiCorrigirRegistroTratamento', 'apiValidarRegistroTratamento', 'apiLancarProgressoPelaLista', 'apiSalvarRisco', 'apiSalvarTratamento', 'apiAdicionarTopicoALista', 'apiArquivarTopicoForum', 'apiCriarListaForum', 'apiCriarTopicoForum', 'apiEditarMensagemForum', 'apiEnviarMensagemForum', 'apiExcluirListaForum', 'apiExcluirMensagemForum', 'apiExcluirTopicoForum', 'apiFavoritarTopicoForum', 'apiFixarTopicoForum', 'apiMarcarTopicoLido', 'apiMarcarTopicoNaoLido', 'apiRemoverTopicoDaLista', 'apiRenomearListaForum', 'apiRenomearTopicoForum', 'apiReordenarCatalogoOpcoes', 'apiSalvarOpcaoCatalogo', 'apiSalvarConfigSistemaSecao', 'apiSalvarPreferenciaUsuario', 'apiAvaliarPlano', 'apiCancelarAvaliacao', 'apiRecorrerAvaliacao', 'apiResponderRecurso', 'apiSalvarRascunhoAvaliacao']);
+var _UI_ROTAS_ESCRITA = new Set(['apiDecidirLancamentos', 'apiSalvarItemAuxiliar', 'apiExcluirItemAuxiliar', 'apiIniciarCarga', 'apiEnviarLoteCarga', 'apiConfirmarCarga', 'apiCancelarCarga', 'apiEscolherDirigente', 'apiInformarAtividadeServidor', 'apiEncerrarDirecao', 'apiDefinirSucessoraUnidade', 'apiTransferirPendencias', 'apiCancelarPlanoDeSaida', 'apiValidarResultado', 'apiValidarRegistroExecucao', 'apiCorrigirRegistroExecucao', 'apiExcluirRegistroExecucao', 'apiCorrigirResultado', 'apiExcluirResultado', 'apiSalvarTarefaElemento', 'apiConcluirTarefaElemento', 'apiReordenarTarefaElemento', 'apiExcluirTarefaElemento', 'apiSalvarEventoCalendario', 'apiCancelarEventoCalendario', 'apiAuthSair', 'apiAuthSolicitarCodigo', 'apiAuthVerificarCodigo', 'apiMarcarNotificacoes', 'apiSalvarConfigEmailNotificacoes', 'apiSalvarConfigNotificacoes', 'apiSalvarPreferenciaNotificacao', 'apiCancelarMensagemSistema', 'apiExcluirMensagemEnviada', 'apiExcluirMensagemSistema', 'apiLerMensagemSistema', 'apiPublicarMensagemSistema', 'apiSalvarMensagemSistema', 'apiSalvarConfigArmazenamento', 'apiSalvarLimitesArmazenamento', 'apiSalvarConfigAlertasNotificacoes', 'apiInativarUnidade', 'apiReativarUnidade', 'apiSalvarUnidade', 'apiAtualizarUsuarioCompleto', 'apiExcluirUsuario', 'apiExcluirUsuariosEmLote', 'apiSalvarNovoUsuarioCompleto', 'apiToggleAtivoUsuario', 'apiToggleAtivoUsuariosEmLote', 'apiAprovarUsuarioPendente', 'apiRecusarUsuarioPendente', 'apiSalvarConfigCadastroUsuarios', 'apiEscolherVinculo', 'apiAuthConfirmarPrimeiroAcesso', 'apiAuthPrimeiroAcesso', 'apiAtualizarPlano', 'apiSalvarPlano', 'apiExcluirPlano', 'apiProrrogarPlano', 'apiTramitarPlano', 'apiExcluirPlanoDefinitivo', 'apiFecharRevisao', 'apiSolicitarRevisaoPlano', 'apiCancelarSolicitacao', 'apiResponderSolicitacao', 'apiAprovarVinculoPlano', 'apiCancelarPropostaVinculo', 'apiResponderConvite', 'apiCancelarConvite', 'apiSairDoPlano', 'apiDesvincularVinculo', 'apiDispensarVinculoRecusado', 'apiExcluirVinculosOrfaos', 'apiPropoQuerVinculoSubordinado', 'apiResponderPropostaVinculoSubordinado', 'apiVincularASuperior', 'apiSalvarConfigGlobal', 'apiSalvarConfigPlano', 'apiAtualizarStatusApp', 'apiDesinstalarApp', 'apiInstalarApp', 'apiReordenarAppsPlano', 'apiIndicarParesAvaliacao', 'apiRemoverParIndicado', 'apiSalvarConfigAvaliacao', 'apiAlterarContribuicoesElementos', 'apiAtualizarElemento', 'apiReordenarElementos', 'apiRestaurarLayoutDiagrama', 'apiSalvarElemento', 'apiSalvarPosicoesDiagrama', 'apiAlternarColaboracaoElemento', 'apiCancelarSolicitacaoColaboracao', 'apiIndicarColaboradorElemento', 'apiResponderSolicitacaoColaboracao', 'apiSolicitarColaboracao', 'apiSalvarMetasPeriodo', 'apiRevisarItens', 'apiAtualizarIndicador', 'apiExcluirIndicador', 'apiExcluirMeta', 'apiSalvarIndicador', 'apiSalvarExecucaoEResultado', 'apiValidarResultado', 'apiExcluirElemento', 'apiReanexarIndicador', 'apiRestaurarItemPlano', 'apiAdicionarCausaConsequencia', 'apiAtualizarCausaConsequencia', 'apiExcluirCausaConsequencia', 'apiAtualizarRisco', 'apiExcluirRegistroTratamento', 'apiExcluirRisco', 'apiExcluirTratamento', 'apiSalvarRegistroTratamento', 'apiCorrigirRegistroTratamento', 'apiValidarRegistroTratamento', 'apiLancarProgressoPelaLista', 'apiSalvarRisco', 'apiSalvarTratamento', 'apiAdicionarTopicoALista', 'apiArquivarTopicoForum', 'apiCriarListaForum', 'apiCriarTopicoForum', 'apiEditarMensagemForum', 'apiEnviarMensagemForum', 'apiExcluirListaForum', 'apiExcluirMensagemForum', 'apiExcluirTopicoForum', 'apiFavoritarTopicoForum', 'apiFixarTopicoForum', 'apiMarcarTopicoLido', 'apiMarcarTopicoNaoLido', 'apiRemoverTopicoDaLista', 'apiRenomearListaForum', 'apiRenomearTopicoForum', 'apiReordenarCatalogoOpcoes', 'apiSalvarOpcaoCatalogo', 'apiSalvarConfigSistemaSecao', 'apiSalvarPreferenciaUsuario', 'apiAvaliarPlano', 'apiCancelarAvaliacao', 'apiRecorrerAvaliacao', 'apiResponderRecurso', 'apiSalvarRascunhoAvaliacao']);
 var _uiTravaAlvo = null;
 function _uiTravaCss() {
   if (document.getElementById('ui-trava-css')) return;
@@ -16489,9 +16543,7 @@ function _renderizarTabela(planos) {
   tbody.innerHTML = '';
   planos.forEach(function(p) {
     var perm     = p.permissoes || {};
-    var iconResp = (p.tipoResponsavel === 'USER') ? 'person' : 'apartment';
     var sel      = estadoPlanos.selecionados.has(String(p.id));
-    var nAdic    = (p.respAdicionaisNomes || []).length;
     // plano na lixeira: o prazo de exclusão ocupa o lugar da vigência
     var prazoLixeira = pllLixeiraPrazoTexto(p);
     var vigencia = prazoLixeira ? '<span class="ds-help ds-help--error">' + escapeHtml(prazoLixeira) + '</span>' : ((p.anoInicio || '?') + '–' + (p.anoFim || '?'));
@@ -16505,21 +16557,11 @@ function _renderizarTabela(planos) {
       { icone: 'delete_forever', rotulo: 'Excluir definitivamente', onclick: "pllExcluirDefinitivo(" + p.id + ", '" + escapeJsAttr(p.nome) + "')", perigo: true, oculto: !(p.status === 'Excluído' && perm.excluirDefinitivo) }
     ], p.status === 'Excluído' ? { maxDireto: 0, titulo: p.nome } : { titulo: p.nome });
 
-    var nomeResp = p.nomeResponsavel || 'Não definido';
-    var nomeRespExib = nomeRespExibicao(nomeResp, p.tipoResponsavel);  // servidor: 1º e último nome (global, index.html)
     var nomes    = function(lista) { return lista.map(function(a) { return a.nome; }).join(', '); };
     var aceitas  = (p.partes || []).filter(function(a) { return !a.convite; });
     var convites = (p.partes || []).filter(function(a) { return a.convite; });
-    var tituloResp = (p.partes || []).length
-      ? [aceitas.length ? 'Partes: ' + nomes(aceitas) : '', convites.length ? (convites.length > 1 ? 'Convites pendentes: ' : 'Convite pendente: ') + nomes(convites) : ''].filter(Boolean).join(' | ')
-      : nAdic
-      ? 'Principal: ' + nomeResp + ' | Adicionais: ' + p.respAdicionaisNomes.join(', ')
-      : (nomeRespExib !== nomeResp ? nomeResp : '');
-    var respHtml = '<span class="ds-resp"' +
-      (tituloResp ? ' data-title="' + escapeHtml(tituloResp) + '"' : '') +
-      '><span class="material-symbols-outlined" aria-hidden="true">' + iconResp + '</span>' +
-      escapeHtml(nomeRespExib) +
-      (nAdic ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') + '</span>';
+    var dicaPartes = [aceitas.length ? 'Partes: ' + nomes(aceitas) : '', convites.length ? (convites.length > 1 ? 'Convites pendentes: ' : 'Convite pendente: ') + nomes(convites) : ''].filter(Boolean).join(' | ');
+    var respHtml = uiRespHTML(p.nomeResponsavel, p.tipoResponsavel, p.respAdicionaisNomes, dicaPartes);
 
     var progHtml = uiProgressoHTML(p.progresso, 'Média do % de conclusão dos elementos (cancelados fora)');
 
@@ -24359,7 +24401,7 @@ function indgTransferir(id) {
     var sel = document.getElementById('indg-pequeno-destino');
     if (!sel) return;
     sel.innerHTML = '<option value="">Escolha a unidade</option>' + lista.filter(function(u) { return u.ativa !== false && String(u.id) !== dono; }).map(function(u) {
-      return '<option value="' + escapeHtml(String(u.id)) + '">' + escapeHtml(u.sigla ? u.sigla + ' — ' + u.nome : u.nome) + '</option>';
+      return '<option value="' + escapeHtml(String(u.id)) + '">' + escapeHtml(u.rotulo === u.nome ? u.nome : u.rotulo + ' — ' + u.nome) + '</option>';
     }).join('');
   };
   if (indgUnidadesCache) return preencher(indgUnidadesCache);
@@ -25206,7 +25248,7 @@ let respostaSolicitacaoAtual = null;
     // O alvo pode ter saído do DOM durante o atraso (ex.: painel de configurações trocando de modo): sem isto o
     // balão aparecia preso no canto superior esquerdo (getBoundingClientRect de nó desconectado = 0,0).
     if (!el.isConnected) return;
-    const label = el.dataset.title || el.title;
+    const label = el.dataset.title || uiDicasUnidades[el.dataset.unidade] || el.title;   // pastilha de unidade: o nome completo e a superior
     if (!label) return;
     _alvo = el;
     tip.textContent = label;
@@ -25238,7 +25280,7 @@ let respostaSolicitacaoAtual = null;
   function alvoComTitle(e) {
     let alvo = e.target;
     if (alvo && alvo.nodeType === 3) alvo = alvo.parentElement; // nó de texto
-    return (alvo && typeof alvo.closest === 'function') ? alvo.closest('[data-title]') : null;
+    return (alvo && typeof alvo.closest === 'function') ? alvo.closest('[data-title], [data-unidade]') : null;
   }
 
   document.addEventListener('mouseenter', e => {
@@ -28836,7 +28878,7 @@ function abrirModalSolicitarColab(idElemento) {
 function _colabPopularSelectUnidade() {
   var sel = document.getElementById('colab-sol-unidade');
   sel.innerHTML = '<option value="">Selecione...</option>' + cacheUnidadesColab.map(function(u) {
-    return '<option value="' + u.id + '">' + escapeHtml(u.sigla || u.nome) + ' - ' + escapeHtml(u.nome) + '</option>';
+    return '<option value="' + u.id + '">' + escapeHtml(u.rotulo === u.nome ? u.nome : u.rotulo + ' - ' + u.nome) + '</option>';
   }).join('');
 }
 
@@ -29614,10 +29656,10 @@ function _avRenderizarTabela(planos) {
       var paresHTML = pares.qtd ? '<span class="avl-sinal"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Pares (' + pares.qtd + ')</span>' : '';
       cells =
         '<td class="avl-nowrap">' + catHTML + '</td>' +
-        '<td class="avl-nowrap">' + _avRespBadge(p) + '</td>' +
+        '<td class="avl-nowrap">' + uiRespHTML(p.responsavel, p.tipoResponsavel) + '</td>' +
         '<td class="avl-col-vig"><span class="avl-vig">' + escapeHtml(vig) + '</span></td>' +
         '<td><div class="avl-espera">' + diasHTML + '<div class="avl-sinais">' + autoHTML + paresHTML + '</div></div></td>';
-      meta = _avRespBadge(p) + '<span>' + escapeHtml(vig) + '</span>' + diasHTML + autoHTML;
+      meta = uiRespHTML(p.responsavel, p.tipoResponsavel) + '<span>' + escapeHtml(vig) + '</span>' + diasHTML + autoHTML;
     } else {
       var av = p.avaliacao;
       var notaHTML = av
@@ -29628,11 +29670,11 @@ function _avRenderizarTabela(planos) {
       else if (av && av.recursoResultado) recursoHTML = '<span class="avl-recurso">' + escapeHtml(av.recursoResultado) + '</span>';
       cells =
         '<td class="avl-nowrap">' + catHTML + '</td>' +
-        '<td class="avl-nowrap">' + _avRespBadge(p) + '</td>' +
+        '<td class="avl-nowrap">' + uiRespHTML(p.responsavel, p.tipoResponsavel) + '</td>' +
         '<td>' + notaHTML + '</td>' +
         '<td>' + (av ? '<div class="avl-avaliado"><span>' + escapeHtml(av.criadoEm) + '</span><small>por ' + escapeHtml(av.avaliadoPorNome) + '</small></div>' : uiVazioHTML()) + '</td>' +
         '<td>' + recursoHTML + '</td>';
-      meta = _avRespBadge(p) + notaHTML + (av ? '<span>' + escapeHtml(av.criadoEm) + '</span>' : '') + (p.recursoPendente || (av && av.recursoResultado) ? recursoHTML : '');
+      meta = uiRespHTML(p.responsavel, p.tipoResponsavel) + notaHTML + (av ? '<span>' + escapeHtml(av.criadoEm) + '</span>' : '') + (p.recursoPendente || (av && av.recursoResultado) ? recursoHTML : '');
     }
 
     var sel = estadoAvaliacao.selecionados.has(String(p.id));
@@ -29735,13 +29777,6 @@ function _avAtualizarBarraSelecao() {
   uiPaginaMedir(document.getElementById('page-avaliacao-planos'));
 }
 
-function _avRespBadge(p) {
-  var icon = (p.tipoResponsavel === 'USER') ? 'person' : 'apartment';
-  var nomeCompleto = p.responsavel || 'Não definido';
-  var nomeExib = nomeRespExibicao(nomeCompleto, p.tipoResponsavel);
-  return '<span class="ds-resp"' + (nomeExib !== nomeCompleto ? ' data-title="' + escapeHtml(nomeCompleto) + '"' : '') +
-    '><span class="material-symbols-outlined" aria-hidden="true">' + icon + '</span>' + escapeHtml(nomeExib) + '</span>';
-}
 
 // 2 diretas + ⋮ (components_acoes_linha.html): a 1ª ação e "Abrir plano" ficam na linha;
 // no mobile (<= 768px) o acoesLinhaHTML mostra só o ⋮ com todas as ações.
@@ -34181,7 +34216,7 @@ function updRecusar(id, nome) {
 </script>
 
        <!-- ARQUIVO: pages_servidores.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,busca,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:matricula=texto/texto;unidade=texto/badge;cargo=texto/texto;acesso=texto/cor ordem:matricula;unidade;cargo;acesso fixo:acesso ocultar:cargo;matricula]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,busca,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,responsavel,voltar colunas:matricula=texto/texto;cargo=texto/texto;acesso=texto/cor ordem:matricula;responsavel;cargo;acesso fixo:acesso ocultar:cargo;matricula]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-servidores" class="js-pagina ds-pagina hidden">
@@ -34269,7 +34304,7 @@ function updRecusar(id, nome) {
           </th>
           <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_servidores.17" data-achave="nome">Servidor<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <th data-ocultar="2"><button type="button" class="ds-th-ord" data-on-click="pages_servidores.17" data-achave="matricula">Matrícula<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
-          <th><button type="button" class="ds-th-ord" data-on-click="pages_servidores.17" data-achave="unidade">Unidade de exercício<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th><button type="button" class="ds-th-ord" data-on-click="pages_servidores.17" data-achave="resp">Unidade de exercício<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_servidores.17" data-achave="cargo">Cargo<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <th><button type="button" class="ds-th-ord" data-on-click="pages_servidores.17" data-achave="acesso">Acesso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
@@ -34312,7 +34347,7 @@ var svdDetalhesDados = {};   // por pessoa: { dados } | { erro }; lidos ao abrir
 // Uma linha por vínculo (a pessoa com dois vínculos aparece duas vezes)
 function _svdItem(r) {
   var a = SVD_ACESSO[r.acesso];
-  return { id: r.id, idPessoa: r.idPessoa, nome: r.nome, matricula: r.matricula || UI_VAZIO, idUnidade: r.idUnidade, unidade: r.unidade, siglaUnidade: r.siglaUnidade, cargo: r.cargo || UI_VAZIO, situacao: r.ativo ? 'Ativo' : 'Inativo',
+  return { id: r.id, idPessoa: r.idPessoa, nome: r.nome, matricula: r.matricula || UI_VAZIO, idUnidade: r.idUnidade, resp: r.unidade, respTipo: 'UNIDADE', nomeUnidade: r.nomeUnidade, atividadeManual: r.atividadeManual, idAtividadeManual: r.idAtividadeManual, aceitaAtividade: r.aceitaAtividade, cargo: r.cargo || UI_VAZIO, situacao: r.ativo ? 'Ativo' : 'Inativo',
     acesso: a[0], acessoTom: a[1], prazo: r.ultimoAcesso };
 }
 function _svdDataIso(br) { return br.split('/').reverse().join('-'); }
@@ -34452,7 +34487,14 @@ function _svdDepoisDeDesenhar() {
 }
 // As ações do item: na linha (hover e ⋮)
 function _svdAcoes(i) {
-  return [{ icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "svdDetalhes('" + i.id + "')", principal: true }];
+  return [{ icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "svdDetalhes('" + i.id + "')", principal: true }].concat(_svdAcoesAtividade(i));
+}
+// A atividade informada à mão (D-262): só em vínculo ativo, com unidade, sem atividade da base
+function _svdAcoesAtividade(i) {
+  return [
+    { icone: 'assignment', rotulo: i.idAtividadeManual ? 'Trocar atividade' : 'Informar atividade', onclick: "svdInformarAtividade('" + i.id + "')", oculto: !i.aceitaAtividade },
+    { icone: 'close', rotulo: 'Retirar atividade', onclick: "svdRetirarAtividade('" + i.id + "')", oculto: !i.idAtividadeManual, perigo: true }
+  ];
 }
 // Monta as linhas de pag a partir de inicio e as acrescenta ao fim do tbody
 function _svdAnexarLinhas(tbody, pag, inicio, colunas) {
@@ -34460,6 +34502,7 @@ function _svdAnexarLinhas(tbody, pag, inicio, colunas) {
     k += inicio;
     var acoes = acoesLinhaHTML('svd-' + i.id, _svdAcoes(i), { titulo: i.nome });
     var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';
+    var resp = i.resp ? uiRespHTML(i.resp, i.respTipo) : uiVazioHTML();   // campo vazio: "Não definido" na web; no celular a 3ª linha não o mostra
     var vigMob = '';
     vigMob = escapeHtml(i.prazo);
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
@@ -34480,7 +34523,7 @@ function _svdAnexarLinhas(tbody, pag, inicio, colunas) {
       + '</div></div></td>'
       + tdVig
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="2" data-col-extra="matricula">' + escapeHtml(i.matricula) + '</td>'
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="unidade">' + (i.unidade ? uiBadgeHTML(i.unidade, 'neutral') : uiVazioHTML()) + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + '</td>'
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1" data-col-extra="cargo">' + escapeHtml(i.cargo) + '</td>'
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="acesso">' + uiBadgeHTML(i.acesso, i.acessoTom) + '</td>'
       + celulaAcoes
@@ -34490,7 +34533,7 @@ function _svdAnexarLinhas(tbody, pag, inicio, colunas) {
     // 3ª linha do celular: só selos, iguais aos da web, e só o do alerta tem cor cheia. O 1º tem lugar garantido (o alerta ou o selo declarado em fixo:); o que não couber é da barra lateral de detalhes
     var metaItens = [];
     metaItens.push(uiBadgeHTML(i.acesso, i.acessoTom));
-    if (i.unidade) metaItens.push(uiBadgeHTML(i.siglaUnidade || i.unidade, 'neutral'));   // no celular, a sigla: o nome inteiro não cabe ao lado do acesso
+    if (i.resp) metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
   });
 }
@@ -34508,10 +34551,35 @@ function svdMenuFiltro(gatilho, campo, opcoes, titulo) {
 function svdFiltrar(campo, valor) { estadoServidores[campo] = valor; _svdVoltarAoInicio(); svdRender(); }
 function svdFiltrarUnidade() {
   var porId = {};
-  estadoServidores.itens.forEach(function(i) { if (i.idUnidade) porId[i.idUnidade] = i.unidade || UI_VAZIO; });
+  estadoServidores.itens.forEach(function(i) { if (i.idUnidade) porId[i.idUnidade] = i; });
   janEscolher({ titulo: 'Filtrar por unidade', rotulo: 'Unidade de exercício', verbo: 'Filtrar',
-    opcoes: Object.keys(porId).map(function(id) { return { id: id, titulo: porId[id] }; }).sort(function(a, b) { return a.titulo.localeCompare(b.titulo, 'pt-BR'); }),
-    aoEscolher: function(id, nome) { estadoServidores.nomeUnidade = nome; svdFiltrar('unidade', id); } });
+    opcoes: Object.keys(porId).map(function(id) { return { id: id, titulo: porId[id].nomeUnidade || porId[id].resp, codigo: porId[id].nomeUnidade && porId[id].nomeUnidade !== porId[id].resp ? porId[id].resp : '' }; }).sort(function(a, b) { return a.titulo.localeCompare(b.titulo, 'pt-BR'); }),
+    aoEscolher: function(id) { estadoServidores.nomeUnidade = porId[id].resp; svdFiltrar('unidade', id); } });
+}
+
+// ---- Atividade informada à mão (D-262) ----
+function _svdAchar(id) { return estadoServidores.itens.filter(function(x) { return x.id === String(id); })[0]; }
+function svdInformarAtividade(id) {
+  var i = _svdAchar(id);
+  mostrarLoader();
+  google.script.run
+    .withSuccessHandler(function(t) {
+      esconderLoader();
+      janEscolher({ titulo: i.idAtividadeManual ? 'Trocar atividade' : 'Informar atividade', contexto: i.nome + (i.resp ? ' · ' + i.resp : ''), rotulo: 'Atividade', verbo: i.idAtividadeManual ? 'Trocar' : 'Informar',
+        opcoes: t.itens.filter(function(a) { return a.id !== i.idAtividadeManual; }).map(function(a) { return { id: a.id, titulo: a.nome || UI_VAZIO, codigo: a.codigo }; }),
+        aoEscolher: function(idAtividade) { _svdGravarAtividade(i.id, idAtividade); } });
+    })
+    .withFailureHandler(_svdErro)
+    .apiGetTabelaAuxiliar('ATIVIDADES_FUNCAO');
+}
+function svdRetirarAtividade(id) {
+  var i = _svdAchar(id);
+  showConfirm('Retirar atividade?', '<strong>' + escapeHtml(i.nome) + '</strong> deixa de ter a atividade "' + escapeHtml(i.atividadeManual) + '". Se dirige a unidade por ela, deixa também de dirigir.', function() { _svdGravarAtividade(i.id, ''); }, 'Retirar');
+}
+function _svdErro(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); }
+function _svdGravarAtividade(id, idAtividade) {
+  mostrarLoader();
+  google.script.run.withSuccessHandler(function() { esconderLoader(); svdCarregar(); }).withFailureHandler(_svdErro).apiInformarAtividadeServidor(id, idAtividade);
 }
 
 // ---- Barra lateral de detalhes da pessoa (components_painel_detalhes.html) ----
@@ -34534,7 +34602,7 @@ function _svdMontarDetalhes(id) {
   m.corpo = pnlSecao('Sobre a pessoa', pnlLinha('CPF', d.cpf) + pnlLinha('E-mail', d.email) + pnlLinha('Último acesso', d.ultimoAcesso || 'Ainda não acessou'))
     + d.vinculos.map(function(v, n) {
       return pnlSecao(d.vinculos.length > 1 ? 'Vínculo ' + (n + 1) : 'Vínculo', pnlLinha('Situação', v.ativo ? v.situacao || 'Ativo' : 'Inativo') + pnlLinha('Matrícula', v.matricula) + pnlLinha('Cargo', v.cargo) + pnlLinha('Jornada', v.jornada)
-        + pnlLinha('Unidade de exercício', v.unidade) + (v.desde ? pnlLinha('Nela desde', v.desde) : '') + (v.funcao ? pnlLinha('Função', v.funcao) : '') + pnlLinha('Origem', { SIAPE: 'SIAPE', PLANILHA: 'Planilha', MANUAL: 'Cadastro manual' }[v.origem]));
+        + pnlLinhaUnidade('Unidade de exercício', v.unidade) + (v.desde ? pnlLinha('Nela desde', v.desde) : '') + (v.atividade ? pnlLinha('Atividade', v.atividade) + pnlLinha('Função', v.funcao) : '') + pnlLinha('Origem', { SIAPE: 'SIAPE', PLANILHA: 'Planilha', MANUAL: 'Cadastro manual' }[v.origem]));
     }).join('');
   return m;
 }
@@ -34543,7 +34611,7 @@ function _svdMontarDetalhes(id) {
 var SVD_ROTULOS = {
   nome: 'Servidor',
   matricula: 'Matrícula',
-  unidade: 'Unidade de exercício',
+  resp: 'Unidade de exercício',
   cargo: 'Cargo',
   acesso: 'Acesso',
   prazo: 'Último acesso'
@@ -34599,7 +34667,7 @@ uiRegistrarAcoes('pages_servidores', {
 </script>
 
        <!-- ARQUIVO: pages_unidades.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,alerta-linha,aviso-item,busca,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,responsavel,selecao,voltar colunas:funcao=texto/badge;estado=texto/cor ordem:responsavel;funcao;estado avisos:nome;responsavel ocultar:funcao]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,alerta-linha,aviso-item,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,responsavel,voltar colunas:atividade=texto/badge;estado=texto/cor ordem:responsavel;atividade;estado avisos:responsavel ocultar:atividade]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-unidades" class="js-pagina ds-pagina hidden">
@@ -34668,14 +34736,6 @@ uiRegistrarAcoes('pages_servidores', {
 
     </div>
 
-    <!-- Seleção em lote: substitui os filtros; as ações são as da linha (uma) ou só as que valem para todos (várias) -->
-    <div class="ds-filtros__selecao hidden" id="und-filtros-selecao">
-      <button type="button" class="ds-icon-action" data-on-click="pages_unidades.11" data-title="Cancelar seleção" aria-label="Cancelar seleção"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
-      <span class="ds-filtros__selecao-texto" id="und-selecao-texto">0</span>
-      <div class="ds-filtros__divisor"></div>
-      <button type="button" class="ds-icon-action" data-on-click="pages_unidades.12" data-title="Confirmar dirigentes" aria-label="Confirmar dirigentes"><span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span></button>
-    </div>
-
   </div>
 
   <!-- TABELA (as classes de seleção e de expansão entram por initUnidades, conforme os componentes da página) -->
@@ -34693,13 +34753,9 @@ uiRegistrarAcoes('pages_servidores', {
           <th class="ds-tabela__cab-acoes">
             <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="undListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
           </th>
-          <th class="ds-tabela__check">
-            <input type="checkbox" id="und-chk-todos" data-on-change="pages_unidades.16" aria-label="Selecionar todos">
-            <label for="und-chk-todos" class="ds-tabela__card" id="und-rotulo-todos">Selecionar tudo</label>
-          </th>
           <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_unidades.17" data-achave="nome">Unidade<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <th><button type="button" class="ds-th-ord" data-on-click="pages_unidades.17" data-achave="resp">Dirigente<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
-          <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_unidades.17" data-achave="funcao">Função<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_unidades.17" data-achave="atividade">Atividade<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <th><button type="button" class="ds-th-ord" data-on-click="pages_unidades.17" data-achave="estado">Situação<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
@@ -34730,7 +34786,7 @@ var UND_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-a
 // Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
 // Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
 var UND_GRAVIDADE = ['danger', 'warning', 'pending'];
-var UND_AVISO_ORDEM = ['nome', 'responsavel'];
+var UND_AVISO_ORDEM = ['responsavel'];
 function undAvisoCelula(i, col) {
   var a = i.avisos && i.avisos[col];
   return a ? '<div class="ds-aviso-item ' + UND_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
@@ -34754,28 +34810,28 @@ var estadoUnidades = {
   paginaAtual: 1, itensPorPagina: 10,
   qtdMobile: 20
 };
-var undSel = null;   // seleção de itens: comportamento único do design system (uiSelecaoLista)
-// A direção da unidade (direcaoSituacao, no servidor): rótulo, tom do selo e, quando falta confirmar, o botão da linha
+// A direção da unidade (direcaoSituacao, no servidor; D-259): rótulo, tom do selo e, quando o administrador precisa escolher, o botão da linha
 var UND_SITUACAO = {
-  CONFIRMADO: { rotulo: 'Confirmado', tom: 'success' },
-  SUGERIDO: { rotulo: 'A confirmar', tom: 'warning', acao: 'Confirmar', icone: 'how_to_reg' },
+  COM_DIRIGENTE: { rotulo: 'Com dirigente', tom: 'success' },
   EMPATE: { rotulo: 'Empate', tom: 'warning', acao: 'Escolher', icone: 'group' },
-  SEM_DIRIGENTE: { rotulo: 'Sem dirigente', tom: 'danger', acao: 'Indicar', icone: 'person_add' },
+  SEM_DIRIGENTE: { rotulo: 'Sem dirigente', tom: 'neutral' },
   INATIVA: { rotulo: 'Inativa', tom: 'neutral' }
 };
-var UND_NOMES = { ALTERADO: 'Nome alterado à mão', VAZIO: 'Nome não definido' };   // o filtro Nome
+var UND_NOME_VAZIO = 'Nome não definido';   // o filtro Nome
 var undHistorico = {};   // por unidade: { dados } | { erro }; os dirigentes anteriores, lidos ao abrir os detalhes
 
 // u = apiGetListaUnidades (o cadastro); d = apiGetDirigentes (só as ativas)
-function _undItem(u, d, nomes) {
-  var codigo = u.ativa ? d.situacao : 'INATIVA', s = UND_SITUACAO[codigo], quem = d && d.dirigente, avisos = {}, iguais = codigo === 'EMPATE' ? d.ocupantes.filter(function(o) { return o.funcao === d.ocupantes[0].funcao; }).length : 0;
-  if (iguais) avisos.responsavel = { tom: 'warning', texto: (iguais === 2 ? 'Duas' : iguais) + ' pessoas com a mesma função' };
+function _undItem(u, d, nomes, rotulos) {
+  var codigo = u.ativa ? d.situacao : 'INATIVA', s = UND_SITUACAO[codigo], quem = d && d.dirigente, avisos = {};
+  if (codigo === 'EMPATE') avisos.responsavel = { tom: 'warning', texto: d.autoridades + ' pessoas em atividade de autoridade' };
   else if (quem && !quem.temConta) avisos.responsavel = { tom: 'pending', texto: 'Ainda não acessou o sistema' };
-  if (u.nomeAlterado) avisos.nome = { tom: 'warning', texto: UND_NOMES.ALTERADO + '. Na carga: ' + u.nomeCarga, curto: UND_NOMES.ALTERADO };
-  return { id: u.id, nome: nomes[u.id], situacaoNome: u.nomeAlterado ? UND_NOMES.ALTERADO : u.nome ? '' : UND_NOMES.VAZIO, sigla: u.sigla, cadastro: u, situacao: codigo, estado: s.rotulo, estadoTom: s.tom, resp: quem ? quem.nome : '', respTipo: 'USER', idDirigente: quem ? quem.idPessoa : '', funcao: d ? d.funcao : '', prazo: d ? d.desde : '',
-    idSuperior: u.idPai, superior: nomes[u.idPai] || '', ocupantes: d ? d.ocupantes : [], avisos: avisos, alerta: s.acao ? { tom: s.tom, texto: s.rotulo, acao: s.acao, icone: s.icone } : null };
+  return { id: u.id, nome: nomes[u.id], situacaoNome: u.nome ? '' : UND_NOME_VAZIO, codigo: u.sigla ? u.rotulo : '', cadastro: u, situacao: codigo, estado: s.rotulo, estadoTom: s.tom, resp: quem ? quem.nome : '', respTipo: 'USER', idDirigente: quem ? quem.idPessoa : '', funcao: d ? d.funcao : '', atividade: d ? d.atividade : '', prazo: d ? d.desde : '', autoridades: d ? d.autoridades : 0,
+    idSuperior: u.idPai, superior: rotulos[u.idPai] || '', ocupantes: d ? d.ocupantes : [], avisos: avisos, alerta: s.acao ? { tom: s.tom, texto: s.rotulo, acao: s.acao, icone: s.icone } : null };
 }
 function _undAchar(id) { return estadoUnidades.itens.filter(function(x) { return x.id === String(id); })[0]; }
+
+// Onde só cabe texto corrido: duas unidades podem ter o mesmo nome
+function _undNomeCheio(i) { return (i.codigo ? i.codigo + ' — ' : '') + i.nome; }
 
 // Botão principal (dividido) e as ações da página
 function undMontarAcoes() {
@@ -34784,22 +34840,16 @@ function undMontarAcoes() {
 
 function initUnidades() {
   undMontarAcoes();
-  var tabela = document.getElementById('und-tabela');
-  tabela.classList.add('ds-tabela--selecao');
   estadoUnidades._rolagem = uiRolagemInfinita(document.getElementById('und-tabela-card'), function() {
     var itens = undConjunto().itens;
     if (window.innerWidth > 768 || estadoUnidades.qtdMobile >= itens.length) return;
     estadoUnidades.qtdMobile += 20;
     undRender(true);
   });
-  if (!undSel) undSel = uiSelecaoLista({ tabela: tabela, corpo: document.getElementById('und-tbody'), filtros: document.getElementById('und-filtros-normal'), selecao: document.getElementById('und-filtros-selecao'),
-    texto: document.getElementById('und-selecao-texto'), todos: document.getElementById('und-chk-todos'), rotuloTodos: document.getElementById('und-rotulo-todos'), caixas: '.js-und-chk', conjunto: undConjunto,
-  });
   uiAtalhosLista({
     pagina: document.getElementById('page-unidades'),
     corpo: document.getElementById('und-tbody'),
     busca: document.getElementById('und-search-wrap'),
-    sel: undSel,
     aoAbrir: function(id) { undDetalhes(id); }
   });
   undCarregar();
@@ -34813,10 +34863,10 @@ function undCarregar() {
   document.getElementById('und-tbody').innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '">' + esqueletoListaHTML('Carregando unidades…') + '</td></tr>';
   var chegou = function() {
     if (!cadastro || !direcoes || falhou) return;
-    var nomes = {}, porUnidade = {};
-    cadastro.forEach(function(u) { nomes[u.id] = u.nome || UI_VAZIO + ' (código ' + u.codigoUorg + ')'; });   // sem nome, só o código diz qual é
+    var nomes = {}, rotulos = {}, porUnidade = {};
+    cadastro.forEach(function(u) { rotulos[u.id] = u.rotulo; nomes[u.id] = u.nome || UI_VAZIO + ' (código ' + u.codigoUorg + ')'; });   // sem nome, só o código diz qual é
     direcoes.forEach(function(d) { porUnidade[d.idUnidade] = d; });
-    estadoUnidades.itens = cadastro.map(function(u) { return _undItem(u, porUnidade[u.id], nomes); });
+    estadoUnidades.itens = cadastro.map(function(u) { return _undItem(u, porUnidade[u.id], nomes, rotulos); });
     undRender();
     if (/^UNIDADE:/.test(pnlAlvo())) { pnlRedesenhar(); if (pnlAlvo()) _undLerHistorico(pnlAlvo().split(':')[1]); }   // a barra aberta acompanha a releitura
   };
@@ -34831,7 +34881,7 @@ function _undErroLista(err) {
 // Grava e relê a lista; o erro do servidor aparece como veio
 function _undGravar(rota, args) {
   mostrarLoader();
-  var r = google.script.run.withSuccessHandler(function() { esconderLoader(); undSel.limpar(); undCarregar(); })
+  var r = google.script.run.withSuccessHandler(function() { esconderLoader(); undCarregar(); })
     .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); });
   r[rota].apply(r, args);
 }
@@ -34849,7 +34899,7 @@ function _undPassa(i) {
   var e = estadoUnidades;
   var termo = e.busca.trim().toLowerCase();
   return [
-    !termo || i.nome.toLowerCase().indexOf(termo) > -1 || i.sigla.toLowerCase().indexOf(termo) > -1,
+    !termo || i.nome.toLowerCase().indexOf(termo) > -1 || i.codigo.toLowerCase().indexOf(termo) > -1,
     !e.superior || i.idSuperior === e.superior, !e.estado || i.estado === e.estado, !e.situacaoNome || i.situacaoNome === e.situacaoNome,
   ].every(Boolean);
 }
@@ -34885,7 +34935,7 @@ function undRender(anexar) {
   var pag;
   pag = mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);
   if (anexar && e._renderQtd) {
-    if (pag.length > e._renderQtd) { _undAnexarLinhas(tbody, pag, e._renderQtd, colunas); e._renderQtd = pag.length; _undDepoisDeDesenhar(); }
+    if (pag.length > e._renderQtd) { _undAnexarLinhas(tbody, pag, e._renderQtd, colunas); e._renderQtd = pag.length; }
     return;
   }
   if (!document.getElementById('und-pag')) document.getElementById('und-paginador').innerHTML = uiPaginadorRodapeHTML('und-pag', { tamanho: 'pages_unidades.13', anterior: 'pages_unidades.14', pagina: 'pages_unidades.20', proximo: 'pages_unidades.21' });
@@ -34915,28 +34965,22 @@ function undRender(anexar) {
     if (!nada && _undFiltrando()) vz = { icone: 'search_off', titulo: 'Nenhuma unidade encontrada', texto: 'Tente outros termos ou limpe os filtros.' };
     tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
     e._renderQtd = 0;
-    undSel.atualizar();
     return;
   }
   var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar)
   tbody.innerHTML = '';
   _undAnexarLinhas(tbody, pag, 0, colunas);
   e._renderQtd = pag.length;
-  _undDepoisDeDesenhar();
   uiSelosBrotar(tbody, selosAntes);
-}
-function _undDepoisDeDesenhar() {
-  undSel.atualizar();
 }
 // As ações do item: na linha (hover e ⋮)
 function _undAcoes(i) {
-  var ativa = i.situacao !== 'INATIVA';
+  var ativa = i.situacao !== 'INATIVA', escolhido = i.situacao === 'COM_DIRIGENTE' && i.autoridades > 1;   // com uma autoridade só, quem dirige sai da atividade: não há o que trocar
   return [
     { icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "undDetalhes('" + i.id + "')", principal: true },
     { icone: 'edit', rotulo: 'Editar', onclick: "unmAbrir('" + i.id + "')", principal: true },
-    { icone: 'restart_alt', rotulo: 'Usar o nome da carga', onclick: "undUsarNomeDaCarga('" + i.id + "')", oculto: !i.cadastro.nomeAlterado },
-    { icone: 'supervisor_account', rotulo: 'Trocar dirigente', onclick: "undEscolherDirigente('" + i.id + "')", oculto: i.situacao !== 'CONFIRMADO' },
-    { icone: 'person_remove', rotulo: 'Encerrar direção', onclick: "undEncerrarDirecao('" + i.id + "')", oculto: i.situacao !== 'CONFIRMADO', perigo: true },
+    { icone: 'supervisor_account', rotulo: 'Trocar dirigente', onclick: "undEscolherDirigente('" + i.id + "')", oculto: !escolhido },
+    { icone: 'person_remove', rotulo: 'Encerrar direção', onclick: "undEncerrarDirecao('" + i.id + "')", oculto: !escolhido, perigo: true },
     { icone: ativa ? 'block' : 'play_circle', rotulo: ativa ? 'Inativar' : 'Reativar', onclick: "undAlternarAtiva('" + i.id + "')", perigo: ativa }
   ];
 }
@@ -34944,7 +34988,6 @@ function _undAcoes(i) {
 function _undAnexarLinhas(tbody, pag, inicio, colunas) {
   pag.slice(inicio).forEach(function(i, k) {
     k += inicio;
-    var sel = undSel.tem(i.id);
     var acoes = acoesLinhaHTML('und-' + i.id, _undAcoes(i), { titulo: i.nome });
     var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';
     // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
@@ -34963,26 +35006,23 @@ function _undAnexarLinhas(tbody, pag, inicio, colunas) {
     // Item que pede uma ação: a última coluna vira célula de decisão (botão de pendência sempre visível + ⋮)
     if (i.alerta) celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-decisao ds-tabela__so-desktop">' + undBotaoAlerta(i) + acoesLinhaHTML('und-' + i.id, _undAcoes(i), { maxDireto: 0 }) + '</div>'
       + '<div class="ds-tabela__so-mobile"><div class="ds-celula-sobreposta"><div class="ds-celula-sobreposta__acoes">' + acoesLinhaHTML('und-m-' + i.id, [
-        { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "undResolver('" + i.id + "')", principal: true }
+        { icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "undEscolherDirigente('" + i.id + "')", principal: true }
       ].concat(_undAcoes(i)), { maxDireto: 0, titulo: i.nome }) + '</div></div></div></td>';
     var tr = document.createElement('tr');
     tr.classList.add('ds-linha-lista', 'ds-linha-clicavel');
     tr.dataset.id = i.id; tr.tabIndex = 0;
-    if (sel) tr.classList.add('is-selecionada');
     if (i.alerta) tr.classList.add('ds-linha--' + i.alerta.tom);
     var dicaNome = ' data-title="' + escapeHtml(i.nome) + '"';
     { tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "undCliqueLinha(event, '" + i.id + "')"); }
-    var celCheck = '<td class="ds-tabela__check"><input type="checkbox" class="js-und-chk" data-id="' + i.id + '" data-on-change="pages_unidades.19" data-achange0="' + i.id + '" aria-label="Selecionar item"' + (sel ? ' checked' : '') + '></td>';
     tr.innerHTML = ''
-      + celCheck
       + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + dicaNome + '>'
+      + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')
       + escapeHtml(i.nome) + '</div>'
-      + undAvisoCelula(i, 'nome')
       + '</div></div></td>'
       + tdVig
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop">' + resp + undAvisoCelula(i, 'responsavel') + '</td>'
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1" data-col-extra="funcao">' + (i.funcao ? uiBadgeHTML(i.funcao, 'neutral') : '') + '</td>'
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1" data-col-extra="atividade">' + (i.atividade ? uiBadgeHTML(i.atividade, 'neutral') : '') + '</td>'
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="estado">' + uiBadgeHTML(i.estado, i.estadoTom) + '</td>'
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
@@ -34991,7 +35031,7 @@ function _undAnexarLinhas(tbody, pag, inicio, colunas) {
     // 3ª linha do celular: só selos, iguais aos da web, e só o do alerta tem cor cheia. O 1º tem lugar garantido (o alerta ou o selo declarado em fixo:); o que não couber é da barra lateral de detalhes
     var metaItens = [];
     if (i.alerta) metaItens.push('<span class="ds-badge ' + UND_BADGE[i.alerta.tom] + '">' + escapeHtml(i.alerta.texto) + '</span>');
-    if (i.funcao) metaItens.push(uiBadgeHTML(i.funcao, 'neutral'));
+    if (i.atividade) metaItens.push(uiBadgeHTML(i.atividade, 'neutral'));
     if (!i.alerta) metaItens.push(uiBadgeHTML(i.estado, i.estadoTom));   // com alerta, o selo dele já diz a situação
     if (i.resp) metaItens.push(resp);
     uiMetaPreencher(tr, metaItens);
@@ -35000,7 +35040,6 @@ function _undAnexarLinhas(tbody, pag, inicio, colunas) {
 
 function undCliqueLinha(ev, id) {
   if (ev.target.closest('input, button, a')) return;
-  if (window.innerWidth <= 768) { undSel.cliqueMobile(id, function() { undDetalhes(id); }); return; }   // celular: toque abre; toque longo seleciona
   // Desktop: o clique abre os detalhes. Selecionar é pela caixa (ou Ctrl+A).
   undDetalhes(id);
 }
@@ -35012,51 +35051,29 @@ function undMenuFiltro(gatilho, campo, opcoes, titulo) {
 }
 function undFiltrar(campo, valor) { estadoUnidades[campo] = valor; _undVoltarAoInicio(); undRender(); }
 function undFiltrarSuperior() {
-  var nomes = {};
-  estadoUnidades.itens.forEach(function(i) { if (i.idSuperior) nomes[i.idSuperior] = i.superior; });
+  var superiores = {};
+  estadoUnidades.itens.forEach(function(i) { if (i.idSuperior) superiores[i.idSuperior] = _undAchar(i.idSuperior); });
   janEscolher({ titulo: 'Filtrar por unidade superior', rotulo: 'Unidade superior', verbo: 'Filtrar',
-    opcoes: Object.keys(nomes).map(function(id) { return { id: id, titulo: nomes[id] }; }).sort(function(a, b) { return a.titulo.localeCompare(b.titulo, 'pt-BR'); }),
-    aoEscolher: function(id, nome) { estadoUnidades.nomeSuperior = nome; undFiltrar('superior', id); } });
+    opcoes: Object.keys(superiores).map(function(id) { return { id: id, titulo: superiores[id].nome, codigo: superiores[id].codigo }; }).sort(function(a, b) { return a.titulo.localeCompare(b.titulo, 'pt-BR'); }),
+    aoEscolher: function(id) { estadoUnidades.nomeSuperior = superiores[id].cadastro.rotulo; undFiltrar('superior', id); } });
 }
 
-// ---- Dirigente: confirmar o sugerido pela função, escolher no empate, indicar ou trocar ----
-function undResolver(id) {
-  var i = _undAchar(id);
-  if (i.situacao !== 'SUGERIDO') { undEscolherDirigente(id); return; }
-  showConfirm('Confirmar dirigente?', '<strong>' + escapeHtml(i.resp) + '</strong> passa a responder por "' + escapeHtml(i.nome) + '".', function() {
-    _undGravar('apiConfirmarDirigentes', [[{ idUnidade: i.id, idPessoa: i.idDirigente }]]);
-  }, 'Confirmar');
-}
-// À vista, quem ocupa função na unidade; a busca acha qualquer pessoa com vínculo ativo
+// ---- Dirigente: sai da atividade; só se escolhe, entre as autoridades, na unidade com mais de uma (D-259) ----
 function undEscolherDirigente(id) {
-  var i = _undAchar(id), trocar = i.situacao === 'CONFIRMADO';
-  janEscolher({ titulo: trocar ? 'Trocar dirigente' : 'Indicar dirigente', contexto: i.nome, rotulo: 'Dirigente', verbo: trocar ? 'Trocar' : 'Indicar', buscar: janBuscarPessoas,
-    opcoes: i.ocupantes.filter(function(o) { return !trocar || o.idPessoa !== i.idDirigente; }).map(function(o) { return { id: o.idPessoa, titulo: o.nome, meta: o.funcao }; }),
-    aoEscolher: function(idPessoa) { _undGravar('apiConfirmarDirigentes', [[{ idUnidade: i.id, idPessoa: idPessoa }]]); } });
+  var i = _undAchar(id), trocar = i.situacao === 'COM_DIRIGENTE';
+  janEscolher({ titulo: trocar ? 'Trocar dirigente' : 'Escolher dirigente', contexto: _undNomeCheio(i), rotulo: 'Dirigente', verbo: trocar ? 'Trocar' : 'Escolher',
+    opcoes: i.ocupantes.filter(function(o) { return o.idPessoa !== i.idDirigente; }).map(function(o) { return { id: o.idPessoa, titulo: o.nome, meta: [o.atividade, o.funcao].filter(Boolean).join(' · ') }; }),
+    aoEscolher: function(idPessoa) { _undGravar('apiEscolherDirigente', [i.id, idPessoa]); } });
 }
-// Em lote só entra quem a função sugere: no empate e sem ninguém, a escolha é uma a uma
 function undEncerrarDirecao(id) {
   var i = _undAchar(id);
-  showConfirm('Encerrar direção?', '<strong>' + escapeHtml(i.resp) + '</strong> deixa de dirigir "' + escapeHtml(i.nome) + '". Enquanto ninguém dirigir a unidade, a aprovação dos planos dela espera, e a chefia e a avaliação sobem ao dirigente mais próximo.', function() {
+  showConfirm('Encerrar direção?', '<strong>' + escapeHtml(i.resp) + '</strong> deixa de dirigir "' + escapeHtml(_undNomeCheio(i)) + '". Enquanto ninguém dirigir a unidade, a aprovação dos planos dela espera, e a chefia e a avaliação sobem ao dirigente mais próximo.', function() {
     _undGravar('apiEncerrarDirecao', [i.id]);
   }, 'Encerrar');
 }
-function undLote() {
-  var todas = undSel.ids().map(_undAchar), sugeridas = todas.filter(function(i) { return i.situacao === 'SUGERIDO'; }), fora = todas.length - sugeridas.length;
-  if (!sugeridas.length) { showMessage('info', 'Nada a confirmar', 'Nenhuma das unidades escolhidas tem um dirigente sugerido.'); return; }
-  showConfirm('Confirmar ' + uiQtd(sugeridas.length, 'dirigente', 'dirigentes') + '?', 'Cada pessoa sugerida pela função passa a responder pela unidade.' + (fora ? ' ' + uiQtd(fora, 'unidade fica', 'unidades ficam') + ' de fora: já confirmada, em empate ou sem ninguém sugerido.' : ''), function() {
-    _undGravar('apiConfirmarDirigentes', [sugeridas.map(function(i) { return { idUnidade: i.id, idPessoa: i.idDirigente }; })]);
-  }, 'Confirmar');
-}
-function undUsarNomeDaCarga(id) {
-  var i = _undAchar(id);
-  showConfirm('Usar o nome da carga?', '"' + escapeHtml(i.nome) + '" passa a se chamar "' + escapeHtml(i.cadastro.nomeCarga) + '".', function() {
-    _undGravar('apiUsarNomeDaCarga', ['UNIDADES', i.id]);
-  }, 'Usar');
-}
 function undAlternarAtiva(id) {
   var i = _undAchar(id), ativa = i.situacao !== 'INATIVA';
-  showConfirm((ativa ? 'Inativar' : 'Reativar') + ' unidade?', '"' + escapeHtml(i.nome) + (ativa ? '" deixa de aparecer para novas atribuições. Os planos e as pessoas já ligados a ela continuam como estão.' : '" volta a aparecer para novas atribuições.'), function() {
+  showConfirm((ativa ? 'Inativar' : 'Reativar') + ' unidade?', '"' + escapeHtml(_undNomeCheio(i)) + (ativa ? '" deixa de aparecer para novas atribuições. Os planos e as pessoas já ligados a ela continuam como estão.' : '" volta a aparecer para novas atribuições.'), function() {
     _undGravar(ativa ? 'apiInativarUnidade' : 'apiReativarUnidade', [i.id]);
   }, ativa ? 'Inativar' : 'Reativar');
 }
@@ -35074,15 +35091,14 @@ function _undLerHistorico(id) {
 function _undMontarDetalhes(id) {
   var i = _undAchar(id), lido = undHistorico[id] || {}, h = lido.dados;
   if (!i) return null;   // saiu da lista: a barra fecha
-  var m = { codigo: i.sigla, nome: i.nome, selos: uiBadgeHTML(i.estado, i.estadoTom), acoes: (i.alerta ? [{ icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "undResolver('" + id + "')", principal: true }] : []).concat(_undAcoes(i)), corpo: '',
+  var m = { codigo: i.codigo, nome: i.nome, selos: uiBadgeHTML(i.estado, i.estadoTom), acoes: (i.alerta ? [{ icone: i.alerta.icone, rotulo: i.alerta.acao, onclick: "undEscolherDirigente('" + id + "')", principal: true }] : []).concat(_undAcoes(i)), corpo: '',
     erro: lido.erro ? { titulo: 'Não foi possível carregar os detalhes', tentar: function() { delete undHistorico[id]; pnlRedesenhar(); _undLerHistorico(id); } } : null };
   if (!h) return m;
-  var hoje = h.filter(function(x) { return !x.fim; })[0], antes = h.filter(function(x) { return x.fim; }), u = i.cadastro, sucessora = u.idSucessora && _undAchar(u.idSucessora), avisos = [i.avisos.nome, i.avisos.responsavel].filter(Boolean);
-  m.corpo = pnlSecao('', avisos.map(function(a) { return pnlAlerta(a.texto, a.tom === 'pending' ? 'espera' : ''); }).join(''))
-    + pnlSecao('Direção', (i.resp ? pnlResponsavel(i.resp, 'USER', hoje ? '' : 'Sugerido') : pnlLinha('Dirigente', '')) + (i.funcao ? pnlLinha('Função', i.funcao) : '') + (hoje ? pnlLinha('Desde', hoje.inicio) + pnlLinha('Confirmado por', hoje.por) : ''))
-    + pnlSecao('Quem ocupa função', pnlLista(i.ocupantes.map(function(o) { return pnlResponsavel(o.nome, 'USER', o.funcao, { apoio: 'Desde ' + o.desde }); })))
+  var hoje = h.filter(function(x) { return !x.fim; })[0], antes = h.filter(function(x) { return x.fim; }), u = i.cadastro, sucessora = u.idSucessora && _undAchar(u.idSucessora), aviso = i.avisos.responsavel;
+  m.corpo = pnlSecao('', aviso ? pnlAlerta(aviso.texto, aviso.tom === 'pending' ? 'espera' : '') : '')
+    + pnlSecao('Direção', (i.resp ? pnlResponsavel(i.resp, 'USER', '') : pnlLinha('Dirigente', '')) + (i.atividade ? pnlLinha('Atividade', i.atividade) + pnlLinha('Função', i.funcao) : '') + (hoje ? pnlLinha('Desde', hoje.inicio) : ''))
     + pnlSecao('Dirigentes anteriores', pnlLista(antes.map(function(x) { return pnlResponsavel(x.nome, 'USER', '', { apoio: 'De ' + x.inicio + ' a ' + x.fim }); })))
-    + pnlSecao('Sobre a unidade', pnlLinha('Unidade superior', i.superior) + (i.situacao === 'INATIVA' ? pnlLinha('Unidade sucessora', sucessora ? sucessora.nome : '') : '') + pnlLinha('Código UORG', u.codigoUorg) + pnlLinha('Código SIORG', u.codigoSiorg)
+    + pnlSecao('Sobre a unidade', pnlLinhaUnidade('Unidade superior', i.superior) + (i.situacao === 'INATIVA' ? pnlLinhaUnidade('Unidade sucessora', sucessora ? sucessora.cadastro.rotulo : '') : '') + pnlLinha('Código UORG', u.codigoUorg) + pnlLinha('Código SIORG', u.codigoSiorg)
       + pnlLinha('Telefone', u.telefone) + pnlLinha('E-mail', u.email))
     + pnlRegistro(u);
   return m;
@@ -35091,7 +35107,7 @@ function _undMontarDetalhes(id) {
 // ---- Ordenação (menu suspenso único do sistema: abrirMenuSelecao) ----
 var UND_ROTULOS = {
   nome: 'Unidade',
-  funcao: 'Função',
+  atividade: 'Atividade',
   estado: 'Situação',
   resp: 'Dirigente',
   prazo: 'Desde'
@@ -35127,7 +35143,7 @@ function undListaMenu() {
 
 uiRegistrarAcoes('pages_unidades', {
   '28': function () { uiFerramentasAlternar(this); },
-  '27': function () { undResolver(this.dataset.aclick0); },
+  '27': function () { undEscolherDirigente(this.dataset.aclick0); },
   '2': function () { undCarregar(); },
   '3': function () { uiBuscaAbrir(document.getElementById('und-search-wrap'), true); },
   '4': function () { estadoUnidades.busca = this.value; _undVoltarAoInicio(); document.getElementById('und-busca-limpar').classList.toggle('hidden', !this.value); undRender(); },
@@ -35136,23 +35152,19 @@ uiRegistrarAcoes('pages_unidades', {
   '7': function () { undFiltrar('superior', ''); },
   '8': function () { undMenuFiltro(this, 'estado', Object.keys(UND_SITUACAO).map(function(k) { return UND_SITUACAO[k].rotulo; }), 'Situação'); },
   '9': function () { undFiltrar('estado', ''); },
-  '10': function () { undMenuFiltro(this, 'situacaoNome', [UND_NOMES.ALTERADO, UND_NOMES.VAZIO], 'Nome'); },
+  '10': function () { undMenuFiltro(this, 'situacaoNome', [UND_NOME_VAZIO], 'Nome'); },
   '18': function () { undFiltrar('situacaoNome', ''); },
-  '11': function () { undSel.limpar(); },
-  '12': function () { undLote(); },
   '13': function () { estadoUnidades.itensPorPagina = Number(this.value); _undVoltarAoInicio(); undRender(); },
   '14': function () { estadoUnidades.paginaAtual--; undRender(); },
   '20': function () { estadoUnidades.paginaAtual = Number(this.value); undRender(); },
   '21': function () { estadoUnidades.paginaAtual++; undRender(); },
   '15': function () { undMenuOrdenar(this); },
-  '16': function () { undSel.todos(this.checked); },
-  '17': function () { undOrdenar(this.dataset.achave); },
-  '19': function () { undSel.alternar(this.dataset.achange0, this.checked); }
+  '17': function () { undOrdenar(this.dataset.achave); }
 });
 </script>
 
        <!-- ARQUIVO: pages_cargos.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,aviso-item,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:uso=texto/badge ordem:uso avisos:nome fixo:uso ocultar:nenhuma]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:uso=texto/badge ordem:uso fixo:uso ocultar:nenhuma]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-cargos" class="js-pagina ds-pagina hidden">
@@ -35256,26 +35268,11 @@ uiRegistrarAcoes('pages_unidades', {
 </div>
 
 <script>
-// Cargos da base: o que traduz o código que vem da carga. O que é igual nas quatro tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
-// classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
-var CGO_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };
-// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
-// Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
-var CGO_GRAVIDADE = ['danger', 'warning', 'pending'];
-var CGO_AVISO_ORDEM = ['nome'];
-function cgoAvisoCelula(i, col) {
-  var a = i.avisos && i.avisos[col];
-  return a ? '<div class="ds-aviso-item ' + CGO_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
-}
-function cgoAvisoMobile(i) {
-  var todos = CGO_AVISO_ORDEM.map(function(c) { return i.avisos[c]; }).filter(Boolean);
-  todos.sort(function(a, b) { return CGO_GRAVIDADE.indexOf(a.tom) - CGO_GRAVIDADE.indexOf(b.tom); });
-  return todos.length ? { tom: todos[0].tom, t: todos[0].curto || todos[0].texto } : null;
-}
+// Cargos da base: o que traduz o código que vem da carga. O que é igual nas três tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
 var estadoCargos = {
   itens: [],
   busca: '',
-  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOMES e AUX_USOS)
+  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOME_VAZIO e AUX_USOS)
   ordem: 'nome', dir: 'asc',
   paginaAtual: 1, itensPorPagina: 10,
   qtdMobile: 20
@@ -35406,12 +35403,8 @@ function _cgoAnexarLinhas(tbody, pag, inicio, colunas) {
     k += inicio;
     var acoes = acoesLinhaHTML('cgo-' + i.id, _cgoAcoes(i), { titulo: i.nome });
     var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';
-    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
-    var avisoMob = null;
-    avisoMob = cgoAvisoMobile(i);
     var vigMob = '';
     vigMob = escapeHtml(i.prazo);
-    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + CGO_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
@@ -35428,7 +35421,6 @@ function _cgoAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + dicaNome + '>'
       + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')
       + escapeHtml(i.nome) + '</div>'
-      + cgoAvisoCelula(i, 'nome')
       + '</div></div></td>'
       + tdVig
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="uso">' + uiBadgeHTML(i.uso, 'neutral') + '</td>'
@@ -35504,7 +35496,7 @@ uiRegistrarAcoes('pages_cargos', {
   '3': function () { uiBuscaAbrir(document.getElementById('cgo-search-wrap'), true); },
   '4': function () { estadoCargos.busca = this.value; _cgoVoltarAoInicio(); document.getElementById('cgo-busca-limpar').classList.toggle('hidden', !this.value); cgoRender(); },
   '5': function () { var i = document.getElementById('cgo-busca'); i.value = ''; estadoCargos.busca = ''; this.classList.add('hidden'); cgoRender(); i.focus(); },
-  '6': function () { cgoMenuFiltro(this, 'situacaoNome', [AUX_NOMES.ALTERADO, AUX_NOMES.VAZIO], 'Nome'); },
+  '6': function () { cgoMenuFiltro(this, 'situacaoNome', [AUX_NOME_VAZIO], 'Nome'); },
   '7': function () { cgoFiltrar('situacaoNome', ''); },
   '8': function () { cgoMenuFiltro(this, 'situacaoUso', [AUX_USOS.EM_USO, AUX_USOS.SEM_USO], 'Uso'); },
   '9': function () { cgoFiltrar('situacaoUso', ''); },
@@ -35518,7 +35510,7 @@ uiRegistrarAcoes('pages_cargos', {
 </script>
 
        <!-- ARQUIVO: pages_jornadas.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,aviso-item,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:horasSemanais=numero/texto;uso=texto/badge ordem:horasSemanais;uso avisos:nome fixo:uso ocultar:horasSemanais]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:horasSemanais=numero/texto;uso=texto/badge ordem:horasSemanais;uso fixo:uso ocultar:horasSemanais]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-jornadas" class="js-pagina ds-pagina hidden">
@@ -35623,26 +35615,11 @@ uiRegistrarAcoes('pages_cargos', {
 </div>
 
 <script>
-// Jornadas da base: o que traduz o código que vem da carga. O que é igual nas quatro tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
-// classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
-var JOR_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };
-// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
-// Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
-var JOR_GRAVIDADE = ['danger', 'warning', 'pending'];
-var JOR_AVISO_ORDEM = ['nome'];
-function jorAvisoCelula(i, col) {
-  var a = i.avisos && i.avisos[col];
-  return a ? '<div class="ds-aviso-item ' + JOR_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
-}
-function jorAvisoMobile(i) {
-  var todos = JOR_AVISO_ORDEM.map(function(c) { return i.avisos[c]; }).filter(Boolean);
-  todos.sort(function(a, b) { return JOR_GRAVIDADE.indexOf(a.tom) - JOR_GRAVIDADE.indexOf(b.tom); });
-  return todos.length ? { tom: todos[0].tom, t: todos[0].curto || todos[0].texto } : null;
-}
+// Jornadas da base: o que traduz o código que vem da carga. O que é igual nas três tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
 var estadoJornadas = {
   itens: [],
   busca: '',
-  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOMES e AUX_USOS)
+  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOME_VAZIO e AUX_USOS)
   ordem: 'nome', dir: 'asc',
   paginaAtual: 1, itensPorPagina: 10,
   qtdMobile: 20
@@ -35773,12 +35750,8 @@ function _jorAnexarLinhas(tbody, pag, inicio, colunas) {
     k += inicio;
     var acoes = acoesLinhaHTML('jor-' + i.id, _jorAcoes(i), { titulo: i.nome });
     var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';
-    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
-    var avisoMob = null;
-    avisoMob = jorAvisoMobile(i);
     var vigMob = '';
     vigMob = escapeHtml(i.prazo);
-    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + JOR_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
@@ -35795,7 +35768,6 @@ function _jorAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + dicaNome + '>'
       + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')
       + escapeHtml(i.nome) + '</div>'
-      + jorAvisoCelula(i, 'nome')
       + '</div></div></td>'
       + tdVig
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1" data-col-extra="horasSemanais">' + escapeHtml((i.horasSemanais === null || i.horasSemanais === undefined ? UI_VAZIO : String(i.horasSemanais))) + '</td>'
@@ -35873,7 +35845,7 @@ uiRegistrarAcoes('pages_jornadas', {
   '3': function () { uiBuscaAbrir(document.getElementById('jor-search-wrap'), true); },
   '4': function () { estadoJornadas.busca = this.value; _jorVoltarAoInicio(); document.getElementById('jor-busca-limpar').classList.toggle('hidden', !this.value); jorRender(); },
   '5': function () { var i = document.getElementById('jor-busca'); i.value = ''; estadoJornadas.busca = ''; this.classList.add('hidden'); jorRender(); i.focus(); },
-  '6': function () { jorMenuFiltro(this, 'situacaoNome', [AUX_NOMES.ALTERADO, AUX_NOMES.VAZIO], 'Nome'); },
+  '6': function () { jorMenuFiltro(this, 'situacaoNome', [AUX_NOME_VAZIO], 'Nome'); },
   '7': function () { jorFiltrar('situacaoNome', ''); },
   '8': function () { jorMenuFiltro(this, 'situacaoUso', [AUX_USOS.EM_USO, AUX_USOS.SEM_USO], 'Uso'); },
   '9': function () { jorFiltrar('situacaoUso', ''); },
@@ -35886,374 +35858,8 @@ uiRegistrarAcoes('pages_jornadas', {
 });
 </script>
 
-       <!-- ARQUIVO: pages_funcoes.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,aviso-item,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:uso=texto/badge ordem:uso avisos:nome fixo:uso ocultar:nenhuma]
-     A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
-     Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
-<div id="page-funcoes" class="js-pagina ds-pagina hidden">
-
-  <!-- HERO -->
-  <section class="ds-pagina__hero">
-    <div class="ds-pagina__titulo-linha">
-      <!-- Voltar de ROTA FIXA: leva sempre ao pai desta página na árvore do menu (aqui, Início), qualquer que seja o caminho de entrada. Nunca é calculado. Página raiz do menu não tem -->
-      <button type="button" class="ds-icon-action ds-pagina__voltar" data-voltar-fixo data-on-click="ui.chamar" data-chamada-click="navigate('home')" data-title="Voltar" aria-label="Voltar"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span></button>
-      <h1 class="ds-pagina__titulo" id="fnc-titulo">Funções</h1>
-    </div>
-  </section>
-
-  <!-- AÇÕES (irmãs do hero: o sticky só gruda dentro do próprio pai) -->
-  <div class="ds-pagina__acoes" id="fnc-hero-acoes">
-    <!-- Botão principal (dividido: ação + seta com as demais ações). Montado por uiAcoesPaginaMontar em initFuncoes -->
-    <span data-ui-acoes-principal></span>
-  </div>
-
-  <!-- ÁREA DE RESUMO: gráficos, números ou matriz acima da lista (.ds-resumo). Web: sempre aberta, os cartões empilham quando não cabem.
-       Celular: recolhida; o texto do resumo e a seta moram na barra de filtros (abaixo) e os cartões abrem abaixo dela (uiResumoAlternar).
-       O clique numa linha de distribuição aplica o filtro da barra (pílula com ✕); o desenho de dentro de cada cartão é da tela -->
-
-  <!-- FILTROS: normal OU seleção em lote (nunca os dois); o paginador fica sempre visível -->
-  <div class="ds-filtros ds-pagina__filtros" id="fnc-filtros-card">
-
-    <div class="ds-filtros__normal" id="fnc-filtros-normal">
-      <div class="ds-busca" id="fnc-search-wrap">
-        <button type="button" class="ds-icon-action" data-on-click="pages_funcoes.3" data-title="Buscar" aria-label="Buscar">
-          <span class="material-symbols-outlined" aria-hidden="true">search</span>
-        </button>
-        <div class="ds-busca__caixa hidden" id="fnc-search-caixa">
-          <span class="material-symbols-outlined ds-busca__icone" aria-hidden="true">search</span>
-          <input type="text" id="fnc-busca" class="ds-input ds-busca__input" placeholder="Buscar por código ou nome…" data-on-input="pages_funcoes.4" aria-label="Buscar por código ou nome">
-          <button type="button" id="fnc-busca-limpar" class="ds-busca__limpar hidden" data-on-click="pages_funcoes.5" data-title="Limpar busca" aria-label="Limpar busca">
-            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Filtros em lista suspensa: rótulo + seta; ativo vira o valor escolhido + "x" colado. Um .ds-filtro por critério -->
-      <div class="ds-filtro" data-filtro="situacaoNome">
-        <button type="button" class="ds-filtro__btn" id="fnc-filtro-btn-situacaoNome" data-on-click="pages_funcoes.6" aria-haspopup="menu" aria-expanded="false">
-          <span id="fnc-filtro-label-situacaoNome">Nome</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
-        </button>
-        <button type="button" class="ds-filtro__x hidden" id="fnc-filtro-x-situacaoNome" data-on-click="pages_funcoes.7" data-title="Remover filtro de nome" aria-label="Remover filtro de nome">
-          <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </button>
-      </div>
-      <div class="ds-filtro" data-filtro="situacaoUso">
-        <button type="button" class="ds-filtro__btn" id="fnc-filtro-btn-situacaoUso" data-on-click="pages_funcoes.8" aria-haspopup="menu" aria-expanded="false">
-          <span id="fnc-filtro-label-situacaoUso">Uso</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
-        </button>
-        <button type="button" class="ds-filtro__x hidden" id="fnc-filtro-x-situacaoUso" data-on-click="pages_funcoes.9" data-title="Remover filtro de uso" aria-label="Remover filtro de uso">
-          <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </button>
-      </div>
-
-    </div>
-
-  </div>
-
-  <!-- TABELA (as classes de seleção e de expansão entram por initFuncoes, conforme os componentes da página) -->
-  <div class="ds-tabela-wrap" id="fnc-tabela-card">
-    <table class="ds-tabela" id="fnc-tabela">
-      <thead>
-        <tr>
-          <!-- Celular: o botão de ordenar e "Selecionar tudo" substituem o cabeçalho -->
-          <th class="ds-tabela__ordenar">
-            <button type="button" class="ds-tabela__ordenar-btn" data-on-click="pages_funcoes.15" aria-haspopup="menu" aria-label="Ordenar">
-              <span id="fnc-ord-rotulo">Nome</span><span class="material-symbols-outlined" id="fnc-ord-seta" aria-hidden="true">arrow_upward</span>
-            </button>
-          </th>
-          <!-- Celular: modo de visualização (botão circular que abre os modos; mostra o ícone do modo atual) e ⋮ das opções da lista -->
-          <th class="ds-tabela__cab-acoes">
-            <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="fncListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
-          </th>
-          <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_funcoes.17" data-achave="nome">Função<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
-          <th><button type="button" class="ds-th-ord" data-on-click="pages_funcoes.17" data-achave="uso">Em uso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
-          <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
-          <th class="ds-col-sobreposta">
-            <div class="ds-th-ferramentas">
-              <button type="button" class="ds-th-ferramentas__rotulo ds-th-ord" data-on-click="pages_funcoes.17" data-achave="prazo">Atualizado em<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button>
-              <span class="ds-th-ferramentas__extras">
-                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_funcoes.15" data-title="Ordenar" aria-label="Ordenar" aria-haspopup="menu"><span class="material-symbols-outlined" aria-hidden="true">sort</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_funcoes.2" data-title="Atualizar" aria-label="Atualizar lista"><span class="material-symbols-outlined" aria-hidden="true">refresh</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Baixar"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
-                <button type="button" class="ds-icon-action ds-icon-action--sm" aria-disabled="true" data-title="Em breve" aria-label="Imprimir"><span class="material-symbols-outlined" aria-hidden="true">print</span></button>
-              </span>
-              <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="pages_funcoes.28" data-title="Opções da lista" aria-label="Opções da lista" aria-haspopup="true"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
-            </div>
-          </th>
-        </tr>
-      </thead>
-      <tbody id="fnc-tbody"></tbody>
-    </table>
-  </div>
-
-  <!-- PAGINADOR único do sistema: Exibir (10/20/50) à esquerda, "a–b de n" no centro, ‹ seletor de página › à direita. No celular a lista carrega ao rolar e ele some. A árvore pagina pelos itens de nível 0 (os filhos vão junto do pai). -->
-  <div id="fnc-paginador"></div>
-</div>
-
-<script>
-// Funções da base: o que traduz o código que vem da carga. O que é igual nas quatro tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
-// classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
-var FNC_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };
-// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
-// Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
-var FNC_GRAVIDADE = ['danger', 'warning', 'pending'];
-var FNC_AVISO_ORDEM = ['nome'];
-function fncAvisoCelula(i, col) {
-  var a = i.avisos && i.avisos[col];
-  return a ? '<div class="ds-aviso-item ' + FNC_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
-}
-function fncAvisoMobile(i) {
-  var todos = FNC_AVISO_ORDEM.map(function(c) { return i.avisos[c]; }).filter(Boolean);
-  todos.sort(function(a, b) { return FNC_GRAVIDADE.indexOf(a.tom) - FNC_GRAVIDADE.indexOf(b.tom); });
-  return todos.length ? { tom: todos[0].tom, t: todos[0].curto || todos[0].texto } : null;
-}
-var estadoFuncoes = {
-  itens: [],
-  busca: '',
-  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOMES e AUX_USOS)
-  ordem: 'nome', dir: 'asc',
-  paginaAtual: 1, itensPorPagina: 10,
-  qtdMobile: 20
-};
-function fncMontarAcoes() {
-  uiAcoesPaginaMontar(document.getElementById('page-funcoes'), 'pagina-funcoes', [{ icone: 'add', rotulo: 'Nova função', onclick: "auxAbrir('FUNCOES')", principal: true }]);
-}
-
-function initFuncoes() {
-  fncMontarAcoes();
-  estadoFuncoes._rolagem = uiRolagemInfinita(document.getElementById('fnc-tabela-card'), function() {
-    var itens = fncConjunto().itens;
-    if (window.innerWidth > 768 || estadoFuncoes.qtdMobile >= itens.length) return;
-    estadoFuncoes.qtdMobile += 20;
-    fncRender(true);
-  });
-  uiAtalhosLista({
-    pagina: document.getElementById('page-funcoes'),
-    corpo: document.getElementById('fnc-tbody'),
-    busca: document.getElementById('fnc-search-wrap'),
-    aoAbrir: function(id) { fncDetalhes(id); }
-  });
-  fncCarregar();
-}
-uiPuxarParaAtualizar('page-funcoes', function() { fncCarregar(); });
-
-function fncCarregar() {
-  auxCarregar('FUNCOES', document.getElementById('fnc-tabela'), function(itens) { estadoFuncoes.itens = itens; fncRender(); });
-}
-
-// o conjunto da lista: o que a tela mostra, inteiro (a seleção é dele, não da página nem das linhas já desenhadas); chave = o que o define
-function fncConjunto() {
-  var e = estadoFuncoes, itens = _fncFiltrados();
-  var chave = [];
-  chave.push(e.busca);
-  chave.push(e.situacaoNome, e.situacaoUso);
-  return { itens: itens, ids: itens.map(function(i) { return i.id; }), chave: chave.join('|') };
-}
-// o item passa na aba, na busca e nos filtros aplicados?
-function _fncPassa(i) {
-  var e = estadoFuncoes;
-  var termo = e.busca.trim().toLowerCase();
-  return [
-    !termo || i.nome.toLowerCase().indexOf(termo) > -1 || i.codigo.toLowerCase().indexOf(termo) > -1,
-    !e.situacaoNome || i.situacaoNome === e.situacaoNome, !e.situacaoUso || i.situacaoUso === e.situacaoUso,
-  ].every(Boolean);
-}
-function _fncFiltrados() {
-  var e = estadoFuncoes;
-  var k = e.ordem, f = e.dir === 'asc' ? 1 : -1, valor = function(i) { return k === 'prazo' ? i.prazo.split('/').reverse().join('-') : k === 'uso' ? i.emUso : i[k]; };
-  return e.itens.filter(_fncPassa).sort(function(a, b) { var x = valor(a), y = valor(b); return (typeof x === 'number' || typeof y === 'number' ? (x || 0) - (y || 0) : String(x).localeCompare(String(y), 'pt-BR')) * f; });
-}
-// há busca ou filtro aplicado (decide a mensagem do vazio e o Reorganizar)
-function _fncFiltrando() {
-  var e = estadoFuncoes;
-  return [
-    e.busca,
-    e.situacaoNome, e.situacaoUso,
-  ].some(Boolean);
-}
-// volta à 1ª página (paginador) e ao 1º lote do celular: toda mudança de aba, busca, filtro, exercício ou tamanho de página passa por aqui
-function _fncVoltarAoInicio() {
-  estadoFuncoes.paginaAtual = 1;
-  estadoFuncoes.qtdMobile = 20;
-}
-
-// ---- Lista ----
-// anexar (rolagem infinita do celular): só acrescenta o lote novo ao fim do tbody; redesenhá-lo apagaria as linhas à vista e jogaria a rolagem para o início
-function fncRender(anexar) {
-  var e = estadoFuncoes, tbody = document.getElementById('fnc-tbody');
-  var todos = fncConjunto().itens, nada = !e.itens.length;
-  var total;
-  total = todos.length;
-  var colunas = document.querySelectorAll('#fnc-tabela thead th').length;
-  // Celular: sem paginador, carrega ao rolar (uiRolagemInfinita); desktop: página a página
-  var mobile = window.innerWidth <= 768;
-  var pag;
-  pag = mobile ? todos.slice(0, e.qtdMobile) : uiPaginarLista(todos, e);
-  if (anexar && e._renderQtd) {
-    if (pag.length > e._renderQtd) { _fncAnexarLinhas(tbody, pag, e._renderQtd, colunas); e._renderQtd = pag.length; _fncDepoisDeDesenhar(); }
-    return;
-  }
-  if (!document.getElementById('fnc-pag')) document.getElementById('fnc-paginador').innerHTML = uiPaginadorRodapeHTML('fnc-pag', { tamanho: 'pages_funcoes.13', anterior: 'pages_funcoes.14', pagina: 'pages_funcoes.20', proximo: 'pages_funcoes.21' });
-  uiPaginadorRodapeAtualizar('fnc-pag', e, total);
-  // Paginador: só quando há o que paginar (total acima do menor tamanho de página) e fora do celular
-  var semPaginador = nada || total <= 10 || mobile;
-  document.getElementById('fnc-paginador').classList.toggle('hidden', semPaginador);
-  Array.prototype.forEach.call(document.querySelectorAll('#fnc-tabela [data-achave]'), function(th) {
-    th.querySelector('.ds-th-ord__icone').textContent = e.ordem === th.dataset.achave ? (e.dir === 'asc' ? 'arrow_upward' : 'arrow_downward') : '';
-  });
-  [['situacaoNome', 'Nome'], ['situacaoUso', 'Uso']].forEach(function(f) {
-    document.getElementById('fnc-filtro-btn-' + f[0]).classList.toggle('ds-filtro__btn--ativo', !!e[f[0]]);
-    document.getElementById('fnc-filtro-label-' + f[0]).textContent = e[f[0]] || f[1];
-    document.getElementById('fnc-filtro-x-' + f[0]).classList.toggle('hidden', !e[f[0]]);
-    document.getElementById('fnc-filtro-btn-' + f[0]).disabled = !e.itens.some(function(i) { return i[f[0]]; }) && !e[f[0]];
-  });
-  uiPaginaMedir(document.getElementById('page-funcoes'));   // o cabeçalho da tabela gruda logo abaixo da barra de filtros, com ou sem abas
-  // A barra de filtros NUNCA some: sem o que filtrar, busca/filtros/modos ficam desabilitados (apagados) e o botão secundário segue habilitado.
-  // Um controle com valor aplicado continua habilitado, para o usuário poder limpá-lo.
-  var base = e.itens;
-  document.querySelector('#fnc-search-wrap > .ds-icon-action').disabled = !base.length && !e.busca;
-  document.getElementById('fnc-busca').disabled = !base.length && !e.busca;
-  if (nada || !pag.length) {
-    // Estado vazio (ícone + mensagem + linha secundária, sem botão), sempre com o cabeçalho da tabela. Uma mensagem por causa:
-    // nada cadastrado / aba sem itens / busca ou filtro sem resultado
-    var vz = { icone: 'military_tech', titulo: 'Nenhuma função cadastrada', texto: 'Crie uma função ou traga a base da instituição em Servidores.' };
-    if (!nada && _fncFiltrando()) vz = { icone: 'search_off', titulo: 'Nenhuma função encontrada', texto: 'Tente outros termos ou limpe os filtros.' };
-    tbody.innerHTML = '<tr class="ds-tabela__msg"><td colspan="' + colunas + '"><div class="ds-vazio"><span class="material-symbols-outlined ds-vazio__icone" aria-hidden="true">' + vz.icone + '</span><p class="ds-vazio__titulo">' + escapeHtml(vz.titulo) + '</p><p class="ds-vazio__texto">' + escapeHtml(vz.texto) + '</p></div></td></tr>';
-    e._renderQtd = 0;
-    return;
-  }
-  var selosAntes = uiSelosAntes(tbody);   // o selo que nascer numa linha que já estava à vista brota (uiSelosBrotar)
-  tbody.innerHTML = '';
-  _fncAnexarLinhas(tbody, pag, 0, colunas);
-  e._renderQtd = pag.length;
-  _fncDepoisDeDesenhar();
-  uiSelosBrotar(tbody, selosAntes);
-}
-function _fncDepoisDeDesenhar() {
-}
-// As ações do item: na linha (hover e ⋮)
-function _fncAcoes(i) {
-  return [{ icone: 'right_panel_open', rotulo: 'Detalhes', onclick: "fncDetalhes('" + i.id + "')", principal: true }].concat(auxAcoes('FUNCOES', i));
-}
-// Monta as linhas de pag a partir de inicio e as acrescenta ao fim do tbody
-function _fncAnexarLinhas(tbody, pag, inicio, colunas) {
-  pag.slice(inicio).forEach(function(i, k) {
-    k += inicio;
-    var acoes = acoesLinhaHTML('fnc-' + i.id, _fncAcoes(i), { titulo: i.nome });
-    var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';
-    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
-    var avisoMob = null;
-    avisoMob = fncAvisoMobile(i);
-    var vigMob = '';
-    vigMob = escapeHtml(i.prazo);
-    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + FNC_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
-    var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
-    // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
-    var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
-      + '<div class="ds-celula-sobreposta__info ds-tabela__so-desktop">' + prazo + '</div>'
-      + '<div class="ds-celula-sobreposta__acoes">' + acoes + '</div>'
-      + '</div></td>';
-    var tr = document.createElement('tr');
-    tr.classList.add('ds-linha-lista', 'ds-linha-clicavel');
-    tr.dataset.id = i.id; tr.tabIndex = 0;
-    var dicaNome = ' data-title="' + escapeHtml(i.nome) + '"';
-    { tr.setAttribute('data-on-click', 'ui.chamar'); tr.setAttribute('data-chamada-click', "fncCliqueLinha(event, '" + i.id + "')"); }
-    tr.innerHTML = ''
-      + '<td class="ds-tabela__principal"><div class="ds-tabela__id">'
-      + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + dicaNome + '>'
-      + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')
-      + escapeHtml(i.nome) + '</div>'
-      + fncAvisoCelula(i, 'nome')
-      + '</div></div></td>'
-      + tdVig
-      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="uso">' + uiBadgeHTML(i.uso, 'neutral') + '</td>'
-      + celulaAcoes
-      + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
-      + '</td>';
-    tbody.appendChild(tr);
-    // 3ª linha do celular: só selos, iguais aos da web, e só o do alerta tem cor cheia. O 1º tem lugar garantido (o alerta ou o selo declarado em fixo:); o que não couber é da barra lateral de detalhes
-    var metaItens = [];
-    metaItens.push(uiBadgeHTML(i.uso, 'neutral'));
-    uiMetaPreencher(tr, metaItens);
-  });
-}
-
-function fncCliqueLinha(ev, id) {
-  if (ev.target.closest('input, button, a')) return;
-  fncDetalhes(id);
-}
-
-// ---- Filtros (menu suspenso único do sistema: abrirMenuSelecao) ----
-function fncMenuFiltro(gatilho, campo, opcoes, titulo) {
-  abrirMenuSelecao(gatilho, [{ itens: opcoes.map(function(o) { return { label: o, ativo: estadoFuncoes[campo] === o, onclick: "fncFiltrar('" + campo + "', '" + o + "')" }; }) }],
-    { titulo: titulo, limpar: estadoFuncoes[campo] ? "fncFiltrar('" + campo + "', '')" : '' });
-}
-function fncFiltrar(campo, valor) { estadoFuncoes[campo] = valor; _fncVoltarAoInicio(); fncRender(); }
-// ---- Barra lateral de detalhes (components_painel_detalhes.html) ----
-function fncDetalhes(id) {
-  id = String(id);
-  pnlAbrir({ alvo: 'FUNCOES:' + id, rotulo: 'Detalhes da função', atividade: ['FUNCOES', id], montar: function() {
-    var i = estadoFuncoes.itens.filter(function(x) { return x.id === id; })[0];
-    return i ? auxMontarDetalhes('FUNCOES', i, _fncAcoes(i)) : null;   // saiu da lista: a barra fecha
-  } });
-}
-
-// ---- Ordenação (menu suspenso único do sistema: abrirMenuSelecao) ----
-var FNC_ROTULOS = {
-  nome: 'Função',
-  uso: 'Em uso',
-  prazo: 'Atualizado em'
-};
-function fncMenuOrdenar(gatilho) {
-  var colunas = Object.keys(FNC_ROTULOS);
-  abrirMenuSelecao(gatilho, [
-    { label: 'Ordenar por', itens: colunas.map(function(c) { return { label: FNC_ROTULOS[c], ativo: estadoFuncoes.ordem === c, onclick: "fncOrdenarPor('" + c + "')" }; }) },
-    { label: 'Ordem', itens: [
-      { label: 'Crescente', ativo: estadoFuncoes.dir === 'asc', onclick: "fncDirecao('asc')" },
-      { label: 'Decrescente', ativo: estadoFuncoes.dir === 'desc', onclick: "fncDirecao('desc')" }
-    ] }
-  ], { titulo: 'Ordenar' });
-}
-function fncOrdenarPor(col) { estadoFuncoes.ordem = col; document.getElementById('fnc-ord-rotulo').textContent = FNC_ROTULOS[col]; fncRender(); }
-function fncDirecao(dir) { estadoFuncoes.dir = dir; fncRender(); }
-function fncOrdenar(chave) {
-  var e = estadoFuncoes;
-  if (e.ordem === chave) e.dir = e.dir === 'asc' ? 'desc' : 'asc'; else { e.ordem = chave; e.dir = 'asc'; }
-  document.getElementById('fnc-ord-rotulo').textContent = FNC_ROTULOS[e.ordem];
-  fncRender();
-}
-
-// ⋮ do cabeçalho no celular: as mesmas ferramentas da última coluna do desktop
-function fncListaMenu() {
-  var lista = [
-    { icone: 'refresh', rotulo: 'Atualizar', onclick: 'fncCarregar()' },
-    { icone: 'download', rotulo: 'Baixar', desabilitado: true },
-    { icone: 'print', rotulo: 'Imprimir', desabilitado: true }
-  ].map(_acoesLinhaNormalizar);
-  uiSheetAbrir({ titulo: 'Lista', corpo: '<div role="menu">' + _acoesLinhaItensHTML(lista, 'uiSheetFechar(); ') + '</div>' });
-}
-
-uiRegistrarAcoes('pages_funcoes', {
-  '28': function () { uiFerramentasAlternar(this); },
-  '2': function () { fncCarregar(); },
-  '3': function () { uiBuscaAbrir(document.getElementById('fnc-search-wrap'), true); },
-  '4': function () { estadoFuncoes.busca = this.value; _fncVoltarAoInicio(); document.getElementById('fnc-busca-limpar').classList.toggle('hidden', !this.value); fncRender(); },
-  '5': function () { var i = document.getElementById('fnc-busca'); i.value = ''; estadoFuncoes.busca = ''; this.classList.add('hidden'); fncRender(); i.focus(); },
-  '6': function () { fncMenuFiltro(this, 'situacaoNome', [AUX_NOMES.ALTERADO, AUX_NOMES.VAZIO], 'Nome'); },
-  '7': function () { fncFiltrar('situacaoNome', ''); },
-  '8': function () { fncMenuFiltro(this, 'situacaoUso', [AUX_USOS.EM_USO, AUX_USOS.SEM_USO], 'Uso'); },
-  '9': function () { fncFiltrar('situacaoUso', ''); },
-  '13': function () { estadoFuncoes.itensPorPagina = Number(this.value); _fncVoltarAoInicio(); fncRender(); },
-  '14': function () { estadoFuncoes.paginaAtual--; fncRender(); },
-  '20': function () { estadoFuncoes.paginaAtual = Number(this.value); fncRender(); },
-  '21': function () { estadoFuncoes.paginaAtual++; fncRender(); },
-  '15': function () { fncMenuOrdenar(this); },
-  '17': function () { fncOrdenar(this.dataset.achave); },
-});
-</script>
-
        <!-- ARQUIVO: pages_atividades.html
-     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,aviso-item,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:uso=texto/badge ordem:uso avisos:nome fixo:uso ocultar:nenhuma]
+     Gerado de src/frontend/pages_modelo.html por scripts/nova_tela.mjs. [modelo:lista componentes:acao-principal,acoes-linha,busca,codigo-item,coluna-extra,ferramenta-atualizar,ferramenta-baixar,ferramenta-imprimir,filtros,painel-item,prazo,voltar colunas:autoridade=texto/texto;uso=texto/badge ordem:autoridade;uso fixo:uso ocultar:autoridade]
      A declaração acima é conferida pela trava (scripts/verificar_modelos.mjs): componente novo nesta tela = gerar de novo com ele, nunca escrever à mão.
      Fora dos componentes, só se trocam textos, dados (apiX no lugar dos exemplos) e o conteúdo próprio da tela. -->
 <div id="page-atividades" class="js-pagina ds-pagina hidden">
@@ -36332,6 +35938,7 @@ uiRegistrarAcoes('pages_funcoes', {
             <button type="button" class="ds-icon-action ds-icon-action--sm" data-on-click="ui.chamar" data-chamada-click="atvListaMenu()" aria-haspopup="menu" data-title="Opções da lista" aria-label="Opções da lista"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
           </th>
           <th class="ds-tabela__principal"><button type="button" class="ds-th-ord" data-on-click="pages_atividades.17" data-achave="nome">Atividade<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
+          <th data-ocultar="1"><button type="button" class="ds-th-ord" data-on-click="pages_atividades.17" data-achave="autoridade">Autoridade da unidade<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <th><button type="button" class="ds-th-ord" data-on-click="pages_atividades.17" data-achave="uso">Em uso<span class="material-symbols-outlined ds-th-ord__icone" aria-hidden="true"></span></button></th>
           <!-- Última coluna: ordenável + ferramentas da tabela; as ações da linha aparecem sobrepostas no hover -->
           <th class="ds-col-sobreposta">
@@ -36357,26 +35964,11 @@ uiRegistrarAcoes('pages_funcoes', {
 </div>
 
 <script>
-// Atividades da base: o que traduz o código que vem da carga. O que é igual nas quatro tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
-// classe de cada tom de estado (success, warning, danger, info, pending): aviso sob o nome/prazo e badge da 3.ª linha do celular
-var ATV_AVISO = { neutral: '', success: 'ds-aviso-item--success', warning: 'ds-aviso-item--warning', danger: 'ds-aviso-item--danger', info: 'ds-aviso-item--info', pending: 'ds-aviso-item--pending' };
-// Aviso do item: UM por célula, só texto, nas colunas que a tela escolheu (item.avisos = { coluna: { tom, texto } }; tom = danger, warning ou pending).
-// Um só vai ao celular, no lugar do prazo na 1ª linha: o mais grave e, no empate, o que vem antes na ordem declarada no cabeçalho (avisos:). Os outros são da barra lateral de detalhes.
-var ATV_GRAVIDADE = ['danger', 'warning', 'pending'];
-var ATV_AVISO_ORDEM = ['nome'];
-function atvAvisoCelula(i, col) {
-  var a = i.avisos && i.avisos[col];
-  return a ? '<div class="ds-aviso-item ' + ATV_AVISO[a.tom] + ' ds-tabela__so-desktop">' + escapeHtml(a.texto) + '</div>' : '';
-}
-function atvAvisoMobile(i) {
-  var todos = ATV_AVISO_ORDEM.map(function(c) { return i.avisos[c]; }).filter(Boolean);
-  todos.sort(function(a, b) { return ATV_GRAVIDADE.indexOf(a.tom) - ATV_GRAVIDADE.indexOf(b.tom); });
-  return todos.length ? { tom: todos[0].tom, t: todos[0].curto || todos[0].texto } : null;
-}
+// Atividades da base: o que traduz o código que vem da carga. O que é igual nas três tabelas auxiliares (leitura, ações, detalhes e o cadastro) está em components_modal_auxiliar.html.
 var estadoAtividadesFuncao = {
   itens: [],
   busca: '',
-  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOMES e AUX_USOS)
+  situacaoNome: '', situacaoUso: '',   // filtros (AUX_NOME_VAZIO e AUX_USOS)
   ordem: 'nome', dir: 'asc',
   paginaAtual: 1, itensPorPagina: 10,
   qtdMobile: 20
@@ -36507,12 +36099,8 @@ function _atvAnexarLinhas(tbody, pag, inicio, colunas) {
     k += inicio;
     var acoes = acoesLinhaHTML('atv-' + i.id, _atvAcoes(i), { titulo: i.nome });
     var prazo = '<div class="ds-texto-leve">' + i.prazo + '</div>';
-    // Celular: a 1ª linha tem DUAS informações (tipo à esquerda, prazo à direita). Se o item tem aviso (atraso, "apaga em N dias"…), o aviso TOMA o lugar do prazo: nunca os dois
-    var avisoMob = null;
-    avisoMob = atvAvisoMobile(i);
     var vigMob = '';
     vigMob = escapeHtml(i.prazo);
-    if (avisoMob) vigMob = '<span class="ds-aviso-item ' + ATV_AVISO[avisoMob.tom] + '">' + escapeHtml(avisoMob.t) + '</span>';
     var tdVig = '<td class="ds-tabela__vig">' + vigMob + '</td>';
     // Última coluna: prazo (desktop) + ações da linha sobrepostas no hover
     var celulaAcoes = '<td class="ds-col-sobreposta"><div class="ds-celula-sobreposta">'
@@ -36529,9 +36117,9 @@ function _atvAnexarLinhas(tbody, pag, inicio, colunas) {
       + '<div class="ds-tabela__nome-wrap"><div class="ds-tabela__nome"' + dicaNome + '>'
       + (i.codigo ? '<span class="ds-tabela__codigo">' + escapeHtml(i.codigo) + '</span>' : '')
       + escapeHtml(i.nome) + '</div>'
-      + atvAvisoCelula(i, 'nome')
       + '</div></div></td>'
       + tdVig
+      + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1" data-col-extra="autoridade">' + escapeHtml(i.autoridade) + '</td>'
       + '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-col-extra="uso">' + uiBadgeHTML(i.uso, 'neutral') + '</td>'
       + celulaAcoes
       + '<td class="ds-tabela__card"><div class="ds-tabela__meta"></div>'
@@ -36567,6 +36155,7 @@ function atvDetalhes(id) {
 // ---- Ordenação (menu suspenso único do sistema: abrirMenuSelecao) ----
 var ATV_ROTULOS = {
   nome: 'Atividade',
+  autoridade: 'Autoridade da unidade',
   uso: 'Em uso',
   prazo: 'Atualizado em'
 };
@@ -36605,7 +36194,7 @@ uiRegistrarAcoes('pages_atividades', {
   '3': function () { uiBuscaAbrir(document.getElementById('atv-search-wrap'), true); },
   '4': function () { estadoAtividadesFuncao.busca = this.value; _atvVoltarAoInicio(); document.getElementById('atv-busca-limpar').classList.toggle('hidden', !this.value); atvRender(); },
   '5': function () { var i = document.getElementById('atv-busca'); i.value = ''; estadoAtividadesFuncao.busca = ''; this.classList.add('hidden'); atvRender(); i.focus(); },
-  '6': function () { atvMenuFiltro(this, 'situacaoNome', [AUX_NOMES.ALTERADO, AUX_NOMES.VAZIO], 'Nome'); },
+  '6': function () { atvMenuFiltro(this, 'situacaoNome', [AUX_NOME_VAZIO], 'Nome'); },
   '7': function () { atvFiltrar('situacaoNome', ''); },
   '8': function () { atvMenuFiltro(this, 'situacaoUso', [AUX_USOS.EM_USO, AUX_USOS.SEM_USO], 'Uso'); },
   '9': function () { atvFiltrar('situacaoUso', ''); },
@@ -37016,7 +36605,7 @@ function _penIndicarSucessora(i) {
   google.script.run
     .withSuccessHandler(function(unidades) {
       esconderLoader();
-      janEscolher({ titulo: 'Indicar sucessora', contexto: i.nome, rotulo: 'Unidade sucessora', verbo: 'Indicar', opcoes: unidades.filter(function(u) { return u.ativa && u.nome; }).map(function(u) { return { id: u.id, titulo: u.nome, meta: u.sigla }; }),
+      janEscolher({ titulo: 'Indicar sucessora', contexto: i.nome, rotulo: 'Unidade sucessora', verbo: 'Indicar', opcoes: unidades.filter(function(u) { return u.ativa && u.nome; }).map(function(u) { return { id: u.id, titulo: u.nome, codigo: u.sigla ? u.rotulo : '' }; }),
         aoEscolher: function(idSucessora) { _penGravar('apiDefinirSucessoraUnidade', [i.idItem, idSucessora]); } });
     })
     .withFailureHandler(function(err) { esconderLoader(); showMessage('error', 'Erro', escapeHtml(err.message)); })
@@ -37034,7 +36623,7 @@ function _penMontarDetalhes(id) {
   return {
     nome: i.nome, selos: uiBadgeHTML(i.natureza, 'neutral'), acoes: _penAcoes(i),
     corpo: pnlSecao('', i.avisos.nome ? pnlAlerta(i.avisos.nome.texto, 'perigo') : '')
-      + pnlSecao('Sobre a pendência', pnlLinha('Tipo', i.natureza) + (extinta ? pnlLinha('Extinta em', i.prazo) : pnlLinha('Plano', i.plano) + pnlLinha('Unidade', i.unidade)))
+      + pnlSecao('Sobre a pendência', pnlLinha('Tipo', i.natureza) + (extinta ? pnlLinha('Extinta em', i.prazo) : pnlLinha('Plano', i.plano) + pnlLinhaUnidade('Unidade', i.unidade)))
       + (extinta ? '' : pnlSecao('Era de', pnlResponsavel(i.pessoa, 'USER', '', { apoio: i.prazo ? 'Saiu em ' + i.prazo : '' })))
   };
 }
@@ -37766,6 +37355,8 @@ function pnlRecusa(cartao) { return ' data-recusado' + (cartao ? uiCartaoAttr(ca
 function pnlLinha(rotulo, valor, op) {
   return '<div class="ds-painel-lateral__linha"><span class="ds-painel-lateral__rotulo">' + escapeHtml(rotulo) + '</span><span class="ds-painel-lateral__valor">' + _pnlValor(valor, op || {}) + '</span></div>';
 }
+/** Um campo cujo valor é uma unidade: a pastilha dela (a sigla, com o nome na dica; D-261) */
+function pnlLinhaUnidade(rotulo, unidade) { return pnlLinha(rotulo, unidade ? { html: uiRespHTML(unidade, 'UNIDADE') } : ''); }
 /** Um campo de texto corrido (justificativa, metodologia): o texto embaixo do rótulo */
 function pnlTexto(rotulo, texto, op) {
   if (!texto || !String(texto).trim()) return pnlLinha(rotulo, '', op);
@@ -37788,11 +37379,11 @@ function pnlLista(itens) {
   return itens.slice(0, PNL_LISTA_MAX - 1).join('') + '<div class="hidden">' + itens.slice(PNL_LISTA_MAX - 1).join('') + '</div><button type="button" class="ds-ver-mais" aria-expanded="false" data-resto="' + n + '" data-on-click="pnl.verLista">ver mais ' + n + '</button>';
 }
 /**
- * Uma linha com ícone. o: { icone?, texto, dica? (do texto e do ícone), recusa?, lado? (texto ou { html }), apoio? (o que vai embaixo), separado? (lista de registros: linha entre eles),
+ * Uma linha com ícone. o: { icone?, texto, dica? (do texto e do ícone), unidade? (o rótulo dela: dá a dica), recusa?, lado? (texto ou { html }), apoio? (o que vai embaixo), separado? (lista de registros: linha entre eles),
  *   acoes? (itens de acoesLinhaHTML: até 2 ícones, acima disso o ⋮; abrir por último) }. Como nas listas, as ações tomam o lugar do lado ao passar o mouse ou pelo teclado; no celular, só o ⋮ (D-209).
  */
 function pnlItem(o) {
-  var lado = o.lado && o.lado.html ? o.lado.html : o.lado ? escapeHtml(o.lado) : '', dica = o.dica ? ' data-title="' + escapeHtml(o.dica) + '"' : '';
+  var lado = o.lado && o.lado.html ? o.lado.html : o.lado ? escapeHtml(o.lado) : '', dica = o.dica ? ' data-title="' + escapeHtml(o.dica) + '"' : o.unidade ? uiUnidadeAttr(o.unidade) : '';
   var acoes = o.acoes && o.acoes.length ? acoesLinhaHTML('pnl-item-' + _pnl.itens++, o.acoes, { maxDireto: 2, titulo: o.texto }) : '';
   if (lado) lado = '<span class="ds-painel-lateral__item-lado">' + lado + '</span>';
   return '<div class="ds-painel-lateral__item' + (o.separado ? ' ds-painel-lateral__item--separado' : '') + '">' + (o.icone ? '<span class="material-symbols-outlined" aria-hidden="true"' + dica + '>' + o.icone + '</span>' : '')
@@ -37804,10 +37395,10 @@ function pnlLigados(rotulo, itens, op) {
   if (!itens.length) return pnlLinha(rotulo, '', op);
   return '<div class="ds-painel-lateral__subsecao"><div class="ds-painel-lateral__subsecao-rotulo">' + escapeHtml(rotulo) + '</div>' + pnlLista(itens.map(function(i) { return pnlItem(Object.assign({ recusa: op && op.recusa }, i)); })) + '</div>';
 }
-/** Um responsável: pessoa com o primeiro e o último nome (o completo na dica) ou unidade; lado: o papel, a situação */
+/** Um responsável: pessoa com o primeiro e o último nome (o completo na dica) ou unidade pela sigla (o nome na dica); lado: o papel, a situação */
 function pnlResponsavel(nome, tipo, lado, op) {
   var curto = nomeRespExibicao(nome, tipo);
-  return pnlItem(Object.assign({ icone: tipo === 'USER' ? 'person' : 'apartment', texto: curto, dica: curto === nome ? '' : nome, lado: lado }, op || {}));
+  return pnlItem(Object.assign({ icone: tipo === 'USER' ? 'person' : 'apartment', texto: curto, dica: curto === nome ? '' : nome, unidade: tipo === 'USER' ? '' : nome, lado: lado }, op || {}));
 }
 /** "Termina em 12 dias", nos últimos 30 dias do prazo; fora deles, ''. frase: 'Termina', 'A vigência termina' */
 function pnlPrazo(dataBR, frase) {
@@ -38235,15 +37826,6 @@ function navigate(pageName, extra) {
         { label: 'Jornadas' }
       ]);
       initJornadas();
-      break;
-
-    case 'funcoes':
-      document.getElementById('page-funcoes').classList.remove('hidden');
-      setBreadcrumb([
-        { label: 'Gerenciar' },
-        { label: 'Funções' }
-      ]);
-      initFuncoes();
       break;
 
     case 'atividades':

@@ -2052,7 +2052,7 @@ function prepararDadosResponsavelEl() {
     _elementosSDK.chamar('apiGetListaUnidades').then(function(lista) {
       // Garante que ID venha como string
       cacheUnidadesEl = lista.map(u => ({
-        id: String(u.id).trim(), nome: u.nome, sigla: u.sigla,
+        id: String(u.id).trim(), nome: u.nome, sigla: u.rotulo,
         idPai: u.idPai ? String(u.idPai).trim() : null
       }));
       carregarUsuariosEl();
@@ -3713,6 +3713,10 @@ function _elImpAtualizarBotao() {
 
 // --- TIPO DE ELEMENTO: texto livre com tags do próprio plano ---
 // Autocomplete: enquanto digita, sugere as categorias já cadastradas no plano
+// Pastilha dos responsáveis do elemento: o primeiro, e os demais em "+N"
+function _elRespHTML(quem) {
+  return uiRespHTML(quem[0].idResp, quem[0].tipo, quem.slice(1).map(function(q) { return nomeRespExibicao(q.idResp, q.tipo); }));
+}
 function _chipVinculoUnicoHTML(qtd, semEfeito, tip, rotulo, pendente, selo) {
   // O ícone único do badge diz o estado: clipe = vínculo válido; relógio roxo = aguardando aprovação; clipe cortado vermelho = desvinculado
   var desv = semEfeito && !pendente, pend = semEfeito && pendente;
@@ -4626,24 +4630,8 @@ function renderizarTabelaEstrutura() {
       (chipsHtml ? chipsHtml.replace('class="ds-selos"', 'class="ds-selos ds-tabela__so-desktop"') : '') +
       '</div></td>';
 
-    // Responsável (estilo ds-resp com conexão fluida ao indicativo de mais responsáveis)
-    var respHtml = '';
-    if (no.quem && no.quem.length > 0) {
-      var nomesTodos = no.quem.map(function(q) { return nomeRespExibicao(q.idResp, q.tipo); }).filter(Boolean);
-      var primeiro = nomesTodos[0] || 'Não definido';
-      var nAdic = nomesTodos.length - 1;
-      var respTitle = nAdic > 0
-        ? 'Principal: ' + primeiro + ' | Adicionais: ' + nomesTodos.slice(1).join(', ')
-        : (no.quem[0].idResp !== primeiro ? no.quem[0].idResp : '');
-      var ico = no.quem[0].tipo === 'USER' ? 'person' : 'apartment';
-
-      respHtml = '<span class="ds-resp" data-selo="resp"' +
-        (respTitle ? ' data-title="' + escapeHtml(respTitle) + '"' : '') +
-        '><span class="material-symbols-outlined" aria-hidden="true">' + ico + '</span>' +
-        '<span>' + escapeHtml(primeiro) + '</span>' +
-        (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') +
-        '</span>';
-    }
+    // Responsável
+    var respHtml = no.quem && no.quem.length ? _elRespHTML(no.quem) : '';
     respHtml = elRevRiscar(id, rec, 'Responsaveis', respHtml);
     // campo vazio: "Não definido" na web; no celular a 3ª linha simplesmente não o mostra
     var tdResp = '<td class="ds-tabela__nowrap ds-tabela__so-desktop" data-ocultar="1">' + (respHtml || uiVazioHTML()) + '</td>';
@@ -4852,16 +4840,7 @@ function renderizarOrganograma() {
 
     var tipoHtml = uiBadgeTipoHTML(el.tipo, cor);
 
-    var respHtml = '';
-    if (el.quem && el.quem.length) {
-      var nomes = el.quem.map(function(q) { return nomeRespExibicao(q.idResp, q.tipo); }).filter(Boolean);
-      var nAdic = nomes.length - 1;
-      var tit = nAdic > 0 ? 'Principal: ' + nomes[0] + ' | Adicionais: ' + nomes.slice(1).join(', ') : (el.quem[0].idResp !== nomes[0] ? el.quem[0].idResp : '');
-      respHtml = '<span class="ds-resp" data-selo="resp"' + (tit ? ' data-title="' + escapeHtml(tit) + '"' : '') + '>'
-        + '<span class="material-symbols-outlined" aria-hidden="true">' + (el.quem[0].tipo === 'USER' ? 'person' : 'apartment') + '</span>'
-        + '<span>' + escapeHtml(nomes[0] || 'Não definido') + '</span>'
-        + (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') + '</span>';
-    }
+    var respHtml = el.quem && el.quem.length ? _elRespHTML(el.quem) : '';
     var nInd = Number(el.qtdIndicadores || 0);
     var indHtml = uiChipPrazoHTML(el.prazo || el.fim) + (nInd ? '<span class="ds-badge ds-badge--ico-indicador" data-title="' + nInd + (nInd === 1 ? ' indicador' : ' indicadores') + '"><span class="material-symbols-outlined" aria-hidden="true">speed</span><span>' + nInd + '</span></span>' : '');
 
@@ -5006,23 +4985,7 @@ function renderizarTabelaDetalhes() {
       '</div></td>';
 
     // Responsável (Quem) - Padrão idêntico à árvore e à lista de planos
-    var respHtml = uiVazioHTML();
-    if (item.quem && item.quem.length > 0) {
-      var nomesTodos = item.quem.map(function(q) { return nomeRespExibicao(q.idResp, q.tipo); }).filter(Boolean);
-      var primeiro = nomesTodos[0] || 'Não definido';
-      var nAdic = nomesTodos.length - 1;
-      var respTitle = nAdic > 0
-        ? 'Principal: ' + primeiro + ' | Adicionais: ' + nomesTodos.slice(1).join(', ')
-        : (item.quem[0].idResp !== primeiro ? item.quem[0].idResp : '');
-      var ico = item.quem[0].tipo === 'USER' ? 'person' : 'apartment';
-
-      respHtml = '<span class="ds-resp" data-selo="resp"' +
-        (respTitle ? ' data-title="' + escapeHtml(respTitle) + '"' : '') +
-        '><span class="material-symbols-outlined" aria-hidden="true">' + ico + '</span>' +
-        '<span>' + escapeHtml(primeiro) + '</span>' +
-        (nAdic > 0 ? ' <span class="ds-resp-mais">+' + nAdic + '</span>' : '') +
-        '</span>';
-    }
+    var respHtml = item.quem && item.quem.length ? _elRespHTML(item.quem) : uiVazioHTML();
     var tdResp = '<td class="w5-col-resp">' + respHtml + '</td>';
 
     // Prazo (Quando) - apenas data final, na última coluna (as ações o cobrem no hover)
